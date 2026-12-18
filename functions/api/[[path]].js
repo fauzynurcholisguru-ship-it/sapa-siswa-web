@@ -21,7 +21,7 @@ const JSON_COLS = new Set([
 const BOOL_COLS = new Set([
   "status_aktif", "kunci_absensi", "kunci_administrasi", "aktif",
   "semua_kelas", "tampil_ke_ortu", "mode_arab", "bagikan_ke_sekolah",
-  "acak_soal", "acak_opsi", "tampilkan_nilai", "mode_offline_valid"
+  "acak_soal", "acak_opsi", "tampilkan_nilai", "nilai_dirilis", "boleh_cbt_pwa", "mode_offline_valid"
 ]);
 
 // --- UTILS ---
@@ -285,11 +285,13 @@ export async function onRequest(context) {
       if (exists) return jsonRes({ error: { message: "Email sudah terdaftar." } }, 400);
 
       const caller = await getAuthUser(request, env);
+      if (!caller || !["superadmin", "admin"].includes(caller.role)) {
+        return jsonRes({ error: { message: "Pendaftaran mandiri dinonaktifkan. Pembuatan akun guru hanya dilakukan oleh Admin Sekolah / Super Admin." } }, 403);
+      }
       let role = String(meta.role || "pendidik");
-      // Hanya superadmin/admin yg bisa membuat role admin/kepsek
       if (role === "superadmin") role = "pendidik";
-      if ((role === "admin" || role === "kepsek") && (!caller || !["superadmin", "admin"].includes(caller.role))) {
-        return jsonRes({ error: { message: "Tidak diizinkan membuat akun dengan role tersebut." } }, 403);
+      if (role === "admin" && caller.role !== "superadmin") {
+        return jsonRes({ error: { message: "Hanya Super Admin yang dapat membuat akun Admin Sekolah." } }, 403);
       }
       const sekolahId = meta.sekolah_id || (caller ? caller.sekolah_id : null) || null;
       const id = crypto.randomUUID();
@@ -589,8 +591,8 @@ async function hydrateRelations(env, rows, selStr) {
 async function handleRpc(env, user, name, p) {
   // 1. Publik: pengaturan login & daftar sekolah aktif
   if (name === "get_pengaturan_publik") {
-    const sys = await env.DB.prepare("SELECT footer_text, logo_sekolah_list FROM pengaturan_sistem WHERE id = 1").first();
-    return { data: normRowOut(sys || { footer_text: "© 2026 SAPA SISWA", logo_sekolah_list: "[]" }, "pengaturan_sistem"), error: null };
+    const sys = await env.DB.prepare("SELECT footer_text, logo_sekolah_list, google_oauth_client_id FROM pengaturan_sistem WHERE id = 1").first();
+    return { data: normRowOut(sys || { footer_text: "© 2026 SAPA SISWA — Sistem Administrasi, Presensi & Asesmen Siswa", logo_sekolah_list: "[]" }, "pengaturan_sistem"), error: null };
   }
   if (name === "get_sekolah_aktif") {
     const res = await env.DB.prepare("SELECT id, npsn, nama_sekolah, jenjang FROM sekolah WHERE status_aktif = 1 ORDER BY nama_sekolah ASC").all();
@@ -715,30 +717,53 @@ async function handleRpc(env, user, name, p) {
   if (name === "cbt_login_siswa") {
     const nisn = String(p.p_nisn || "").trim().toUpperCase();
     const pin = String(p.p_pin || "").trim();
+    const isApk = !!p.p_is_apk;
     const siswa = await env.DB.prepare("SELECT s.*, sk.nama_sekolah, sk.jenjang FROM siswa s JOIN sekolah sk ON sk.id = s.sekolah_id WHERE (UPPER(TRIM(s.nisn)) = ? OR (TRIM(s.nipd) != '' AND UPPER(TRIM(s.nipd)) = ?)) AND COALESCE(TRIM(s.pin_ortu), '123456') = ? AND s.status = 'AKTIF' LIMIT 1").bind(nisn, nisn, pin).first();
     if (!siswa) return { data: { ok: false, error: "NISN atau PIN tidak cocok." }, error: null };
     if (siswa.jenjang === "SD") return { data: { ok: false, error: "Fitur CBT Offline hanya diaktifkan untuk jenjang SMP / MTs." }, error: null };
 
-    const pakets = (await env.DB.prepare("SELECT * FROM cbt_paket_ujian WHERE sekolah_id = ? AND status = 'aktif' ORDER BY created_at DESC").bind(siswa.sekolah_id).all()).results || [];
-    const hasils = (await env.DB.prepare("SELECT paket_id, skor FROM cbt_hasil_ujian WHERE UPPER(TRIM(nisn)) = ?").bind(siswa.nisn.toUpperCase()).all()).results || [];
+    const bolehPwa = siswa.boleh_cbt_pwa === 1;
+    if (!bolehPwa && !isApk) {
+      return {
+        data: {
+          ok: false,
+          error: "Akses CBT ditolak! Akun Anda wajib menggunakan Aplikasi Android CBT SAPA SISWA. Hubungi Admin Sekolah jika Anda menggunakan iPhone/perangkat khusus agar diizinkan memakai PWA."
+        },
+        error: null
+      };
+    }
+
+    const pakets = (await env.DB.prepare("SELECT * FROM cbt_paket_ujian WHERE sekolah_id = ? AND status IN ('aktif', 'selesai') ORDER BY created_at DESC").bind(siswa.sekolah_id).all()).results || [];
+    const hasils = (await env.DB.prepare("SELECT paket_id, skor, jumlah_benar, total_soal, catatan_guru, waktu_selesai FROM cbt_hasil_ujian WHERE UPPER(TRIM(nisn)) = ?").bind(siswa.nisn.toUpperCase()).all()).results || [];
     const hMap = {}; hasils.forEach(h => hMap[h.paket_id] = h);
 
-    const list = pakets.filter(pk => cbtKelasCocok(pk.kelas, siswa.kelas)).map(pk => {
-      let soalArr = []; try { soalArr = JSON.parse(pk.soal_json || "[]"); } catch {}
-      const h = hMap[pk.id];
-      return {
-        id: pk.id, judul_ujian: pk.judul_ujian, mata_pelajaran: pk.mata_pelajaran,
-        kategori: pk.kategori || "UH", kelas: pk.kelas, durasi_menit: pk.durasi_menit,
-        jumlah_soal: soalArr.length, versi_paket: pk.versi_paket || 1,
-        mode_arab: pk.mode_arab === 1, sudah_kirim: !!h,
-        skor: (h && pk.tampilkan_nilai === 1) ? h.skor : null
-      };
-    });
+    const list = pakets
+      .filter(pk => cbtKelasCocok(pk.kelas, siswa.kelas) && (pk.status === "aktif" || !!hMap[pk.id]))
+      .map(pk => {
+        let soalArr = []; try { soalArr = JSON.parse(pk.soal_json || "[]"); } catch {}
+        const h = hMap[pk.id];
+        const dirilis = pk.nilai_dirilis === 1;
+        return {
+          id: pk.id, judul_ujian: pk.judul_ujian, mata_pelajaran: pk.mata_pelajaran,
+          kategori: pk.kategori || "UH", kelas: pk.kelas, durasi_menit: pk.durasi_menit,
+          jumlah_soal: soalArr.length, versi_paket: pk.versi_paket || 1,
+          mode_arab: pk.mode_arab === 1, status_paket: pk.status,
+          sudah_kirim: !!h,
+          nilai_dirilis: dirilis,
+          skor: (h && dirilis) ? h.skor : null,
+          jumlah_benar: (h && dirilis) ? h.jumlah_benar : null,
+          total_soal: (h && dirilis) ? h.total_soal : soalArr.length,
+          catatan_guru: (h && dirilis) ? (h.catatan_guru || "") : ""
+        };
+      });
 
     return {
       data: {
         ok: true,
-        siswa: { nisn: siswa.nisn, nama_siswa: siswa.nama_siswa, kelas: siswa.kelas, nama_sekolah: siswa.nama_sekolah, jenjang: siswa.jenjang },
+        siswa: {
+          nisn: siswa.nisn, nama_siswa: siswa.nama_siswa, kelas: siswa.kelas,
+          nama_sekolah: siswa.nama_sekolah, jenjang: siswa.jenjang, boleh_cbt_pwa: bolehPwa
+        },
         paket_list: list
       },
       error: null
@@ -748,18 +773,21 @@ async function handleRpc(env, user, name, p) {
   if (name === "cbt_unduh_paket_by_id") {
     const nisn = String(p.p_nisn || "").trim().toUpperCase();
     const pin = String(p.p_pin || "").trim();
+    const isApk = !!p.p_is_apk;
     const siswa = await env.DB.prepare("SELECT s.*, sk.nama_sekolah, sk.jenjang FROM siswa s JOIN sekolah sk ON sk.id = s.sekolah_id WHERE (UPPER(TRIM(s.nisn)) = ? OR UPPER(TRIM(s.nipd)) = ?) AND COALESCE(TRIM(s.pin_ortu), '123456') = ? AND s.status = 'AKTIF' LIMIT 1").bind(nisn, nisn, pin).first();
     if (!siswa) return { data: { ok: false, error: "Autentikasi siswa tidak valid." }, error: null };
     if (siswa.jenjang === "SD") return { data: { ok: false, error: "CBT khusus jenjang SMP / MTs." }, error: null };
+    if (siswa.boleh_cbt_pwa !== 1 && !isApk) {
+      return { data: { ok: false, error: "Wajib menggunakan Aplikasi Android CBT SAPA SISWA." }, error: null };
+    }
 
     const pk = await env.DB.prepare("SELECT * FROM cbt_paket_ujian WHERE id = ? AND sekolah_id = ?").bind(p.p_paket_id, siswa.sekolah_id).first();
-    if (!pk || pk.status !== "aktif") return { data: { ok: false, error: "Paket ujian tidak ditemukan atau tidak aktif." }, error: null };
+    if (!pk || pk.status !== "aktif") return { data: { ok: false, error: "Paket ujian tidak ditemukan atau sudah ditutup." }, error: null };
     if (!cbtKelasCocok(pk.kelas, siswa.kelas)) return { data: { ok: false, error: `Ujian khusus kelas ${pk.kelas}.` }, error: null };
 
     const sudah = await env.DB.prepare("SELECT id, skor FROM cbt_hasil_ujian WHERE paket_id = ? AND UPPER(TRIM(nisn)) = ?").bind(pk.id, siswa.nisn.toUpperCase()).first();
-    if (sudah) return { data: { ok: false, error: `Anda sudah mengirim ujian ini (Skor: ${sudah.skor}).` }, error: null };
+    if (sudah) return { data: { ok: false, error: "Anda sudah mengirim ujian ini sebelumnya." }, error: null };
 
-    // Catat status "unduh" untuk Dashboard Pengawas CBT
     await env.DB.prepare(`
       INSERT INTO cbt_peserta_status (id, paket_id, sekolah_id, nisn, nama_siswa, kelas, status_peserta, waktu_unduh, perangkat_info)
       VALUES (?, ?, ?, ?, ?, ?, 'unduh', ?, ?)
@@ -784,8 +812,8 @@ async function handleRpc(env, user, name, p) {
           judul_ujian: pk.judul_ujian, mata_pelajaran: pk.mata_pelajaran, kategori: pk.kategori || "UH",
           kelas: pk.kelas, durasi_menit: pk.durasi_menit, pin_pengawas: pk.pin_pengawas,
           acak_soal: pk.acak_soal === 1, acak_opsi: pk.acak_opsi === 1,
-          tampilkan_nilai: pk.tampilkan_nilai === 1, mode_arab: pk.mode_arab === 1,
-          versi_paket: pk.versi_paket || 1, soal: soalBersih
+          tampilkan_nilai: pk.tampilkan_nilai === 1, nilai_dirilis: pk.nilai_dirilis === 1,
+          mode_arab: pk.mode_arab === 1, versi_paket: pk.versi_paket || 1, soal: soalBersih
         }
       },
       error: null
@@ -817,12 +845,16 @@ async function handleRpc(env, user, name, p) {
     await env.DB.prepare("UPDATE cbt_peserta_status SET status_peserta = 'selesai' WHERE paket_id = ? AND UPPER(TRIM(nisn)) = ?")
       .bind(pk.id, siswa.nisn.toUpperCase()).run();
 
+    const dirilis = pk.nilai_dirilis === 1;
     return {
       data: {
-        ok: true, tampilkan_nilai: pk.tampilkan_nilai === 1,
-        skor: pk.tampilkan_nilai === 1 ? calc.skor : null,
-        jumlah_benar: pk.tampilkan_nilai === 1 ? calc.benar : null,
-        total_soal: calc.total, pelanggaran: pel
+        ok: true,
+        nilai_dirilis: dirilis,
+        tampilkan_nilai: dirilis,
+        skor: dirilis ? calc.skor : null,
+        jumlah_benar: dirilis ? calc.benar : null,
+        total_soal: calc.total,
+        pelanggaran: pel
       },
       error: null
     };
@@ -897,6 +929,29 @@ async function handleRpc(env, user, name, p) {
     }
     if (stmts.length) await env.DB.batch(stmts);
     return { data: { ok: true, updated: rows.length, pesan: `Berhasil menghitung ulang skor ${rows.length} siswa!` }, error: null };
+  }
+
+
+  // 7B. Rilis / Tarik Rilis Nilai Ujian CBT ke Aplikasi Siswa (setelah guru periksa & edit)
+  if (name === "cbt_rilis_nilai_paket") {
+    const pk = await env.DB.prepare("SELECT * FROM cbt_paket_ujian WHERE id = ?").bind(p.p_paket_id).first();
+    if (!pk) return { data: { ok: false, error: "Paket tidak ditemukan." }, error: null };
+    if (!["superadmin", "admin"].includes(user.role) && pk.guru_id !== user.id) {
+      return { data: { ok: false, error: "Tidak memiliki izin merilis nilai paket ini." }, error: null };
+    }
+    const val = p.p_rilis ? 1 : 0;
+    await env.DB.prepare("UPDATE cbt_paket_ujian SET nilai_dirilis = ?, updated_at = ? WHERE id = ?")
+      .bind(val, nowWibDateTime().iso, pk.id).run();
+    return {
+      data: {
+        ok: true,
+        nilai_dirilis: val === 1,
+        pesan: val === 1
+          ? `Nilai "${pk.judul_ujian}" berhasil DIRILIS! Siswa kini dapat melihat nilai ujian di aplikasi CBT.`
+          : `Rilis nilai "${pk.judul_ujian}" ditarik sementara. Nilai disembunyikan dari siswa.`
+      },
+      error: null
+    };
   }
 
   // 8. Kredensial Sendiri & Reset Akun oleh Admin/Superadmin (abc12345)

@@ -1622,4 +1622,271 @@
     return { url: json.directUrl || json.webUrl, fileId: json.fileId, pakaiDrive: true };
   };
 
+
+  // ==================== v3.1: GOOGLE DRIVE OAUTH PER GURU (FALLBACK KE DRIVE SEKOLAH GAS) ====================
+  const OAUTH_TK_KEY = "sapa_guru_gdrive_token_v31";
+  const OAUTH_EXP_KEY = "sapa_guru_gdrive_exp_v31";
+  const OAUTH_EMAIL_KEY = "sapa_guru_gdrive_email_v31";
+
+  window.getPersonalDriveStatus = function () {
+    const token = sessionStorage.getItem(OAUTH_TK_KEY) || "";
+    const exp = Number(sessionStorage.getItem(OAUTH_EXP_KEY) || "0");
+    const email = sessionStorage.getItem(OAUTH_EMAIL_KEY) || "";
+    const connected = !!(token && Date.now() < exp - 30000);
+    if (!connected && token) {
+      sessionStorage.removeItem(OAUTH_TK_KEY);
+      sessionStorage.removeItem(OAUTH_EXP_KEY);
+    }
+    return { connected, token: connected ? token : "", email };
+  };
+
+  window.getEffectiveGoogleClientId = async function () {
+    try {
+      const { data } = await window.sb.from("pengaturan_sistem").select("google_oauth_client_id").eq("id", 1).maybeSingle();
+      if (data && data.google_oauth_client_id) return String(data.google_oauth_client_id).trim();
+    } catch {}
+    return String(window.APP_CONFIG?.GOOGLE_OAUTH_CLIENT_ID || "").trim();
+  };
+
+  window.connectPersonalGoogleDrive = async function () {
+    const clientId = await window.getEffectiveGoogleClientId();
+    if (!clientId) {
+      throw new Error("Google OAuth Client ID belum diatur oleh Super Admin (menu Tampilan, Logo & Google Drive). Saat ini penyimpanan otomatis menggunakan Drive Sekolah (fallback).");
+    }
+    if (!window.google || !window.google.accounts || !window.google.accounts.oauth2) {
+      throw new Error("Library Google Identity Services belum termuat. Pastikan perangkat terhubung ke internet lalu muat ulang halaman.");
+    }
+    return new Promise((resolve, reject) => {
+      try {
+        const tokenClient = window.google.accounts.oauth2.initTokenClient({
+          client_id: clientId,
+          scope: "https://www.googleapis.com/auth/drive.file",
+          callback: async (resp) => {
+            if (resp.error) return reject(new Error("OAuth Google dibatalkan atau gagal: " + resp.error));
+            const expMs = Date.now() + (Number(resp.expires_in || 3500) * 1000);
+            sessionStorage.setItem(OAUTH_TK_KEY, resp.access_token);
+            sessionStorage.setItem(OAUTH_EXP_KEY, String(expMs));
+            let email = "Drive Pribadi Guru";
+            try {
+              const aboutRes = await fetch("https://www.googleapis.com/drive/v3/about?fields=user(emailAddress,displayName)", {
+                headers: { Authorization: "Bearer " + resp.access_token }
+              });
+              const aboutJson = await aboutRes.json();
+              if (aboutJson?.user?.emailAddress) email = aboutJson.user.emailAddress;
+            } catch {}
+            sessionStorage.setItem(OAUTH_EMAIL_KEY, email);
+            resolve({ connected: true, email, token: resp.access_token });
+          }
+        });
+        tokenClient.requestAccessToken({ prompt: "consent" });
+      } catch (e) { reject(e); }
+    });
+  };
+
+  window.disconnectPersonalGoogleDrive = function () {
+    const st = window.getPersonalDriveStatus();
+    if (st.token && window.google?.accounts?.oauth2?.revoke) {
+      try { window.google.accounts.oauth2.revoke(st.token, () => {}); } catch {}
+    }
+    sessionStorage.removeItem(OAUTH_TK_KEY);
+    sessionStorage.removeItem(OAUTH_EXP_KEY);
+    sessionStorage.removeItem(OAUTH_EMAIL_KEY);
+  };
+
+  async function _gdriveFindOrCreateFolder(token, name, parentId) {
+    const clean = String(name || "SAPA_SISWA").replace(/['\\]/g, "_").trim() || "SAPA_SISWA";
+    const q = `mimeType='application/vnd.google-apps.folder' and name='${clean}' and trashed=false` + (parentId ? ` and '${parentId}' in parents` : " and 'root' in parents");
+    const searchRes = await fetch("https://www.googleapis.com/drive/v3/files?fields=files(id,name)&q=" + encodeURIComponent(q), {
+      headers: { Authorization: "Bearer " + token }
+    });
+    if (searchRes.status === 401) throw new Error("TOKEN_EXPIRED");
+    const searchJson = await searchRes.json();
+    if (searchJson.files && searchJson.files.length > 0) return searchJson.files[0].id;
+
+    const meta = { name: clean, mimeType: "application/vnd.google-apps.folder" };
+    if (parentId) meta.parents = [parentId];
+    const createRes = await fetch("https://www.googleapis.com/drive/v3/files?fields=id", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify(meta)
+    });
+    const createJson = await createRes.json();
+    if (!createJson.id) throw new Error("Gagal membuat folder Drive pribadi.");
+    return createJson.id;
+  }
+
+  async function _gdriveMultipartUpload(token, folderId, fileName, mimeType, base64Pure, targetMimeType, makePublic) {
+    const boundary = "sapa_siswa_bound_" + Date.now();
+    const meta = { name: fileName, parents: [folderId] };
+    if (targetMimeType) meta.mimeType = targetMimeType;
+
+    const body =
+      `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n` +
+      JSON.stringify(meta) +
+      `\r\n--${boundary}\r\nContent-Type: ${mimeType}\r\nContent-Transfer-Encoding: base64\r\n\r\n` +
+      base64Pure +
+      `\r\n--${boundary}--`;
+
+    const res = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink", {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + token,
+        "Content-Type": `multipart/related; boundary=${boundary}`
+      },
+      body
+    });
+    if (res.status === 401) throw new Error("TOKEN_EXPIRED");
+    const json = await res.json();
+    if (!json.id) throw new Error(json?.error?.message || "Gagal mengunggah ke Drive pribadi.");
+
+    if (makePublic) {
+      await fetch(`https://www.googleapis.com/drive/v3/files/${json.id}/permissions`, {
+        method: "POST",
+        headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+        body: JSON.stringify({ role: "reader", type: "anyone" })
+      }).catch(() => {});
+    }
+    return { fileId: json.id, webUrl: json.webViewLink || `https://drive.google.com/file/d/${json.id}/view`, directUrl: `https://lh3.googleusercontent.com/d/${json.id}` };
+  }
+
+  function _utf8ToBase64(str) {
+    const bytes = new TextEncoder().encode(str);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+
+  // Override simpanAdministrasiKeDrive: Drive Pribadi Guru (OAuth) -> Fallback Drive Sekolah (GAS) -> Lokal
+  window.simpanAdministrasiKeDrive = async function ({ sekolah, profil, kelompok, judul, kelas, mapel, materi, htmlDoc }) {
+    let driveFileId = "";
+    let driveWebUrl = "";
+    let sumberDrive = "lokal";
+
+    const oauth = window.getPersonalDriveStatus();
+    if (oauth.connected) {
+      try {
+        const fRoot = await _gdriveFindOrCreateFolder(oauth.token, "SAPA_SISWA", null);
+        const fSek = await _gdriveFindOrCreateFolder(oauth.token, sekolah?.nama_sekolah || "Sekolah", fRoot);
+        const fKel = await _gdriveFindOrCreateFolder(oauth.token, kelompok || "Administrasi", fSek);
+        const fullHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>body{font-family:'Times New Roman',serif;font-size:11pt;line-height:1.45;}table{width:100%;border-collapse:collapse;}th,td{border:1px solid #000;padding:5px;}</style></head><body>${htmlDoc}</body></html>`;
+        const up = await _gdriveMultipartUpload(
+          oauth.token, fKel,
+          String(judul || "Dokumen").replace(/[\\/:*?"<>|]/g, "_"),
+          "text/html", _utf8ToBase64(fullHtml),
+          "application/vnd.google-apps.document", true
+        );
+        driveFileId = up.fileId;
+        driveWebUrl = up.webUrl;
+        sumberDrive = "pribadi";
+      } catch (e) {
+        console.warn("OAuth Drive gagal, fallback ke Drive Sekolah:", e);
+        if (e.message === "TOKEN_EXPIRED") window.disconnectPersonalGoogleDrive();
+      }
+    }
+
+    if (!driveWebUrl) {
+      const { data: sys } = await window.sb.from("pengaturan_sistem").select("drive_bridge_url, drive_root_folder_id").eq("id", 1).maybeSingle();
+      if (sys && sys.drive_bridge_url && sys.drive_root_folder_id) {
+        const res = await fetch(sys.drive_bridge_url, {
+          method: "POST",
+          redirect: "follow",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            action: "save",
+            rootFolderId: sys.drive_root_folder_id,
+            namaSekolah: sekolah?.nama_sekolah || "Sekolah",
+            namaGuru: profil?.nama_lengkap || "Pendidik",
+            kelompok, judulFile: judul, htmlContent: htmlDoc
+          })
+        });
+        const json = await res.json();
+        if (!json || !json.sukses) throw new Error(json?.pesan || "Gagal menyimpan ke Google Drive Sekolah.");
+        driveFileId = json.fileId || "";
+        driveWebUrl = json.webUrl || "";
+        sumberDrive = "sekolah";
+      }
+    }
+
+    const { error } = await window.sb.from("arsip_administrasi_guru").insert({
+      sekolah_id: sekolah.id, guru_id: profil.id,
+      kelompok, judul, kelas: kelas || "", mapel: mapel || "", materi: materi || "",
+      drive_file_id: driveFileId, drive_web_url: driveWebUrl,
+      konten_cadangan: driveWebUrl ? "" : htmlDoc
+    });
+    if (error) throw error;
+    return { driveFileId, driveWebUrl, pakaiDrive: !!driveWebUrl, sumberDrive };
+  };
+
+  window.hapusAdministrasiDariDrive = async function (arsipRow) {
+    if (arsipRow.drive_file_id) {
+      const oauth = window.getPersonalDriveStatus();
+      let deleted = false;
+      if (oauth.connected) {
+        try {
+          const r = await fetch(`https://www.googleapis.com/drive/v3/files/${arsipRow.drive_file_id}`, {
+            method: "DELETE",
+            headers: { Authorization: "Bearer " + oauth.token }
+          });
+          if (r.ok || r.status === 204 || r.status === 404) deleted = true;
+        } catch {}
+      }
+      if (!deleted) {
+        const { data: sys } = await window.sb.from("pengaturan_sistem").select("drive_bridge_url").eq("id", 1).maybeSingle();
+        if (sys && sys.drive_bridge_url) {
+          try {
+            await fetch(sys.drive_bridge_url, {
+              method: "POST",
+              headers: { "Content-Type": "text/plain;charset=utf-8" },
+              body: JSON.stringify({ action: "delete", fileId: arsipRow.drive_file_id })
+            });
+          } catch {}
+        }
+      }
+    }
+    const { error } = await window.sb.from("arsip_administrasi_guru").delete().eq("id", arsipRow.id);
+    if (error) throw error;
+  };
+
+  // Override uploadGambarCbtKeDrive: Drive Pribadi Guru (OAuth) -> Fallback Drive Sekolah (GAS) -> Base64
+  window.uploadGambarCbtKeDrive = async function ({ sekolah, base64DataUrl, fileName }) {
+    const commaIdx = base64DataUrl.indexOf(",");
+    const base64Pure = commaIdx >= 0 ? base64DataUrl.slice(commaIdx + 1) : base64DataUrl;
+    const mimeMatch = base64DataUrl.match(/^data:([^;]+);/);
+    const mimeType = mimeMatch ? mimeMatch[1] : "image/jpeg";
+    const safeFile = fileName || ("cbt_img_" + Date.now() + ".jpg");
+
+    const oauth = window.getPersonalDriveStatus();
+    if (oauth.connected) {
+      try {
+        const fRoot = await _gdriveFindOrCreateFolder(oauth.token, "SAPA_SISWA", null);
+        const fImg = await _gdriveFindOrCreateFolder(oauth.token, "CBT_GAMBAR_SOAL", fRoot);
+        const up = await _gdriveMultipartUpload(oauth.token, fImg, safeFile, mimeType, base64Pure, null, true);
+        return { url: up.directUrl, fileId: up.fileId, pakaiDrive: true, sumberDrive: "pribadi" };
+      } catch (e) {
+        console.warn("OAuth gambar CBT fallback ke Drive Sekolah:", e);
+        if (e.message === "TOKEN_EXPIRED") window.disconnectPersonalGoogleDrive();
+      }
+    }
+
+    const { data: sys } = await window.sb.from("pengaturan_sistem").select("drive_bridge_url, drive_root_folder_id").eq("id", 1).maybeSingle();
+    if (sys && sys.drive_bridge_url && sys.drive_root_folder_id) {
+      const res = await fetch(sys.drive_bridge_url, {
+        method: "POST",
+        redirect: "follow",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: "upload_cbt_image",
+          rootFolderId: sys.drive_root_folder_id,
+          namaSekolah: sekolah?.nama_sekolah || "Sekolah",
+          fileName: safeFile, mimeType, base64Data: base64Pure
+        })
+      });
+      const json = await res.json();
+      if (json && json.sukses) {
+        return { url: json.directUrl || json.webUrl, fileId: json.fileId, pakaiDrive: true, sumberDrive: "sekolah" };
+      }
+    }
+    return { url: base64DataUrl, pakaiDrive: false, sumberDrive: "lokal" };
+  };
+
 })();

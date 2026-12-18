@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Dashboard Super Admin Pusat</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.0" />
-  <script src="assets/cf-client.js?v=3.0"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.1" />
+  <script src="assets/cf-client.js?v=3.1"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.0"></script>
+  <script src="assets/app-core.js?v=3.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -451,9 +451,16 @@
                 <input id="sysDriveUrl" class="input" placeholder="https://script.google.com/macros/s/.../exec" />
               </div>
               <div class="form-group">
-                <label>ID Folder Induk Google Drive Super Admin</label>
+                <label>ID Folder Induk Google Drive Sekolah (Fallback GAS)</label>
                 <input id="sysDriveFolder" class="input" placeholder="Contoh: 1aBcDeFgHiJkLmNoPqRsTuVwXyZ" />
               </div>
+            </div>
+            <div class="form-group">
+              <label>Google OAuth Client ID (Untuk Google Drive Pribadi Per Guru — Opsional)</label>
+              <input id="sysOauthClientId" class="input" placeholder="Contoh: 1234567890-abcdefg.apps.googleusercontent.com" />
+              <small style="color:#64748b;font-size:12px;display:block;margin-top:4px;">
+                Jika diisi, guru dapat login ke Google Drive pribadi masing-masing (scope <code>drive.file</code>). Jika guru belum login, sistem otomatis fallback ke Drive Sekolah (GAS). Halaman verifikasi Google: <a href="privacy.html" target="_blank" style="color:#09090b;font-weight:700;text-decoration:underline;">Buka privacy.html</a>.
+              </small>
             </div>
             <p style="font-size:12.5px;color:#64748b;margin-bottom:12px;">
               Saat guru menekan <em>Simpan ke Drive</em>, file PDF otomatis masuk ke hierarki: <strong>Folder Induk &rarr; Nama Sekolah &rarr; Nama Guru &rarr; Kelompok Administrasi</strong>.
@@ -637,6 +644,7 @@
         document.getElementById("sysFooter").value = sys.footer_text || "";
         document.getElementById("sysDriveUrl").value = sys.drive_bridge_url || "";
         document.getElementById("sysDriveFolder").value = sys.drive_root_folder_id || "";
+        if (document.getElementById("sysOauthClientId")) document.getElementById("sysOauthClientId").value = sys.google_oauth_client_id || "";
         SA.mingguSmt1 = Number(sys.minggu_efektif_smt1) || 18;
         SA.mingguSmt2 = Number(sys.minggu_efektif_smt2) || 18;
         if (document.getElementById("saMggSmt1")) document.getElementById("saMggSmt1").value = SA.mingguSmt1;
@@ -730,6 +738,7 @@
         footer_text: document.getElementById("sysFooter").value.trim(),
         drive_bridge_url: document.getElementById("sysDriveUrl").value.trim(),
         drive_root_folder_id: document.getElementById("sysDriveFolder").value.trim(),
+        google_oauth_client_id: (document.getElementById("sysOauthClientId")?.value || "").trim(),
         updated_at: new Date().toISOString()
       }).eq("id", 1);
       if (error) return alert(error.message);

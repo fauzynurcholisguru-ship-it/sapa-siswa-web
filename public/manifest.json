@@ -1,7 +1,7 @@
 {
-  "name": "SAPA SISWA — Absensi, Administrasi & CBT Offline",
+  "name": "SAPA SISWA — Sistem Administrasi, Presensi & Asesmen Siswa",
   "short_name": "SAPA SISWA",
-  "description": "Platform Terpadu SD/MI & SMP/MTs: Absensi RFID, Administrasi Guru AI, Portal Orang Tua & CBT Offline Anti-Curang.",
+  "description": "Sistem Administrasi, Presensi & Asesmen Siswa (SD/MI & SMP/MTs) berbasis Cloudflare + PWA.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

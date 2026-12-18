@@ -4,12 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Dashboard Pendidik</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.0" />
-  <script src="assets/cf-client.js?v=3.0"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.1" />
+  <script src="assets/cf-client.js?v=3.1"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.0"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="assets/app-core.js?v=3.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -608,7 +609,7 @@
                 <input type="checkbox" id="cbtAcakOpsi" style="width:auto;min-height:auto;" /> Acak Opsi (A–D)
               </label>
               <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer;">
-                <input type="checkbox" id="cbtTampilNilai" checked style="width:auto;min-height:auto;" /> Tampilkan Skor Siswa
+                <input type="checkbox" id="cbtTampilNilai" style="width:auto;min-height:auto;" /> Rilis Nilai Otomatis (kosongkan agar guru periksa &amp; rilis manual)
               </label>
               <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer;">
                 <input type="checkbox" id="cbtBagikanBank" style="width:auto;min-height:auto;" /> Bagikan ke Bank Sekolah
@@ -792,6 +793,7 @@
               <div class="card-title" id="cbtHasilTitle">Monitoring &amp; Hasil Ujian CBT</div>
               <div class="flex" style="gap:6px;flex-wrap:wrap;">
                 <select id="cbtPilihPaketHasil" class="input" style="width:220px;min-height:36px;padding:4px 8px;" onchange="onPilihPaketHasilChange()"></select>
+                <button type="button" id="btnRilisNilaiHasil" class="btn btn-success btn-sm hidden" onclick="toggleRilisDariTabHasil()">Rilis Nilai ke Siswa</button>
                 <button type="button" class="btn btn-blue btn-sm" onclick="exportHasilCbtXlsx()">Unduh Excel</button>
               </div>
             </div>
@@ -852,6 +854,20 @@
 
       <!-- 9. ARSIP ADMINISTRASI SAYA (TERKELOMPOK & KLIK LANGSUNG BUKA FILE DI GOOGLE DRIVE) -->
       <section id="tab-arsip-drive" class="tab-panel hidden">
+
+        <div class="card" style="border-left:5px solid #facc15;background:linear-gradient(90deg,#ffffff,#fefce8);">
+          <div class="flex-between">
+            <div>
+              <div style="font-weight:800;font-size:14.5px;color:#09090b;">Integrasi Google Drive Pribadi Guru (OAuth 2.0)</div>
+              <div id="lblStatusDriveOauth" style="font-size:12.5px;color:#475569;margin-top:3px;">Memeriksa status koneksi Google Drive...</div>
+            </div>
+            <div class="flex" style="gap:8px;flex-wrap:wrap;">
+              <button type="button" id="btnHubungkanDriveGuru" class="btn btn-blue btn-sm" onclick="klikHubungkanDrivePribadi()">Hubungkan Google Drive Saya</button>
+              <button type="button" id="btnPutuskanDriveGuru" class="btn btn-danger btn-sm hidden" onclick="klikPutuskanDrivePribadi()">Putuskan</button>
+            </div>
+          </div>
+        </div>
+
         <div class="card">
           <div class="card-header">
             <div class="card-title">Arsip Administrasi Guru Tersimpan (Terkelompok Otomatis)</div>
@@ -1017,6 +1033,7 @@
       await loadMasterEskulGuru();
       await onKelasChange();
       await loadArsipDriveGuru();
+      renderStatusDriveOauthGuru();
     }
 
     function bersihkanInputSensitifGuru() {
@@ -2504,10 +2521,13 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
         const res = await window.simpanAdministrasiKeDrive({
           sekolah: STATE.sekolah, profil: STATE.profil, kelompok, judul, kelas: STATE.kelasAktif, mapel, materi, htmlDoc
         });
-        alert(res.pakaiDrive
-          ? `Berhasil disimpan fisik (PDF) ke Google Drive sekolah Anda dan tercatat di menu Arsip Administrasi Saya!`
-          : `Tersimpan di Arsip Administrasi Saya! (Catatan: Super Admin belum menempelkan URL Google Drive Bridge, sehingga sementara tersimpan sebagai arsip web).`);
+        alert(res.sumberDrive === "pribadi"
+          ? `Berhasil disimpan ke Google Drive PRIBADI Anda (OAuth) dan tercatat di Arsip Administrasi!`
+          : (res.sumberDrive === "sekolah"
+            ? `Berhasil disimpan ke Google Drive SEKOLAH (Fallback GAS) karena Drive pribadi belum dihubungkan.`
+            : `Tersimpan di Arsip Web! (Drive Pribadi belum terhubung & Drive Sekolah GAS belum disetel).`));
         await loadArsipDriveGuru();
+      renderStatusDriveOauthGuru();
       } catch (err) { alert("Gagal menyimpan administrasi: " + err.message); }
     }
 
@@ -2591,6 +2611,7 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
       try {
         await window.hapusAdministrasiDariDrive(item);
         await loadArsipDriveGuru();
+      renderStatusDriveOauthGuru();
       } catch (err) { alert(err.message); }
     }
 
@@ -3121,7 +3142,7 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
       document.getElementById("cbtModeArab").checked = false;
       document.getElementById("cbtAcakSoal").checked = true;
       if (document.getElementById("cbtAcakOpsi")) document.getElementById("cbtAcakOpsi").checked = false;
-      document.getElementById("cbtTampilNilai").checked = true;
+      document.getElementById("cbtTampilNilai").checked = false;
       document.getElementById("cbtBagikanBank").checked = false;
       renderSoalCbtEditor();
     }
@@ -3458,6 +3479,7 @@ Kembalikan JSON valid:
         acak_soal: document.getElementById("cbtAcakSoal").checked,
         acak_opsi: !!document.getElementById("cbtAcakOpsi")?.checked,
         tampilkan_nilai: document.getElementById("cbtTampilNilai").checked,
+        nilai_dirilis: document.getElementById("cbtTampilNilai").checked,
         mode_arab: !!document.getElementById("cbtModeArab").checked,
         versi_paket: curPaket ? ((Number(curPaket.versi_paket) || 1) + 1) : 1,
         tahun_ajaran: STATE.sekolah?.tahun_ajaran || "2026/2027",
@@ -3499,10 +3521,12 @@ Kembalikan JSON valid:
               <strong>${p.judul_ujian}</strong>
               <span class="badge badge-yellow" style="margin-left:5px;">Kode: ${p.kode_ujian}</span>
               <span class="badge ${p.status==='aktif'?'badge-green':'badge-blue'}" style="margin-left:4px;">${p.status.toUpperCase()} • v${p.versi_paket || 1}</span>
+              <span class="badge ${p.nilai_dirilis?'badge-green':'badge-red'}" style="margin-left:4px;">${p.nilai_dirilis ? 'Nilai Dirilis ✓' : 'Nilai Belum Dirilis'}</span>
               <div style="font-size:12px;color:#64748b;margin-top:2px;">${p.mata_pelajaran} (${p.kategori || "UH"}) • Kelas ${p.kelas} • ${(p.soal_json||[]).length} Soal • ${p.durasi_menit} Mnt • PIN: ${p.pin_pengawas}</div>
             </div>
             <div class="flex" style="gap:6px;flex-wrap:wrap;">
               <button type="button" class="btn btn-blue btn-sm" onclick="bukaHasilCbt('${p.id}')">Hasil &amp; Reset</button>
+              <button type="button" class="btn ${p.nilai_dirilis?'btn-outline':'btn-success'} btn-sm" onclick="toggleRilisNilaiCbt('${p.id}', ${!p.nilai_dirilis}, '${p.judul_ujian.replace(/'/g,"")}')">${p.nilai_dirilis ? 'Tarik Rilis Nilai' : 'Rilis Nilai ke Siswa'}</button>
               <button type="button" class="btn btn-yellow btn-sm" onclick="regradePaketCbt('${p.id}','${p.judul_ujian.replace(/'/g,"")}')">Re-grade</button>
               <button type="button" class="btn btn-outline btn-sm" onclick="cetakPaketCbtById('${p.id}', false)">Cetak PDF</button>
               <button type="button" class="btn btn-outline btn-sm" onclick="editPaketCbt('${p.id}')">Edit Soal</button>
@@ -3555,7 +3579,7 @@ Kembalikan JSON valid:
       document.getElementById("cbtModeArab").checked = !!p.mode_arab;
       document.getElementById("cbtAcakSoal").checked = !!p.acak_soal;
       if (document.getElementById("cbtAcakOpsi")) document.getElementById("cbtAcakOpsi").checked = !!p.acak_opsi;
-      document.getElementById("cbtTampilNilai").checked = !!p.tampilkan_nilai;
+      document.getElementById("cbtTampilNilai").checked = !!p.nilai_dirilis;
       CBT_SOAL = Array.isArray(p.soal_json) ? JSON.parse(JSON.stringify(p.soal_json)) : [];
       renderSoalCbtEditor();
       switchCbtSub("editor");
@@ -3592,6 +3616,12 @@ Kembalikan JSON valid:
       CBT_HASIL_CURRENT = data || [];
       document.getElementById("cbtHasilTitle").textContent = `Hasil: ${paket.judul_ujian} (${CBT_HASIL_CURRENT.length} Siswa)`;
       document.getElementById("cbtPushLegerBar").classList.toggle("hidden", CBT_HASIL_CURRENT.length === 0);
+      const btnRil = document.getElementById("btnRilisNilaiHasil");
+      if (btnRil && paket && paket.id) {
+        btnRil.classList.remove("hidden");
+        btnRil.textContent = paket.nilai_dirilis ? "Nilai Sudah Dirilis ✓ (Tarik Rilis)" : "Rilis Nilai ke Siswa";
+        btnRil.className = "btn btn-sm " + (paket.nilai_dirilis ? "btn-outline" : "btn-success");
+      }
 
       document.getElementById("cbtHasilTbody").innerHTML = CBT_HASIL_CURRENT.map((h, i) => `
         <tr>
@@ -3960,6 +3990,63 @@ WAJIB kembalikan HANYA JSON valid:
       if (!confirm(`Reset ujian milik "${nama}" agar dapat mengulang ujian?`)) return;
       await window.sb.from("cbt_hasil_ujian").delete().eq("id", hasilId);
       await loadDashboardPengawasCbt();
+    }
+
+    
+    // ==================== GOOGLE DRIVE OAUTH PER GURU (UI & FALLBACK) ====================
+    function renderStatusDriveOauthGuru() {
+      const st = window.getPersonalDriveStatus ? window.getPersonalDriveStatus() : { connected: false };
+      const lbl = document.getElementById("lblStatusDriveOauth");
+      const btnOn = document.getElementById("btnHubungkanDriveGuru");
+      const btnOff = document.getElementById("btnPutuskanDriveGuru");
+      if (lbl) {
+        lbl.innerHTML = st.connected
+          ? `<span class="badge badge-green">Terhubung</span> <strong>${st.email}</strong> — Arsip administrasi &amp; gambar CBT langsung masuk ke Drive pribadi Anda.`
+          : `<span class="badge badge-yellow">Fallback Drive Sekolah</span> Belum login Drive pribadi. Penyimpanan otomatis menggunakan Google Drive Sekolah (GAS).`;
+      }
+      if (btnOn) btnOn.textContent = st.connected ? "Ganti Akun Drive" : "Hubungkan Google Drive Saya";
+      if (btnOff) btnOff.classList.toggle("hidden", !st.connected);
+    }
+
+    async function klikHubungkanDrivePribadi() {
+      const btn = document.getElementById("btnHubungkanDriveGuru");
+      if (btn) { btn.disabled = true; btn.textContent = "Menghubungkan..."; }
+      try {
+        const res = await window.connectPersonalGoogleDrive();
+        renderStatusDriveOauthGuru();
+        alert(`Google Drive pribadi (${res.email}) berhasil terhubung! Dokumen & gambar CBT kini otomatis tersimpan ke Drive Anda.`);
+      } catch (e) {
+        alert(e.message);
+      } finally {
+        if (btn) btn.disabled = false;
+        renderStatusDriveOauthGuru();
+      }
+    }
+
+    function klikPutuskanDrivePribadi() {
+      if (!confirm("Putuskan koneksi Google Drive pribadi? Penyimpanan akan otomatis kembali menggunakan Drive Sekolah (fallback).")) return;
+      window.disconnectPersonalGoogleDrive();
+      renderStatusDriveOauthGuru();
+    }
+
+    // ==================== RILIS NILAI UJIAN CBT KE APLIKASI SISWA ====================
+    async function toggleRilisNilaiCbt(paketId, rilisFlag, judul) {
+      const msg = rilisFlag
+        ? `Rilis nilai ujian "${judul}" sekarang?\nPastikan Anda sudah memeriksa & mengedit nilai siswa. Setelah dirilis, siswa dapat langsung melihat nilainya di aplikasi CBT.`
+        : `Tarik kembali rilis nilai "${judul}"? Siswa sementara tidak dapat melihat nilainya.`;
+      if (!confirm(msg)) return;
+      const { data, error } = await window.sb.rpc("cbt_rilis_nilai_paket", { p_paket_id: paketId, p_rilis: !!rilisFlag });
+      if (error || !data?.ok) return alert("Gagal mengubah status rilis: " + (error?.message || data?.error));
+      alert(data.pesan);
+      await loadCbtPaketGuru();
+      if (CBT_HASIL_PAKET && CBT_HASIL_PAKET.id === paketId) {
+        await lihatHasilCbt(paketId);
+      }
+    }
+
+    async function toggleRilisDariTabHasil() {
+      if (!CBT_HASIL_PAKET || !CBT_HASIL_PAKET.id) return;
+      await toggleRilisNilaiCbt(CBT_HASIL_PAKET.id, !CBT_HASIL_PAKET.nilai_dirilis, CBT_HASIL_PAKET.judul_ujian || "Ujian");
     }
 
     async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }

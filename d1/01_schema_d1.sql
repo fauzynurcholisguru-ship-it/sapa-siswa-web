@@ -1,24 +1,18 @@
--- ============================================================================
--- SAPA SISWA v3.0 — CLOUDFLARE D1 (SQLite) FRESH SCHEMA
--- Mendukung 1 Portal Terpadu SD/MI (Kelas 1-6) & SMP/MTs (Kelas 7-9)
--- ============================================================================
-
 PRAGMA foreign_keys = ON;
 
--- 1. PENGATURAN SISTEM GLOBAL
 CREATE TABLE IF NOT EXISTS pengaturan_sistem (
     id INTEGER PRIMARY KEY DEFAULT 1,
-    footer_text TEXT NOT NULL DEFAULT '© 2026 SAPA SISWA — Sistem Absensi, Administrasi Guru & CBT Offline',
+    footer_text TEXT NOT NULL DEFAULT '© 2026 SAPA SISWA — Sistem Administrasi, Presensi & Asesmen Siswa',
     logo_sekolah_list TEXT NOT NULL DEFAULT '[]',
     drive_bridge_url TEXT NOT NULL DEFAULT '',
     drive_root_folder_id TEXT NOT NULL DEFAULT '',
+    google_oauth_client_id TEXT NOT NULL DEFAULT '',
     minggu_efektif_smt1 INTEGER NOT NULL DEFAULT 18,
     minggu_efektif_smt2 INTEGER NOT NULL DEFAULT 18,
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 INSERT OR IGNORE INTO pengaturan_sistem (id) VALUES (1);
 
--- 2. SEKOLAH (DENGAN JENJANG SD / SMP DIATUR SUPER ADMIN)
 CREATE TABLE IF NOT EXISTS sekolah (
     id TEXT PRIMARY KEY,
     npsn TEXT UNIQUE NOT NULL,
@@ -39,7 +33,6 @@ CREATE TABLE IF NOT EXISTS sekolah (
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- 3. PROFIL PENGGUNA & AUTENTIKASI (TERPADU TANPA SUPABASE AUTH)
 CREATE TABLE IF NOT EXISTS profil_pengguna (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT REFERENCES sekolah(id) ON DELETE SET NULL,
@@ -60,7 +53,6 @@ CREATE TABLE IF NOT EXISTS profil_pengguna (
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- 4. SISWA (REFERENSI UTAMA NISN)
 CREATE TABLE IF NOT EXISTS siswa (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT NOT NULL REFERENCES sekolah(id) ON DELETE CASCADE,
@@ -87,6 +79,7 @@ CREATE TABLE IF NOT EXISTS siswa (
     fase TEXT DEFAULT 'D',
     uid_rfid TEXT UNIQUE,
     pin_ortu TEXT DEFAULT '123456',
+    boleh_cbt_pwa INTEGER NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'AKTIF' CHECK (status IN ('AKTIF', 'NONAKTIF', 'LULUS', 'PINDAH')),
     keterangan_mutasi TEXT DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -96,7 +89,6 @@ CREATE INDEX IF NOT EXISTS idx_siswa_sek_kls ON siswa(sekolah_id, kelas, status)
 CREATE INDEX IF NOT EXISTS idx_siswa_uid ON siswa(uid_rfid);
 CREATE INDEX IF NOT EXISTS idx_siswa_nisn ON siswa(nisn);
 
--- 5. MASTER MATERI / TP / ATP (MENDUKUNG SD 1-6 & SMP 7-9)
 CREATE TABLE IF NOT EXISTS master_atp (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT REFERENCES sekolah(id) ON DELETE CASCADE,
@@ -118,7 +110,6 @@ CREATE TABLE IF NOT EXISTS master_atp (
 );
 CREATE INDEX IF NOT EXISTS idx_master_atp_filter ON master_atp(sumber_mode, kelas, mata_pelajaran, urutan);
 
--- 6. STRUKTUR MAPEL (JP INTRA + KOKURIKULER PER KELAS 1-9)
 CREATE TABLE IF NOT EXISTS struktur_mapel (
     id TEXT PRIMARY KEY,
     kelas TEXT NOT NULL,
@@ -130,7 +121,6 @@ CREATE TABLE IF NOT EXISTS struktur_mapel (
     UNIQUE(kelas, mata_pelajaran)
 );
 
--- 7. PENGUMUMAN
 CREATE TABLE IF NOT EXISTS pengumuman (
     id TEXT PRIMARY KEY,
     pembuat_id TEXT REFERENCES profil_pengguna(id) ON DELETE SET NULL,
@@ -144,7 +134,6 @@ CREATE TABLE IF NOT EXISTS pengumuman (
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- 8. PRESENSI HARIAN & MAPEL
 CREATE TABLE IF NOT EXISTS presensi (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT NOT NULL REFERENCES sekolah(id) ON DELETE CASCADE,
@@ -161,7 +150,6 @@ CREATE TABLE IF NOT EXISTS presensi (
 );
 CREATE INDEX IF NOT EXISTS idx_presensi_sek_tgl ON presensi(sekolah_id, tanggal, kelas);
 
--- 9. SCAN RFID TERAKHIR (JEMBATAN ESP8266/ESP32 PN532 -> SUPER ADMIN)
 CREATE TABLE IF NOT EXISTS scan_rfid_terakhir (
     id INTEGER PRIMARY KEY DEFAULT 1,
     uid TEXT DEFAULT '',
@@ -169,7 +157,6 @@ CREATE TABLE IF NOT EXISTS scan_rfid_terakhir (
 );
 INSERT OR IGNORE INTO scan_rfid_terakhir (id, uid) VALUES (1, '');
 
--- 10. HARI LIBUR ABSENSI
 CREATE TABLE IF NOT EXISTS hari_libur_absensi (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT NOT NULL REFERENCES sekolah(id) ON DELETE CASCADE,
@@ -182,7 +169,6 @@ CREATE TABLE IF NOT EXISTS hari_libur_absensi (
     UNIQUE(sekolah_id, tanggal)
 );
 
--- 11. KALENDER PENDIDIKAN
 CREATE TABLE IF NOT EXISTS kalender_pendidikan (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT REFERENCES sekolah(id) ON DELETE CASCADE,
@@ -196,7 +182,6 @@ CREATE TABLE IF NOT EXISTS kalender_pendidikan (
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- 12. JURNAL MENGAJAR
 CREATE TABLE IF NOT EXISTS jurnal_mengajar (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT NOT NULL REFERENCES sekolah(id) ON DELETE CASCADE,
@@ -217,7 +202,6 @@ CREATE TABLE IF NOT EXISTS jurnal_mengajar (
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- 13. CATATAN SISWA & BK
 CREATE TABLE IF NOT EXISTS catatan_siswa (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT NOT NULL REFERENCES sekolah(id) ON DELETE CASCADE,
@@ -231,7 +215,6 @@ CREATE TABLE IF NOT EXISTS catatan_siswa (
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- 14. NILAI RAPORT & KONFIGURASI BOBOT
 CREATE TABLE IF NOT EXISTS nilai_rapor (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT NOT NULL REFERENCES sekolah(id) ON DELETE CASCADE,
@@ -260,7 +243,6 @@ CREATE TABLE IF NOT EXISTS konfigurasi_nilai (
     UNIQUE(sekolah_id, kelas, mapel)
 );
 
--- 15. ESKUL & KOKURIKULER
 CREATE TABLE IF NOT EXISTS master_eskul_kokurikuler (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT NOT NULL REFERENCES sekolah(id) ON DELETE CASCADE,
@@ -285,7 +267,6 @@ CREATE TABLE IF NOT EXISTS nilai_eskul_kokurikuler (
     UNIQUE(siswa_id, kegiatan_id, kelas, semester)
 );
 
--- 16. ARSIP ADMINISTRASI GURU & ARSIP TAHUNAN
 CREATE TABLE IF NOT EXISTS arsip_administrasi_guru (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT NOT NULL REFERENCES sekolah(id) ON DELETE CASCADE,
@@ -312,7 +293,6 @@ CREATE TABLE IF NOT EXISTS arsip_tahunan (
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
--- 17. MODUL CBT OFFLINE (KHUSUS JENJANG SMP / MTs)
 CREATE TABLE IF NOT EXISTS cbt_bank_soal (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT NOT NULL REFERENCES sekolah(id) ON DELETE CASCADE,
@@ -345,6 +325,7 @@ CREATE TABLE IF NOT EXISTS cbt_paket_ujian (
     acak_soal INTEGER NOT NULL DEFAULT 1,
     acak_opsi INTEGER NOT NULL DEFAULT 0,
     tampilkan_nilai INTEGER NOT NULL DEFAULT 1,
+    nilai_dirilis INTEGER NOT NULL DEFAULT 0,
     mode_arab INTEGER NOT NULL DEFAULT 0,
     versi_paket INTEGER NOT NULL DEFAULT 1,
     tahun_ajaran TEXT NOT NULL DEFAULT '2026/2027',
@@ -355,7 +336,6 @@ CREATE TABLE IF NOT EXISTS cbt_paket_ujian (
     UNIQUE(sekolah_id, kode_ujian)
 );
 
--- LOG PROGRES PENGAWAS CBT (MENCATAT SISWA YANG SUDAH UNDUH PAKET / SEDANG UJIAN)
 CREATE TABLE IF NOT EXISTS cbt_peserta_status (
     id TEXT PRIMARY KEY,
     paket_id TEXT NOT NULL REFERENCES cbt_paket_ujian(id) ON DELETE CASCADE,
@@ -391,3 +371,10 @@ CREATE TABLE IF NOT EXISTS cbt_hasil_ujian (
     UNIQUE(paket_id, nisn)
 );
 CREATE INDEX IF NOT EXISTS idx_cbt_hasil_paket ON cbt_hasil_ujian(paket_id, skor DESC);
+
+INSERT OR IGNORE INTO profil_pengguna (
+    id, sekolah_id, email, password_hash, nama_lengkap, nip, role, peran_guru, kelas_pengampu, mapel_pengampu, wali_kelas_rombel, status
+) VALUES (
+    'sa-0000-0000-0000-000000000001', NULL, 'superadmin@sapasiswa.id', 'pbkdf2$100000$7361706173697377613230323673616c$4c7cea48193bbc7d5a0dd8db7c337094bd5e2fe5a9ad87f2c5df273f7e0474fe',
+    'Super Admin SAPA SISWA', '', 'superadmin', 'Super Admin', '', '', '', 'Aktif'
+);
