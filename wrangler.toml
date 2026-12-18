@@ -5,4 +5,4 @@ pages_build_output_dir = "public"
 [[d1_databases]]
 binding = "DB"
 database_name = "sapa_siswa_db"
-database_id = "GANTI_DENGAN_DATABASE_ID_D1_ANDA"
+database_id = "1d0b5d68-dacd-4165-ba43-39d657cfca22"
