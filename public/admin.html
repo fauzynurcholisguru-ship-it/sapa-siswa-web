@@ -1,0 +1,1037 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>SAPA SISWA — Panel Admin Sekolah</title>
+  <link rel="stylesheet" href="assets/style.css?v=3.0" />
+  <script src="assets/cf-client.js?v=3.0"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="config.js"></script>
+  <script src="assets/app-core.js?v=3.0"></script>
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="brand-wrap">
+      <button class="menu-toggle-btn" onclick="window.toggleMobileSidebar()" aria-label="Menu">&#9776;</button>
+      <img id="admLogo" class="brand-logo hidden" alt="Logo" />
+      <div style="min-width:0;">
+        <div id="admSekolah" style="font-weight:800;font-size:15px;">SAPA SISWA — Admin Sekolah</div>
+        <div id="admUser" style="font-size:11.5px;color:#fef08a;">Identitas, Siswa, Akun Guru, Pengumuman &amp; Arsip</div>
+      </div>
+    </div>
+    <div class="flex" style="gap:6px;">
+      <button type="button" class="bell-btn" onclick="window.bukaModalNotifikasiLonceng()" title="Notifikasi Pengumuman">
+        &#128276;<span id="notifBellDot" class="bell-dot hidden"></span><span id="notifBellCount" class="bell-count hidden">0</span>
+      </button>
+      <a href="kepsek.html" class="btn btn-yellow btn-sm">Monitoring Sekolah</a>
+      <button class="btn btn-danger btn-sm" onclick="logout()">Keluar</button>
+    </div>
+  </header>
+
+  <div class="sidebar-overlay no-print" onclick="window.toggleMobileSidebar(true)"></div>
+
+  <div class="app-layout no-print">
+    <aside class="sidebar">
+      <button class="nav-item active" onclick="switchTab('adm-identitas', this)">Identitas &amp; Logo Sekolah</button>
+      <button class="nav-item" onclick="switchTab('adm-siswa', this)">Data Siswa &amp; Roll Mutasi</button>
+      <button class="nav-item" onclick="switchTab('adm-guru', this)">Kelola Akun Guru &amp; Kepsek</button>
+      <button class="nav-item" onclick="switchTab('adm-eskul', this)">Eskul &amp; Kokurikuler</button>
+      <button class="nav-item" onclick="switchTab('adm-libur', this); loadAdminLibur();">Hari Libur &amp; Matikan Absen</button>
+      <button class="nav-item" onclick="switchTab('adm-kalender', this); loadAdminKalender();">Kalender Pendidikan</button>
+      <button class="nav-item" onclick="switchTab('adm-pengumuman', this)">Pengumuman Sekolah</button>
+      <button class="nav-item" onclick="switchTab('adm-arsip', this)">Arsip &amp; Backup Tahunan</button>
+      <button class="nav-item" onclick="switchTab('adm-pengaturan', this)">Pengaturan Akun</button>
+    </aside>
+
+    <main class="main-content">
+      <!-- PENGUMUMAN DARI SUPER ADMIN -->
+      <div id="admLockBanner" class="lock-banner hidden"></div>
+      <div id="admPengumumanBanner"></div>
+
+      <!-- 1. IDENTITAS & LOGO SEKOLAH -->
+      <section id="adm-identitas" class="tab-panel">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Identitas Sekolah, Logo Kop Surat &amp; Batas Jam Masuk</div></div>
+          <form id="formSekolah" class="grid-2">
+            <div class="form-group"><label>Nama Sekolah (diatur Super Admin)</label><input id="skNama" class="input" readonly style="background:#f1f5f9;" /></div>
+            <div class="form-group"><label>NPSN (diatur Super Admin)</label><input id="skNpsn" class="input" readonly style="background:#f1f5f9;" /></div>
+            <div class="form-group"><label>Kecamatan</label><input id="skKec" class="input" /></div>
+            <div class="form-group"><label>Kabupaten / Kota</label><input id="skKab" class="input" /></div>
+            <div class="form-group" style="grid-column:1/-1;"><label>Alamat Lengkap Sekolah (Kop Surat)</label><input id="skAlamat" class="input" /></div>
+            <div class="form-group"><label>Nama Kepala Sekolah</label><input id="skKs" class="input" /></div>
+            <div class="form-group"><label>NIP Kepala Sekolah</label><input id="skNipKs" class="input" /></div>
+            <div class="form-group"><label>Tahun Ajaran</label><input id="skTa" class="input" placeholder="2026/2027" /></div>
+            <div class="form-group"><label>Semester</label><select id="skSmt" class="input"><option>Ganjil</option><option>Genap</option></select></div>
+            <div class="form-group"><label>Batas Jam Masuk</label><input id="skMasuk" type="time" class="input" /></div>
+            <div class="form-group">
+              <label>Logo Sekolah (Maks 5 MB — PNG Transparan / JPG Bulat)</label>
+              <div class="flex" style="gap:8px;align-items:center;flex-wrap:wrap;">
+                <input id="skLogoFile" type="file" accept="image/*" onchange="konversiLogoBase64(this)" />
+                <input id="skLogoUrl" class="input" placeholder="https://... atau otomatis terisi" />
+              </div>
+            </div>
+            <div><button type="submit" class="btn btn-blue">Simpan Identitas &amp; Logo</button></div>
+          </form>
+        </div>
+      </section>
+
+      <!-- 2. DATA SISWA & ROLL LENGKAP (TANPA CALISTUNG) -->
+      <section id="adm-siswa" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Tambah Massal &amp; Update Menimpa Data Siswa (.xlsx)</div>
+            <div class="flex" style="gap:8px;flex-wrap:wrap;">
+              <button class="btn btn-outline btn-sm" onclick="downloadTemplateSiswaXlsx()">Template Kosong (.xlsx)</button>
+              <button class="btn btn-yellow btn-sm" onclick="downloadDataSiswaXlsx()">Download Data Siswa (.xlsx)</button>
+              <label class="btn btn-blue btn-sm" style="margin:0;">
+                Upload &amp; Timpa (.xlsx)
+                <input type="file" id="xlsxSiswaFile" accept=".xlsx,.xls" class="hidden" onchange="uploadSiswaXlsx(this)" />
+              </label>
+              <button class="btn btn-success btn-sm" onclick="bukaModalSiswa()">+ Tambah 1 Siswa</button>
+            </div>
+          </div>
+          <p style="font-size:13px;color:#64748b;">
+            <strong>Update Menimpa:</strong> Download data siswa saat ini, edit di Excel (jangan ubah NISN), lalu upload kembali. Baris dengan NISN sama otomatis tertimpa.
+          </p>
+        </div>
+
+        <div class="grid-3">
+          <div class="card">
+            <div class="card-header"><div class="card-title">1. Roll Naik Kelas Massal</div></div>
+            <div class="form-group"><label>Dari Kelas</label><input id="rollNaikAsal" class="input" placeholder="Contoh: 7A" /></div>
+            <div class="form-group"><label>Ke Kelas Tujuan</label><input id="rollNaikTujuan" class="input" placeholder="Contoh: 8A" /></div>
+            <button class="btn btn-blue btn-sm" style="width:100%;" onclick="prosesNaikKelasMassal()">Jalankan Naik Kelas</button>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><div class="card-title">2. Roll Kelulusan Massal</div></div>
+            <div class="form-group"><label>Kelas Diluluskan</label><input id="rollLulusKelas" class="input" placeholder="Contoh: 9A" /></div>
+            <div class="form-group"><label>Keterangan Lulus</label><input id="rollLulusKet" class="input" value="Lulus Tahun Ajaran Ini" /></div>
+            <button class="btn btn-yellow btn-sm" style="width:100%;" onclick="prosesLulusMassal()">Luluskan Kelas Ini</button>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><div class="card-title">3. Pindah Kelas / Sekolah</div></div>
+            <div class="form-group"><label>Pilih Siswa</label><select id="mutSiswaId" class="input"></select></div>
+            <div class="form-group"><label>Jenis Mutasi</label>
+              <select id="mutJenis" class="input" onchange="toggleMutasiFields()">
+                <option value="pindah_kelas">Pindah Kelas (Dalam Sekolah)</option>
+                <option value="pindah_sekolah_keluar">Pindah Sekolah (Mutasi Keluar)</option>
+                <option value="pindah_sekolah_jaringan">Pindah ke Sekolah SAPA SISWA</option>
+              </select>
+            </div>
+            <div id="wrapMutKelas" class="form-group"><label>Kelas Tujuan</label><input id="mutKelasTujuan" class="input" placeholder="3B" /></div>
+            <div id="wrapMutNpsn" class="form-group hidden"><label>NPSN Tujuan</label><input id="mutNpsnTujuan" class="input" placeholder="NPSN Tujuan" /></div>
+            <div class="form-group"><label>Keterangan</label><input id="mutKet" class="input" placeholder="Opsional" /></div>
+            <button class="btn btn-outline btn-sm" style="width:100%;" onclick="prosesMutasiIndividu()">Proses Mutasi</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Daftar Siswa (<span id="admTotalSiswa">0</span>)</div>
+            <div class="flex" style="gap:8px;flex-wrap:wrap;">
+              <select id="admFilterStatus" class="input" style="width:130px;" onchange="renderTabelAdminSiswa()">
+                <option value="SEMUA">Semua</option><option value="AKTIF" selected>AKTIF</option><option value="LULUS">LULUS</option><option value="PINDAH">PINDAH</option><option value="NONAKTIF">NONAKTIF</option>
+              </select>
+              <input id="admCariSiswa" class="input" style="width:200px;" placeholder="Cari nama / NISN..." oninput="renderTabelAdminSiswa()" />
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Kelas</th><th>NISN / NIPD</th><th>Nama Siswa</th><th>No. Kartu</th><th>PIN Ortu</th><th>Status</th><th>Aksi</th></tr></thead>
+              <tbody id="tbAdmSiswa"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. KELOLA AKUN GURU & KEPSEK -->
+      <section id="adm-guru" class="tab-panel hidden">
+        <div class="card" style="border-left:5px solid #facc15;">
+          <div class="card-header">
+            <div class="card-title">Tambah Guru Massal via Excel (.xlsx)</div>
+            <div class="flex" style="gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="downloadTemplateGuruXlsx()">Template Guru (.xlsx)</button>
+              <label class="btn btn-blue btn-sm" style="margin:0;">
+                Upload Guru Massal (.xlsx)
+                <input type="file" id="xlsxGuruFile" accept=".xlsx,.xls" class="hidden" onchange="uploadGuruXlsx(this)" />
+              </label>
+            </div>
+          </div>
+          <p style="font-size:13px;color:#475569;margin-bottom:0;">
+            Kolom Excel: <code>nama</code>, <code>email</code>, <code>password</code> (min. 6 karakter; kosong = <code>abc12345</code>), dan <code>role</code> (<strong>opsional</strong>: <em>Guru Kelas</em> / <em>Guru Mapel</em> / <em>Kepala Sekolah</em>). Setelah diunggah, Role (Guru Kelas / Guru Mapel), Kelas Ampu, dan Mapel Ampu dapat langsung diedit pada tabel di bawah.
+          </p>
+          <div id="admGuruMassalMsg" class="alert-box hidden" style="margin-top:10px;margin-bottom:0;"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title">Tambah &amp; Atur Penugasan Guru / Kepala Sekolah</div><span id="admBadgeJenjang" class="badge badge-yellow">Jenjang: -</span></div>
+          <form id="formTambahGuru" class="grid-3">
+            <div class="form-group"><label>Nama Lengkap &amp; Gelar *</label><input id="ngNama" class="input" required /></div>
+            <div class="form-group"><label>Email Akun *</label><input id="ngEmail" type="email" class="input" required /></div>
+            <div class="form-group"><label>Password Awal (min 6) *</label><input id="ngPass" type="password" minlength="6" class="input" required /></div>
+            <div class="form-group"><label>NIP</label><input id="ngNip" class="input" /></div>
+            <div class="form-group"><label>Role *</label>
+              <select id="ngRole" class="input" onchange="onNgRoleChange()"><option value="pendidik">Pendidik (Guru)</option><option value="kepsek">Kepala Sekolah (Semua Kelas)</option></select>
+            </div>
+            <div class="form-group"><label>Peran Jabatan *</label>
+              <select id="ngPeran" class="input" onchange="onNgPeranChange()"><option value="Guru Kelas">Wali Kelas (MTs/SMP)</option><option value="Guru Mapel">Guru Mapel</option><option value="Kepala Sekolah">Kepala Sekolah</option></select>
+            </div>
+            <div class="form-group"><label>Filter Mapel Jenjang (Master TP)</label>
+              <select id="ngJenjangFilter" class="input" onchange="initAdmMultiMapelChecks()">
+                <option value="SD">SD / MI Sederajat (Kls 1–6)</option>
+                <option value="SMP">SMP / MTs Sederajat (Kls 7–9)</option>
+              </select>
+            </div>
+            <div id="wrapNgKelas" class="form-group"><label>Rombel / Kelas Mengajar (diatur Admin)</label><div id="admRombelChips" class="chip-check-grid" style="margin-bottom:6px;padding:6px;"></div><input id="ngKelas" class="input" value="" placeholder="Pilih rombel di atas atau ketik: 7A, 7B" /></div>
+            <div id="wrapNgWali" class="form-group"><label>Rangkap Wali Kelas (Opsional)</label><input id="ngWaliRombel" class="input" placeholder="Kosongkan jika bukan wali, mis: 7A" /></div>
+            <div id="wrapNgMapel" class="form-group hidden" style="grid-column:1/-1;">
+              <label>Mapel Ampu — Khusus Guru Mapel (Bisa pilih 2 mapel atau lebih)</label>
+              <div id="admMultiMapelChecks" class="chip-check-grid" style="margin-bottom:8px;"></div>
+              <input id="ngMapel" class="input" placeholder="Otomatis terisi dari ceklis di atas, atau ketik pisahkan koma (Contoh: PJOK, Bahasa Inggris)" />
+            </div>
+            <div style="display:flex;align-items:flex-end;margin-bottom:14px;">
+              <button type="submit" id="btnAddGuru" class="btn btn-blue" style="width:100%;">Buat Akun</button>
+            </div>
+            <div style="grid-column:1/-1;font-size:12.5px;color:#64748b;">
+              <strong>Catatan:</strong> Kepala Sekolah &amp; Admin otomatis mengontrol semua kelas melalui Dashboard (tanpa perlu kelas ampu). Mapel yang diisi pada <strong>Guru Mapel</strong> otomatis tidak muncul di akun Wali Kelas pada kelas tersebut.
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title">Daftar Akun Guru &amp; Kepala Sekolah</div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Nama</th><th>Email</th><th>Role / Peran</th><th>Kelas Mengajar</th><th>Mapel Ampu</th><th>Wali Kelas</th><th>Status</th><th>Aksi</th></tr></thead>
+              <tbody id="tbAdmGuru"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3B. KELOLA ESKUL & KOKURIKULER SEKOLAH -->
+      <section id="adm-eskul" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Kelola Daftar Ekstrakurikuler &amp; Kokurikuler Sekolah</div></div>
+          <p style="font-size:13px;color:#64748b;margin-bottom:14px;">
+            Daftar kegiatan yang Anda tambahkan di sini akan otomatis muncul di menu <strong>Eskul &amp; Kokurikuler</strong> seluruh Guru Wali Kelas untuk diisi nilainya.
+          </p>
+          <form id="formEskulAdm" class="grid-3">
+            <input type="hidden" id="eskId" />
+            <div class="form-group">
+              <label>Jenis Kegiatan *</label>
+              <select id="eskJenis" class="input" required>
+                <option value="Ekstrakurikuler">Ekstrakurikuler</option>
+                <option value="Kokurikuler">Kokurikuler</option>
+              </select>
+            </div>
+            <div class="form-group"><label>Nama Kegiatan *</label><input id="eskNama" class="input" placeholder="Contoh: Pramuka / Pencak Silat / P5" required /></div>
+            <div class="form-group"><label>Nama Pembina (Opsional)</label><input id="eskPembina" class="input" placeholder="Nama guru pembina" /></div>
+            <div class="flex" style="gap:8px;grid-column:1/-1;">
+              <button type="submit" class="btn btn-blue">Simpan Kegiatan</button>
+              <button type="button" class="btn btn-outline" onclick="document.getElementById('formEskulAdm').reset();document.getElementById('eskId').value='';">Reset</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title">Daftar Eskul &amp; Kokurikuler Aktif Sekolah Ini</div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Jenis</th><th>Nama Kegiatan</th><th>Pembina</th><th>Status</th><th>Aksi</th></tr></thead>
+              <tbody id="tbAdmEskul"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- 3C. PENGATURAN HARI LIBUR & MATIKAN ABSENSI (CEKLIS KELAS DEFAULT SEMUA KELAS) -->
+      <section id="adm-libur" class="tab-panel hidden">
+        <div class="card" style="border-left:5px solid #facc15;">
+          <div class="card-header">
+            <div class="card-title">Matikan Absensi / Jadwal Hari Libur &amp; Kegiatan Sekolah</div>
+            <span class="badge badge-yellow">Hari Minggu Otomatis Libur</span>
+          </div>
+          <p style="font-size:13px;color:#475569;margin-bottom:14px;">
+            <strong>Hari Minggu otomatis tidak dihitung absensi.</strong> Gunakan form ini jika pada hari kerja (misal besok) ada kegiatan <em>Rapat Dewan Guru, Libur Nasional, Classmeeting,</em> atau kegiatan khusus agar absensi dimatikan pada tanggal tersebut.
+          </p>
+          <form id="formLiburAdm" class="grid-2">
+            <div class="form-group">
+              <label>Tanggal Absensi Dimatikan *</label>
+              <input type="date" id="libTgl" class="input" required />
+            </div>
+            <div class="form-group">
+              <label>Keterangan / Alasan *</label>
+              <input type="text" id="libKet" class="input" placeholder="Contoh: Rapat Dewan Guru / Libur Hari Besar" required />
+            </div>
+            <div class="form-group" style="grid-column:1/-1;">
+              <div class="flex-between" style="margin-bottom:6px;">
+                <label style="margin:0;">Pilih Kelas yang Dimatikan Absennya:</label>
+                <label style="display:inline-flex;align-items:center;gap:6px;font-weight:700;color:#18181b;cursor:pointer;">
+                  <input type="checkbox" id="chkLibSemuaKelas" checked onchange="toggleLibSemuaKelas(this)" /> Semua Kelas (Default)
+                </label>
+              </div>
+              <div id="libKelasCheckWrap" class="chip-check-grid"></div>
+            </div>
+            <div style="grid-column:1/-1;">
+              <button type="submit" class="btn btn-blue">Matikan Absensi pada Tanggal Ini</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title">Daftar Tanggal Absensi Dimatikan / Hari Libur Sekolah</div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Tanggal</th><th>Keterangan / Alasan</th><th>Kelas Terdampak</th><th>Aksi</th></tr></thead>
+              <tbody id="tbAdmLibur"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3D. KALENDER PENDIDIKAN (GLOBAL + INTERNAL SEKOLAH — v8.0) -->
+      <section id="adm-kalender" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Kalender Pendidikan (Default Pusat &amp; Agenda Internal Sekolah)</div>
+            <input type="month" id="admKalBulan" class="input" style="width:auto;min-height:36px;padding:4px 8px;" onchange="renderAdminKalenderView()" />
+          </div>
+          <p style="font-size:13px;color:#64748b;margin-bottom:12px;">
+            Agenda bertanda <strong>Default Pusat</strong> berasal dari Super Admin, sedangkan <strong>Internal Sekolah</strong> ditambahkan oleh Kepala Sekolah khusus untuk sekolah ini.
+          </p>
+          <div id="admKalenderWrap"></div>
+        </div>
+      </section>
+
+      <!-- 4. PENGUMUMAN SEKOLAH (TARGET: GURU / ORANG TUA) -->
+      <section id="adm-pengumuman" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Buat Pengumuman Sekolah (Pilih Target: Guru / Orang Tua)</div></div>
+          <form id="formPengumumanAdm">
+            <div class="form-group"><label>Judul Pengumuman *</label><input id="pgAdmJudul" class="input" placeholder="Contoh: Jadwal Pembagian Raport Semester Ganjil" required /></div>
+            <div class="form-group"><label>Isi Pengumuman *</label><textarea id="pgAdmIsi" class="input" rows="3" required></textarea></div>
+            <div class="form-group">
+              <label>Sasaran Penerima Pengumuman:</label>
+              <div class="flex" style="gap:16px;flex-wrap:wrap;padding:6px 0;">
+                <label style="display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;"><input type="checkbox" id="chkAdmGuru" checked /> Guru &amp; Kepala Sekolah</label>
+                <label style="display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;"><input type="checkbox" id="chkAdmOrtu" checked /> Orang Tua / Wali Murid</label>
+              </div>
+            </div>
+            <div class="form-group">
+              <label>Urgensi / Mode Tampil Pengumuman *</label>
+              <select id="pgAdmMode" class="input">
+                <option value="banner">Banner Atas (Sangat Penting / Mendesak — langsung tampil di atas halaman)</option>
+                <option value="lonceng">Lonceng Notifikasi (Info Rutin — muncul di ikon lonceng bertitik merah)</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-blue">Terbitkan Pengumuman Sekolah</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title">Daftar Pengumuman Sekolah Ini</div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Tanggal</th><th>Judul</th><th>Isi</th><th>Target</th><th>Aksi</th></tr></thead>
+              <tbody id="tbAdmPengumuman"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. ARSIP & BACKUP SEKOLAH -->
+      <section id="adm-arsip" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header"><div class="card-title">Arsipkan Data Sekolah Sebelum Reset Tahun Ajaran</div></div>
+          <p style="font-size:13.5px;color:#334155;margin-bottom:14px;">
+            Simpan arsip resmi ke database atau unduh salinan lengkap Excel (<code>.xlsx</code>) sebelum Super Admin mereset tahun ajaran.
+          </p>
+          <div class="flex" style="gap:10px;flex-wrap:wrap;">
+            <button class="btn btn-blue" onclick="arsipkanSekolahSekarang()">Simpan Arsip ke Server</button>
+            <button class="btn btn-yellow" onclick="downloadBackupSekolahXlsx()">Download Backup Excel (.xlsx)</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-header"><div class="card-title">Riwayat Arsip Tahunan Sekolah</div></div>
+          <div class="table-wrap">
+            <table><thead><tr><th>Tanggal</th><th>Tahun Ajaran</th><th>Tipe</th><th>Ringkasan</th></tr></thead><tbody id="tbAdmArsip"></tbody></table>
+          </div>
+          <div id="admArsipPagination"></div>
+        </div>
+      </section>
+
+      <!-- 6. PENGATURAN AKUN ADMIN -->
+      <section id="adm-pengaturan" class="tab-panel hidden">
+        <div class="card" style="max-width:580px;border-left:5px solid #18181b;">
+          <div class="card-header"><div class="card-title">Pengaturan Akun Admin Sekolah (Email &amp; Password)</div></div>
+          <div class="alert-box" style="margin-bottom:14px;">
+            Email login saat ini: <strong id="admEmailNow">-</strong>
+          </div>
+          <form id="formAkunAdmin" autocomplete="off">
+            <div class="form-group">
+              <label>Alamat Email Baru (Kosongkan jika tidak mengubah)</label>
+              <input id="admNewEmail" name="adm_new_email_x" type="email" class="input" autocomplete="off" readonly onfocus="this.removeAttribute('readonly')" placeholder="admin.baru@sekolah.sch.id" />
+            </div>
+            <div class="form-group">
+              <label>Password Baru (min. 6 karakter — Kosongkan jika tidak mengubah)</label>
+              <input id="admNewPass" name="adm_new_pass_x" type="password" minlength="6" class="input" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" placeholder="Masukkan password baru" />
+            </div>
+            <div class="form-group">
+              <label>Konfirmasi Password Baru</label>
+              <input id="admNewPass2" name="adm_new_pass2_x" type="password" minlength="6" class="input" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" placeholder="Ulangi password baru" />
+            </div>
+            <div id="msgAkunAdmin" class="alert-box hidden"></div>
+            <button type="submit" id="btnSimpanAkunAdmin" class="btn btn-blue" style="width:100%;">Simpan Email / Password Baru</button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL KELOLA EMAIL MANUAL & RESET PASSWORD DEFAULT (abc12345) -->
+  <div id="modalResetAkunAdm" class="modal-backdrop hidden">
+    <div class="modal-box" style="max-width:480px;">
+      <div class="flex-between" style="margin-bottom:12px;">
+        <h3 style="color:#09090b;">Edit Email &amp; Reset Password</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('modalResetAkunAdm').classList.add('hidden')">Tutup</button>
+      </div>
+      <div class="alert-box" style="margin-bottom:12px;">
+        Akun: <strong id="rstAdmNama">-</strong>
+      </div>
+      <form id="formResetAkunAdm" autocomplete="off">
+        <input type="hidden" id="rstAdmUid" />
+        <div class="form-group">
+          <label>Alamat Email Akun (Isi / Edit Manual) *</label>
+          <input id="rstAdmEmail" type="email" class="input" autocomplete="off" required />
+        </div>
+        <div class="form-group">
+          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;background:#fefce8;padding:10px 12px;border-radius:10px;border:1.5px solid #facc15;">
+            <input type="checkbox" id="chkRstAdmPass" style="width:auto;min-height:auto;" />
+            <span>Reset password akun ini ke default <strong><code>abc12345</code></strong></span>
+          </label>
+        </div>
+        <div id="msgResetAkunAdm" class="alert-box hidden"></div>
+        <div class="flex" style="gap:8px;flex-wrap:wrap;">
+          <button type="submit" id="btnSimpanResetAdm" class="btn btn-blue" style="flex:1;">Simpan Perubahan</button>
+          <button type="button" class="btn btn-yellow" onclick="resetPasswordCepatAdm()">Reset Pass ke abc12345</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL TAMBAH / EDIT 1 SISWA -->
+  <div id="modalSiswa" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="flex-between" style="margin-bottom:14px;">
+        <h3 style="color:#09090b;">Biodata Siswa (Admin Sekolah)</h3>
+        <button class="btn btn-outline btn-sm" onclick="document.getElementById('modalSiswa').classList.add('hidden')">Tutup</button>
+      </div>
+      <form id="formSiswa" class="grid-3">
+        <input type="hidden" id="swId" />
+        <div class="form-group"><label>NISN *</label><input id="swNisn" class="input" required /></div>
+        <div class="form-group"><label>Nama Siswa *</label><input id="swNama" class="input" required /></div>
+        <div class="form-group"><label>Kelas / Rombel *</label><input id="swKelas" class="input" value="7A" required /></div>
+        <div class="form-group"><label>NIPD (Opsional)</label><input id="swNipd" class="input" /></div>
+        <div class="form-group"><label>JK</label><select id="swJk" class="input"><option value="L">L</option><option value="P">P</option></select></div>
+        <div class="form-group"><label>Nomor Kartu (UID)</label><input id="swRfid" class="input" placeholder="A1B2C3D4" /></div>
+        <div class="form-group"><label>PIN Portal Ortu</label><input id="swPin" class="input" value="123456" /></div>
+        <div class="form-group"><label>Status</label><select id="swStatus" class="input"><option value="AKTIF">AKTIF</option><option value="LULUS">LULUS</option><option value="PINDAH">PINDAH</option><option value="NONAKTIF">NONAKTIF</option></select></div>
+        <div style="grid-column:1/-1;"><button type="submit" class="btn btn-blue">Simpan Data Siswa</button></div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    let ADM = { profil: null, sekolah: null, siswaAll: [] };
+
+    async function initAdmin() {
+      const auth = await window.requireAuthRole(["admin"]);
+      if (!auth) return;
+      ADM.profil = auth.profil; ADM.sekolah = auth.sekolah || {};
+      if (document.getElementById("admEmailNow")) document.getElementById("admEmailNow").textContent = ADM.profil.email || "-";
+      isiFormSekolah();
+      const locks = [];
+      if (ADM.sekolah?.kunci_absensi) locks.push("Absensi");
+      if (ADM.sekolah?.kunci_administrasi) locks.push("Administrasi");
+      if (locks.length) {
+        const lb = document.getElementById("admLockBanner");
+        lb.innerHTML = `<strong>Pemberitahuan Super Admin:</strong> Fitur <strong>${locks.join(" &amp; ")}</strong> pada sekolah ini sedang dikunci sementara oleh Super Admin.`;
+        lb.classList.remove("hidden");
+      }
+
+      window.muatPengumumanBanner("admPengumumanBanner", "admin", ADM.sekolah.id);
+      await Promise.all([loadAdminSiswa(), loadAdminGuru(), loadAdminEskul(), loadAdminPengumuman(), loadAdminArsip(), loadAdminLibur(), initAdmMultiMapelChecks()]);
+    }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+      document.querySelectorAll(".nav-item").forEach(b => b.classList.remove("active"));
+      document.getElementById(id).classList.remove("hidden");
+      if (btn) btn.classList.add("active");
+      window.toggleMobileSidebar(true);
+    }
+
+    function isiFormSekolah() {
+      const s = ADM.sekolah;
+      document.getElementById("admSekolah").textContent = "ADMIN — " + (s.nama_sekolah || "Sekolah");
+      if (s.logo_url) { const img = document.getElementById("admLogo"); img.src = s.logo_url; img.classList.remove("hidden"); }
+      document.getElementById("skNama").value = s.nama_sekolah || ""; document.getElementById("skNpsn").value = s.npsn || "";
+      document.getElementById("skKec").value = s.kecamatan || ""; document.getElementById("skKab").value = s.kabupaten || "";
+      document.getElementById("skAlamat").value = s.alamat_sekolah || ""; document.getElementById("skKs").value = s.nama_kepala_sekolah || "";
+      document.getElementById("skNipKs").value = s.nip_kepala_sekolah || ""; document.getElementById("skTa").value = s.tahun_ajaran || "2026/2027";
+      document.getElementById("skSmt").value = s.semester || "Ganjil"; document.getElementById("skMasuk").value = (s.jam_masuk_batas || "07:15").slice(0, 5);
+      document.getElementById("skLogoUrl").value = s.logo_url || "";
+    }
+    async function konversiLogoBase64(input) {
+      const file = input.files[0]; if (!file) return;
+      try {
+        document.getElementById("skLogoUrl").value = await window.processLogoFileToCircle(file, 5);
+      } catch (err) { alert(err.message); input.value = ""; }
+    }
+    document.getElementById("formSekolah").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = { kecamatan: document.getElementById("skKec").value.trim(), kabupaten: document.getElementById("skKab").value.trim(), alamat_sekolah: document.getElementById("skAlamat").value.trim(), nama_kepala_sekolah: document.getElementById("skKs").value.trim(), nip_kepala_sekolah: document.getElementById("skNipKs").value.trim(), tahun_ajaran: document.getElementById("skTa").value.trim(), semester: document.getElementById("skSmt").value, jam_masuk_batas: document.getElementById("skMasuk").value, logo_url: document.getElementById("skLogoUrl").value.trim() };
+      const { error } = await window.sb.from("sekolah").update(payload).eq("id", ADM.sekolah.id);
+      if (error) return alert(error.message);
+      Object.assign(ADM.sekolah, payload); isiFormSekolah(); alert("Identitas & Logo disimpan!");
+    });
+
+    // ==================== SISWA & ROLL ====================
+    async function loadAdminSiswa() {
+      const { data } = await window.sb.from("siswa").select("*").eq("sekolah_id", ADM.sekolah.id).order("kelas").order("nama_siswa");
+      ADM.siswaAll = data || [];
+      document.getElementById("admTotalSiswa").textContent = ADM.siswaAll.length;
+      document.getElementById("mutSiswaId").innerHTML = ADM.siswaAll.filter(s => s.status === "AKTIF").map(s => `<option value="${s.id}">[${s.kelas}] ${s.nama_siswa} (${s.nisn || s.nipd || '-'})</option>`).join("");
+      renderTabelAdminSiswa();
+      renderLiburKelasChecks();
+      renderAdmRombelChips();
+    }
+    function renderTabelAdminSiswa() {
+      const q = (document.getElementById("admCariSiswa").value || "").toLowerCase(), st = document.getElementById("admFilterStatus").value;
+      const list = ADM.siswaAll.filter(s => (st === "SEMUA" || s.status === st) && ((s.nama_siswa || "").toLowerCase().includes(q) || (s.nipd || "").toLowerCase().includes(q) || (s.nisn || "").toLowerCase().includes(q) || (s.kelas || "").toLowerCase().includes(q)));
+      document.getElementById("tbAdmSiswa").innerHTML = list.map(s => `
+        <tr><td><span class="badge badge-blue">${s.kelas}</span></td><td><strong>${s.nisn || '-'}</strong><br><small style='color:#64748b;'>NIPD: ${s.nipd || '-'}</small></td>
+        <td><strong>${s.nama_siswa}</strong>${s.keterangan_mutasi ? `<br><small style="color:#64748b;">${s.keterangan_mutasi}</small>` : ""}</td>
+        <td>${s.uid_rfid || "-"}</td><td>${s.pin_ortu || "-"}</td>
+        <td><span class="badge ${s.status==='AKTIF'?'badge-green':(s.status==='LULUS'?'badge-yellow':'badge-red')}">${s.status}</span></td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-outline btn-sm" onclick='editSiswaAdm(${JSON.stringify(s).replace(/'/g,"&#39;")})'>Edit</button>
+          <button class="btn btn-danger btn-sm" onclick="hapusSiswaAdm('${s.id}','${s.nama_siswa.replace(/'/g,"")}')">Hapus</button>
+        </td></tr>`).join("") || `<tr><td colspan="7" style="text-align:center;">Tidak ada data siswa.</td></tr>`;
+    }
+    function bukaModalSiswa() { document.getElementById("formSiswa").reset(); document.getElementById("swId").value = ""; document.getElementById("modalSiswa").classList.remove("hidden"); }
+    function editSiswaAdm(s) {
+      bukaModalSiswa();
+      document.getElementById("swId").value = s.id; document.getElementById("swNisn").value = s.nisn; document.getElementById("swNama").value = s.nama_siswa;
+      document.getElementById("swKelas").value = s.kelas; document.getElementById("swNipd").value = s.nipd || ""; document.getElementById("swJk").value = s.jk || "L";
+      document.getElementById("swRfid").value = s.uid_rfid || ""; document.getElementById("swPin").value = s.pin_ortu || "123456"; document.getElementById("swStatus").value = s.status;
+    }
+    document.getElementById("formSiswa").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("swId").value, kls = document.getElementById("swKelas").value.trim().toUpperCase();
+      const payload = { sekolah_id: ADM.sekolah.id, nisn: document.getElementById("swNisn").value.trim(), nama_siswa: document.getElementById("swNama").value.trim(), kelas: kls, fase: window.getFaseByKelas(kls), nipd: document.getElementById("swNipd").value.trim(), jk: document.getElementById("swJk").value, uid_rfid: document.getElementById("swRfid").value.trim().toUpperCase() || null, pin_ortu: document.getElementById("swPin").value.trim() || "123456", status: document.getElementById("swStatus").value };
+      const res = id ? await window.sb.from("siswa").update(payload).eq("id", id) : await window.sb.from("siswa").insert(payload);
+      if (res.error) return alert(res.error.message);
+      document.getElementById("modalSiswa").classList.add("hidden"); await loadAdminSiswa();
+    });
+    async function hapusSiswaAdm(id, nama) { if (!confirm(`Hapus permanen siswa "${nama}"?`)) return; await window.sb.from("siswa").delete().eq("id", id); await loadAdminSiswa(); }
+    function downloadTemplateSiswaXlsx() {
+      window.exportToXlsx("template_data_siswa.xlsx", { Data_Siswa: [{ nisn: "0031234501", nama_siswa: "Contoh Siswa", nipd: "2026301", kelas: "7A", jk: "L", tempat_lahir: "Cirebon", tanggal_lahir: "2016-05-12", nik: "", agama: "Islam", alamat: "", rt: "", rw: "", dusun: "", kelurahan: "", kecamatan: "", kode_pos: "", jenis_tinggal: "Bersama Orang Tua", transportasi: "Jalan Kaki", tinggi_badan: "", berat_badan: "", fase: "D", uid_rfid: "A1B2C3D4", pin_ortu: "123456", status: "AKTIF" }] });
+    }
+    function downloadDataSiswaXlsx() {
+      const clean = ADM.siswaAll.map(({ id, sekolah_id, created_at, ...rest }) => rest);
+      window.exportToXlsx(`data_siswa_${ADM.sekolah.npsn}.xlsx`, { Data_Siswa: clean.length ? clean : [{ nisn: "", nama_siswa: "" }] });
+    }
+    async function uploadSiswaXlsx(input) {
+      const file = input.files[0]; if (!file) return;
+      try {
+        const rows = await window.readXlsxFile(file);
+        const allowed = ["nisn","nama_siswa","nipd","kelas","jk","tempat_lahir","tanggal_lahir","nik","agama","alamat","rt","rw","dusun","kelurahan","kecamatan","kode_pos","jenis_tinggal","transportasi","tinggi_badan","berat_badan","fase","uid_rfid","pin_ortu","status"];
+        const payload = [];
+        rows.forEach(r => {
+          const obj = { sekolah_id: ADM.sekolah.id };
+          allowed.forEach(k => { if (r[k] !== undefined && r[k] !== null && String(r[k]).trim() !== "") obj[k] = String(r[k]).trim(); });
+          if (obj.nisn && obj.nama_siswa) {
+            obj.kelas = (obj.kelas || "3").toUpperCase(); obj.fase = obj.fase || window.getFaseByKelas(obj.kelas);
+            obj.status = obj.status ? obj.status.toUpperCase() : "AKTIF"; if (obj.uid_rfid) obj.uid_rfid = obj.uid_rfid.toUpperCase();
+            payload.push(obj);
+          }
+        });
+        if (!payload.length) return alert("Tidak ada baris valid.");
+        const { error } = await window.sb.from("siswa").upsert(payload, { onConflict: "sekolah_id,nisn" });
+        if (error) throw error;
+        alert(`Berhasil mengimpor / menimpa ${payload.length} siswa!`); await loadAdminSiswa();
+      } catch (err) { alert(err.message); } finally { input.value = ""; }
+    }
+    async function prosesNaikKelasMassal() {
+      const asal = document.getElementById("rollNaikAsal").value.trim().toUpperCase(), tujuan = document.getElementById("rollNaikTujuan").value.trim().toUpperCase();
+      if (!asal || !tujuan) return alert("Isi kelas asal dan tujuan.");
+      if (!confirm(`Naikkan semua siswa AKTIF ${asal} -> ${tujuan}?`)) return;
+      const { error } = await window.sb.from("siswa").update({ kelas: tujuan, fase: window.getFaseByKelas(tujuan) }).eq("sekolah_id", ADM.sekolah.id).eq("kelas", asal).eq("status", "AKTIF");
+      if (error) return alert(error.message); alert("Berhasil!"); await loadAdminSiswa();
+    }
+    async function prosesLulusMassal() {
+      const kls = document.getElementById("rollLulusKelas").value.trim().toUpperCase(), ket = document.getElementById("rollLulusKet").value.trim();
+      if (!kls || !confirm(`Luluskan semua siswa AKTIF kelas ${kls}?`)) return;
+      const { error } = await window.sb.from("siswa").update({ status: "LULUS", kelas: "LULUS", keterangan_mutasi: ket }).eq("sekolah_id", ADM.sekolah.id).eq("kelas", kls).eq("status", "AKTIF");
+      if (error) return alert(error.message); alert("Berhasil diluluskan!"); await loadAdminSiswa();
+    }
+    function toggleMutasiFields() {
+      const j = document.getElementById("mutJenis").value;
+      document.getElementById("wrapMutKelas").classList.toggle("hidden", j === "pindah_sekolah_keluar");
+      document.getElementById("wrapMutNpsn").classList.toggle("hidden", j !== "pindah_sekolah_jaringan");
+    }
+    async function prosesMutasiIndividu() {
+      const sid = document.getElementById("mutSiswaId").value, jenis = document.getElementById("mutJenis").value;
+      const klsTujuan = document.getElementById("mutKelasTujuan").value.trim().toUpperCase(), npsnTujuan = document.getElementById("mutNpsnTujuan").value.trim(), ket = document.getElementById("mutKet").value.trim();
+      if (!sid) return alert("Pilih siswa.");
+      if (jenis === "pindah_kelas") {
+        if (!klsTujuan) return alert("Isi kelas tujuan.");
+        const { error } = await window.sb.from("siswa").update({ kelas: klsTujuan, fase: window.getFaseByKelas(klsTujuan), keterangan_mutasi: ket || `Pindah ke ${klsTujuan}` }).eq("id", sid);
+        if (error) return alert(error.message); alert("Berhasil pindah kelas!");
+      } else {
+        const { data, error } = await window.sb.rpc("mutasi_siswa_pindah_sekolah", { p_siswa_id: sid, p_npsn_tujuan: jenis === "pindah_sekolah_jaringan" ? npsnTujuan : "", p_kelas_tujuan: klsTujuan, p_keterangan: ket });
+        if (error) return alert(error.message); alert(data?.pesan || "Selesai!");
+      }
+      await loadAdminSiswa();
+    }
+
+    // ==================== KELOLA GURU & KEPSEK ====================
+    function onNgRoleChange() {
+      const role = document.getElementById("ngRole").value;
+      const selPeran = document.getElementById("ngPeran");
+      if (role === "kepsek") {
+        selPeran.value = "Kepala Sekolah";
+        document.getElementById("wrapNgKelas").classList.add("hidden");
+        document.getElementById("wrapNgMapel").classList.add("hidden");
+        document.getElementById("ngKelas").value = "";
+        document.getElementById("ngMapel").value = "";
+      } else {
+        if (selPeran.value === "Kepala Sekolah") selPeran.value = "Guru Kelas";
+        onNgPeranChange();
+      }
+    }
+    function onNgPeranChange() {
+      const peran = document.getElementById("ngPeran").value;
+      const selRole = document.getElementById("ngRole");
+      if (peran === "Kepala Sekolah") {
+        selRole.value = "kepsek";
+        document.getElementById("wrapNgKelas").classList.add("hidden");
+        document.getElementById("wrapNgMapel").classList.add("hidden");
+        document.getElementById("ngKelas").value = "";
+        document.getElementById("ngMapel").value = "";
+      } else {
+        selRole.value = "pendidik";
+        document.getElementById("wrapNgKelas").classList.remove("hidden");
+        document.getElementById("wrapNgMapel").classList.toggle("hidden", peran !== "Guru Mapel");
+        if (peran !== "Guru Mapel") { document.getElementById("ngMapel").value = ""; document.querySelectorAll(".chk-adm-mapel").forEach(c => c.checked = false); }
+      }
+    }
+    document.getElementById("formTambahGuru").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("btnAddGuru"); btn.disabled = true; btn.textContent = "Membuat...";
+      try {
+        const roleVal = document.getElementById("ngRole").value;
+        const peranVal = roleVal === "kepsek" ? "Kepala Sekolah" : document.getElementById("ngPeran").value;
+        const kelasVal = roleVal === "kepsek" ? "" : document.getElementById("ngKelas").value.trim();
+        const mapelVal = (roleVal === "kepsek" || peranVal !== "Guru Mapel") ? "" : document.getElementById("ngMapel").value.trim();
+        const tempSb = window.createTempAuthClient();
+        const { error } = await tempSb.auth.signUp({ email: document.getElementById("ngEmail").value.trim(), password: document.getElementById("ngPass").value, options: { data: { sekolah_id: ADM.sekolah.id, nama_lengkap: document.getElementById("ngNama").value.trim(), nip: document.getElementById("ngNip").value.trim(), role: roleVal, peran_guru: peranVal, kelas_pengampu: kelasVal, mapel_pengampu: mapelVal, wali_kelas_rombel: (roleVal === "kepsek" ? "" : (document.getElementById("ngWaliRombel")?.value.trim().toUpperCase() || "")) } } });
+        if (error) throw error;
+        alert("Akun berhasil dibuat!"); e.target.reset(); onNgRoleChange(); setTimeout(loadAdminGuru, 700);
+      } catch (err) { alert(err.message); } finally { btn.disabled = false; btn.textContent = "Buat Akun"; }
+    });
+    function downloadTemplateGuruXlsx() {
+      window.exportToXlsx("template_data_guru.xlsx", {
+        Data_Guru: [
+          { nama: "Siti Aminah, S.Pd.", email: "siti.aminah@sekolah.sch.id", password: "abc12345", role: "Guru Kelas" },
+          { nama: "Budi Santoso, S.Pd.", email: "budi.pjok@sekolah.sch.id", password: "abc12345", role: "Guru Mapel" },
+          { nama: "Dewi Lestari, S.Pd.", email: "dewi.lestari@sekolah.sch.id", password: "abc12345", role: "" }
+        ]
+      });
+    }
+    async function uploadGuruXlsx(input) {
+      const file = input.files[0]; if (!file) return;
+      const msgEl = document.getElementById("admGuruMassalMsg");
+      msgEl.className = "alert-box";
+      msgEl.textContent = "Membaca & mengimpor akun guru dari Excel...";
+      msgEl.classList.remove("hidden");
+      try {
+        const rows = await window.readXlsxFile(file);
+        const payload = rows.map(r => ({
+          nama: String(r.nama ?? r.Nama ?? r.nama_lengkap ?? r["Nama Lengkap"] ?? "").trim(),
+          email: String(r.email ?? r.Email ?? r["Email Akun"] ?? "").trim(),
+          password: String(r.password ?? r.Password ?? "").trim(),
+          role: String(r.role ?? r.Role ?? r.peran ?? r.Peran ?? r.peran_guru ?? "").trim()
+        })).filter(x => x.nama || x.email);
+        if (!payload.length) throw new Error("Tidak ada baris valid. Pastikan kolom: nama, email, password, role (opsional).");
+        const { data, error } = await window.sb.rpc("admin_tambah_guru_massal", {
+          p_rows: payload,
+          p_sekolah_id: ADM.sekolah.id
+        });
+        if (error) throw error;
+        if (!data || !data.sukses) throw new Error(data?.pesan || "Gagal mengimpor data guru.");
+        let detailHtml = "";
+        if (Array.isArray(data.detail_gagal) && data.detail_gagal.length) {
+          detailHtml = "<br><small>" + data.detail_gagal.slice(0, 8).map(d => `Baris ${d.baris} (${d.email || '-'}): ${d.alasan}`).join(" | ") + "</small>";
+        }
+        msgEl.className = "alert-box " + (data.gagal > 0 && data.berhasil === 0 ? "alert-error" : "alert-success");
+        msgEl.innerHTML = `<strong>${data.pesan}</strong>${detailHtml}`;
+        await loadAdminGuru();
+      } catch (err) {
+        msgEl.className = "alert-box alert-error";
+        msgEl.textContent = "Gagal impor Excel: " + err.message;
+      } finally {
+        input.value = "";
+      }
+    }
+    async function loadAdminGuru() {
+      const { data } = await window.sb.from("profil_pengguna").select("*").eq("sekolah_id", ADM.sekolah.id).in("role", ["pendidik", "kepsek"]).order("nama_lengkap");
+      document.getElementById("tbAdmGuru").innerHTML = (data || []).map(g => {
+        const safeNama = String(g.nama_lengkap || "").replace(/'/g, "");
+        const safeEmail = String(g.email || "").replace(/'/g, "");
+        const peranCell = g.role === "kepsek"
+          ? `<span class="badge badge-blue">kepsek</span><br><small>Kepala Sekolah</small>`
+          : `<select class="input" style="width:130px;min-height:36px;padding:4px;font-weight:600;" onchange="ubahPeranGuruAdm('${g.id}', this.value)">
+               <option value="Guru Kelas" ${g.peran_guru !== 'Guru Mapel' ? 'selected' : ''}>Guru Kelas</option>
+               <option value="Guru Mapel" ${g.peran_guru === 'Guru Mapel' ? 'selected' : ''}>Guru Mapel</option>
+             </select>`;
+        return `
+        <tr><td><strong>${g.nama_lengkap}</strong></td><td>${g.email}</td><td>${peranCell}</td>
+        <td>${g.role === 'kepsek' ? '<span class="badge badge-yellow">Semua Kelas (Dashboard)</span>' : `<input class="input" style="width:90px;min-height:36px;padding:4px;" value="${g.kelas_pengampu || ''}" onchange="updateAkunGuru('${g.id}', {kelas_pengampu: this.value.trim()})" />`}</td>
+        <td>${g.role === 'kepsek' ? '-' : `<input class="input" style="width:130px;min-height:36px;padding:4px;" placeholder="${g.peran_guru==='Guru Mapel'?'Isi mapel...':'Wali Kelas'}" value="${g.mapel_pengampu || ''}" onchange="updateAkunGuru('${g.id}', {mapel_pengampu: this.value.trim()})" />`}</td>
+        <td>${g.role === 'kepsek' ? '-' : `<input class="input" style="width:76px;min-height:36px;padding:4px;text-transform:uppercase;" placeholder="-" value="${g.wali_kelas_rombel || ''}" onchange="updateAkunGuru('${g.id}', {wali_kelas_rombel: this.value.trim().toUpperCase()})" />`}</td>
+        <td><span class="badge ${g.status==='Aktif'?'badge-green':'badge-red'}">${g.status}</span></td>
+        <td style="white-space:nowrap;">
+          <button class="btn btn-yellow btn-sm" onclick="bukaModalResetAdm('${g.id}','${safeNama}','${safeEmail}')">Email &amp; Reset</button>
+          <button class="btn btn-outline btn-sm" onclick="toggleStatusGuru('${g.id}','${g.status}')">${g.status==='Aktif'?'Nonaktif':'Aktifkan'}</button>
+          <button class="btn btn-danger btn-sm" onclick="hapusAkunGuru('${g.id}','${safeNama}')">Hapus</button>
+        </td></tr>`;
+      }).join("") || `<tr><td colspan="8" style="text-align:center;">Belum ada akun pendidik.</td></tr>`;
+    }
+    async function ubahPeranGuruAdm(id, peranBaru) {
+      const payload = { peran_guru: peranBaru };
+      if (peranBaru !== "Guru Mapel") payload.mapel_pengampu = "";
+      const { error } = await window.sb.from("profil_pengguna").update(payload).eq("id", id);
+      if (error) return alert("Gagal mengubah peran guru: " + error.message);
+      await loadAdminGuru();
+    }
+    async function updateAkunGuru(id, f) { const { error } = await window.sb.from("profil_pengguna").update(f).eq("id", id); if (error) alert(error.message); }
+    async function toggleStatusGuru(id, c) { await window.sb.from("profil_pengguna").update({ status: c === "Aktif" ? "Nonaktif" : "Aktif" }).eq("id", id); await loadAdminGuru(); }
+    async function hapusAkunGuru(id, n) { if (!confirm(`Hapus akun "${n}"?`)) return; await window.sb.from("profil_pengguna").delete().eq("id", id); await loadAdminGuru(); }
+    function bukaModalResetAdm(uid, nama, email) {
+      document.getElementById("rstAdmUid").value = uid;
+      document.getElementById("rstAdmNama").textContent = nama;
+      document.getElementById("rstAdmEmail").value = email;
+      document.getElementById("chkRstAdmPass").checked = false;
+      document.getElementById("msgResetAkunAdm").classList.add("hidden");
+      document.getElementById("modalResetAkunAdm").classList.remove("hidden");
+    }
+    async function jalankanResetAkunAdm(resetPassFlag) {
+      const uid = document.getElementById("rstAdmUid").value;
+      const emailBaru = document.getElementById("rstAdmEmail").value.trim();
+      const msg = document.getElementById("msgResetAkunAdm");
+      const btn = document.getElementById("btnSimpanResetAdm");
+      msg.classList.add("hidden");
+      btn.disabled = true;
+      try {
+        const { data, error } = await window.sb.rpc("admin_reset_akun_pengguna", {
+          p_target_user_id: uid,
+          p_email_baru: emailBaru || null,
+          p_reset_password: !!resetPassFlag
+        });
+        if (error) throw error;
+        if (!data || !data.sukses) throw new Error(data?.pesan || "Gagal memperbarui akun.");
+        msg.className = "alert-box alert-success";
+        msg.textContent = data.pesan;
+        msg.classList.remove("hidden");
+        await loadAdminGuru();
+      } catch (err) {
+        msg.className = "alert-box alert-error";
+        msg.textContent = err.message;
+        msg.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+      }
+    }
+    document.getElementById("formResetAkunAdm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      await jalankanResetAkunAdm(document.getElementById("chkRstAdmPass").checked);
+    });
+    async function resetPasswordCepatAdm() {
+      const nama = document.getElementById("rstAdmNama").textContent;
+      if (!confirm(`Reset password "${nama}" ke default abc12345?`)) return;
+      await jalankanResetAkunAdm(true);
+    }
+    document.getElementById("formAkunAdmin").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const emailBaru = document.getElementById("admNewEmail").value.trim();
+      const passBaru = document.getElementById("admNewPass").value;
+      const passBaru2 = document.getElementById("admNewPass2").value;
+      const msg = document.getElementById("msgAkunAdmin");
+      const btn = document.getElementById("btnSimpanAkunAdmin");
+      msg.classList.add("hidden");
+      if (!emailBaru && !passBaru) {
+        msg.className = "alert-box alert-error"; msg.textContent = "Isi alamat email baru atau password baru."; msg.classList.remove("hidden"); return;
+      }
+      if (passBaru && passBaru !== passBaru2) {
+        msg.className = "alert-box alert-error"; msg.textContent = "Konfirmasi password baru tidak cocok."; msg.classList.remove("hidden"); return;
+      }
+      btn.disabled = true; btn.textContent = "Menyimpan...";
+      try {
+        const { data, error } = await window.sb.rpc("ubah_kredensial_sendiri", { p_email_baru: emailBaru || null, p_password_baru: passBaru || null });
+        if (error) throw error;
+        if (!data || !data.sukses) throw new Error(data?.pesan || "Gagal memperbarui akun.");
+        if (data.email) { ADM.profil.email = data.email; document.getElementById("admEmailNow").textContent = data.email; }
+        ["admNewEmail", "admNewPass", "admNewPass2"].forEach(id => document.getElementById(id).value = "");
+        msg.className = "alert-box alert-success"; msg.textContent = data.pesan; msg.classList.remove("hidden");
+      } catch (err) {
+        msg.className = "alert-box alert-error"; msg.textContent = err.message; msg.classList.remove("hidden");
+      } finally {
+        btn.disabled = false; btn.textContent = "Simpan Email / Password Baru";
+      }
+    });
+
+    // ==================== PENGUMUMAN SEKOLAH ====================
+    document.getElementById("formPengumumanAdm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const targets = [];
+      if (document.getElementById("chkAdmGuru").checked) targets.push("pendidik");
+      if (document.getElementById("chkAdmOrtu").checked) targets.push("ortu");
+      if (!targets.length) return alert("Pilih minimal satu sasaran pengumuman (Guru atau Orang Tua).");
+      const { error } = await window.sb.from("pengumuman").insert({
+        pembuat_id: ADM.profil.id, pembuat_role: "admin", sekolah_id: ADM.sekolah.id,
+        judul: document.getElementById("pgAdmJudul").value.trim(), isi: document.getElementById("pgAdmIsi").value.trim(), target_roles: targets, mode_tampil: document.getElementById("pgAdmMode").value
+      });
+      if (error) return alert(error.message);
+      e.target.reset(); document.getElementById("chkAdmGuru").checked = true; document.getElementById("chkAdmOrtu").checked = true;
+      alert("Pengumuman sekolah diterbitkan!"); await loadAdminPengumuman();
+    });
+    async function loadAdminPengumuman() {
+      const { data } = await window.sb.from("pengumuman").select("*").eq("sekolah_id", ADM.sekolah.id).order("created_at", { ascending: false });
+      document.getElementById("tbAdmPengumuman").innerHTML = (data || []).map(p => `
+        <tr><td>${window.formatTanggalID(p.created_at)}</td><td><strong>${p.judul}</strong></td><td>${p.isi}</td>
+        <td><span class="badge ${p.mode_tampil==='lonceng'?'badge-blue':'badge-red'}" style="margin:2px;">${p.mode_tampil==='lonceng'?'Lonceng':'Banner'}</span> ${(p.target_roles||[]).map(t => `<span class="badge badge-blue" style="margin:2px;">${t==='pendidik'?'Guru':(t==='admin'?'Admin':'Orang Tua')}</span>`).join("")}</td>
+        <td><button class="btn btn-danger btn-sm" onclick="hapusPengumumanAdm('${p.id}')">Hapus</button></td></tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada pengumuman sekolah.</td></tr>`;
+    }
+    async function hapusPengumumanAdm(id) { if (!confirm("Hapus pengumuman ini?")) return; await window.sb.from("pengumuman").delete().eq("id", id); await loadAdminPengumuman(); }
+
+    // ==================== ARSIP ====================
+    async function arsipkanSekolahSekarang() {
+      const ta = ADM.sekolah.tahun_ajaran || "2026/2027";
+      if (!confirm(`Simpan arsip sekolah ini untuk TA ${ta}?`)) return;
+      const { data, error } = await window.sb.rpc("arsipkan_sekolah_saya", { p_tahun_ajaran: ta });
+      if (error) return alert(error.message); alert("Arsip tersimpan!"); await loadAdminArsip();
+    }
+    async function downloadBackupSekolahXlsx() {
+      const [{ data: siswa }, { data: pres }, { data: jur }, { data: nil }, { data: bk }, { data: mEsk }, { data: nEsk }] = await Promise.all([
+        window.sb.from("siswa").select("*").eq("sekolah_id", ADM.sekolah.id),
+        window.sb.from("presensi").select("*").eq("sekolah_id", ADM.sekolah.id),
+        window.sb.from("jurnal_mengajar").select("*").eq("sekolah_id", ADM.sekolah.id),
+        window.sb.from("nilai_rapor").select("*").eq("sekolah_id", ADM.sekolah.id),
+        window.sb.from("catatan_siswa").select("*").eq("sekolah_id", ADM.sekolah.id),
+        window.sb.from("master_eskul_kokurikuler").select("*").eq("sekolah_id", ADM.sekolah.id),
+        window.sb.from("nilai_eskul_kokurikuler").select("*").eq("sekolah_id", ADM.sekolah.id)
+      ]);
+      window.exportToXlsx(`BACKUP_${ADM.sekolah.npsn}.xlsx`, {
+        Siswa: siswa||[], Presensi: pres||[], Jurnal: jur||[], Nilai: nil||[], BK: bk||[],
+        Eskul_Kokurikuler: mEsk||[], Nilai_Eskul: nEsk||[]
+      });
+    }
+    let ADM_ARSIP_ALL = [];
+    async function loadAdminArsip() {
+      const { data } = await window.sb.from("arsip_tahunan").select("id, created_at, tahun_ajaran, tipe_arsip, ringkasan").eq("sekolah_id", ADM.sekolah.id).order("created_at", { ascending: false });
+      ADM_ARSIP_ALL = data || [];
+      renderAdmArsipPage(1);
+    }
+    function renderAdmArsipPage(page) {
+      const ps = 10, total = ADM_ARSIP_ALL.length;
+      const p = Math.min(Math.max(1, page || 1), Math.max(1, Math.ceil(total / ps)));
+      const rows = ADM_ARSIP_ALL.slice((p - 1) * ps, p * ps);
+      document.getElementById("tbAdmArsip").innerHTML = rows.map(a => `<tr><td>${window.formatTanggalID(a.created_at)}</td><td><strong>${a.tahun_ajaran}</strong></td><td><span class="badge badge-blue">${a.tipe_arsip}</span></td><td>Siswa: ${a.ringkasan?.siswa_aktif||0} | Presensi: ${a.ringkasan?.total_presensi||0} | Jurnal: ${a.ringkasan?.total_jurnal||0} | Eskul: ${a.ringkasan?.total_eskul||0}</td></tr>`).join("") || `<tr><td colspan="4" style="text-align:center;">Belum ada arsip.</td></tr>`;
+      window.renderPaginationBar("admArsipPagination", total, p, ps, "renderAdmArsipPage");
+    }
+
+
+    // ==================== KELOLA ESKUL & KOKURIKULER (ADMIN SEKOLAH v7) ====================
+    async function loadAdminEskul() {
+      const { data } = await window.sb.from("master_eskul_kokurikuler").select("*").eq("sekolah_id", ADM.sekolah.id).order("jenis").order("nama_kegiatan");
+      document.getElementById("tbAdmEskul").innerHTML = (data || []).map(k => `
+        <tr>
+          <td><span class="badge ${k.jenis==='Ekstrakurikuler'?'badge-blue':'badge-yellow'}">${k.jenis}</span></td>
+          <td><strong>${k.nama_kegiatan}</strong></td>
+          <td>${k.pembina || "-"}</td>
+          <td><span class="badge ${k.aktif?'badge-green':'badge-red'}">${k.aktif?'Aktif':'Nonaktif'}</span></td>
+          <td style="white-space:nowrap;">
+            <button class="btn btn-outline btn-sm" onclick='editEskulAdm(${JSON.stringify(k).replace(/'/g,"&#39;")})'>Edit</button>
+            <button class="btn btn-danger btn-sm" onclick="hapusEskulAdm('${k.id}','${k.nama_kegiatan.replace(/'/g,"")}')">Hapus</button>
+          </td>
+        </tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada kegiatan Eskul / Kokurikuler. Silakan tambahkan di atas.</td></tr>`;
+    }
+    function editEskulAdm(k) {
+      document.getElementById("eskId").value = k.id;
+      document.getElementById("eskJenis").value = k.jenis;
+      document.getElementById("eskNama").value = k.nama_kegiatan;
+      document.getElementById("eskPembina").value = k.pembina || "";
+    }
+    document.getElementById("formEskulAdm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = document.getElementById("eskId").value;
+      const payload = {
+        sekolah_id: ADM.sekolah.id,
+        jenis: document.getElementById("eskJenis").value,
+        nama_kegiatan: document.getElementById("eskNama").value.trim(),
+        pembina: document.getElementById("eskPembina").value.trim(),
+        aktif: true
+      };
+      const res = id
+        ? await window.sb.from("master_eskul_kokurikuler").update(payload).eq("id", id)
+        : await window.sb.from("master_eskul_kokurikuler").insert(payload);
+      if (res.error) return alert(res.error.message);
+      e.target.reset(); document.getElementById("eskId").value = "";
+      await loadAdminEskul();
+    });
+    async function hapusEskulAdm(id, nama) {
+      if (!confirm(`Hapus kegiatan "${nama}"? Nilai siswa pada kegiatan ini juga akan ikut terhapus.`)) return;
+      await window.sb.from("master_eskul_kokurikuler").delete().eq("id", id);
+      await loadAdminEskul();
+    }
+
+
+    // ==================== MULTI-MAPEL CHECKLIST GURU MAPEL (ADMIN v7.8) ====================
+    async function initAdmMultiMapelChecks() {
+      const selJ = document.getElementById("ngJenjangFilter");
+      if (selJ && !selJ.dataset.inited) {
+        selJ.value = ADM.sekolah?.jenjang || "SMP";
+        selJ.dataset.inited = "1";
+      }
+      const jenj = selJ ? selJ.value : (ADM.sekolah?.jenjang || "SMP");
+      const allowedGrades = jenj === "SD" ? ["1","2","3","4","5","6"] : ["7","8","9"];
+      const badgeJ = document.getElementById("admBadgeJenjang");
+      if (badgeJ) badgeJ.textContent = "Jenjang Sekolah: " + (ADM.sekolah?.jenjang === "SD" ? "SD / MI (Tanpa CBT)" : "SMP / MTs (CBT Aktif)");
+
+      const [{ data: atpRows }, { data: strRows }] = await Promise.all([
+        window.sb.from("master_atp").select("kelas, mata_pelajaran").eq("sumber_mode", "global"),
+        window.sb.from("struktur_mapel").select("kelas, mata_pelajaran").order("urutan")
+      ]);
+      const fromTp = (atpRows || []).filter(r => allowedGrades.includes(String(r.kelas))).map(r => r.mata_pelajaran);
+      const fromStr = (strRows || []).filter(r => allowedGrades.includes(String(r.kelas))).map(r => r.mata_pelajaran);
+      const mapels = [...new Set([...fromTp, ...fromStr].filter(Boolean))].sort();
+
+      const wrap = document.getElementById("admMultiMapelChecks");
+      if (wrap) {
+        wrap.innerHTML = mapels.map(m => `
+          <label class="chip-check-item">
+            <input type="checkbox" class="chk-adm-mapel" value="${m.replace(/"/g,'&quot;')}" onchange="syncAdmMultiMapelInput()" />
+            <span>${m}</span>
+          </label>`).join("") || `<span style="font-size:12px;color:#64748b;">Belum ada mapel pada Master TP jenjang ${jenj}.</span>`;
+      }
+      renderAdmRombelChips();
+    }
+    function renderAdmRombelChips() {
+      const wrap = document.getElementById("admRombelChips");
+      if (!wrap) return;
+      const rombels = [...new Set((ADM.siswaAll || []).filter(s => s.status === "AKTIF").map(s => s.kelas).filter(Boolean))].sort();
+      const fallback = (ADM.sekolah?.jenjang === "SD") ? ["1A","2A","3A","4A","5A","6A"] : ["7A","7B","8A","8B","9A","9B"];
+      const list = rombels.length ? rombels : fallback;
+      wrap.innerHTML = list.map(k => `
+        <label class="chip-check-item" style="padding:3px 8px;font-size:12px;">
+          <input type="checkbox" class="chk-adm-rombel" value="${k}" onchange="syncAdmRombelInput()" />
+          <span>${k}</span>
+        </label>`).join("");
+    }
+    function syncAdmRombelInput() {
+      const picked = [...document.querySelectorAll(".chk-adm-rombel:checked")].map(c => c.value);
+      document.getElementById("ngKelas").value = picked.join(", ");
+    }
+    function syncAdmMultiMapelInput() {
+      const picked = [...document.querySelectorAll(".chk-adm-mapel:checked")].map(c => c.value);
+      document.getElementById("ngMapel").value = picked.join(", ");
+    }
+
+    // ==================== HARI LIBUR & MATIKAN ABSENSI (ADMIN v7.8) ====================
+    function renderLiburKelasChecks() {
+      const kelasSet = [...new Set((ADM.siswaAll || []).filter(s => s.status === "AKTIF").map(s => s.kelas).filter(Boolean))].sort();
+      const list = kelasSet.length ? kelasSet : ["7","8","9"];
+      const wrap = document.getElementById("libKelasCheckWrap");
+      if (!wrap) return;
+      const isAll = document.getElementById("chkLibSemuaKelas").checked;
+      wrap.innerHTML = list.map(k => `
+        <label class="chip-check-item">
+          <input type="checkbox" class="chk-lib-kelas" value="${k}" ${isAll ? "checked" : ""} onchange="onSingleLibKelasToggle()" />
+          <span>Kelas ${k}</span>
+        </label>`).join("");
+    }
+    function toggleLibSemuaKelas(el) {
+      document.querySelectorAll(".chk-lib-kelas").forEach(c => c.checked = el.checked);
+    }
+    function onSingleLibKelasToggle() {
+      const all = [...document.querySelectorAll(".chk-lib-kelas")];
+      const checked = all.filter(c => c.checked);
+      document.getElementById("chkLibSemuaKelas").checked = all.length > 0 && checked.length === all.length;
+    }
+    async function loadAdminLibur() {
+      const tglInp = document.getElementById("libTgl");
+      if (tglInp && !tglInp.value) {
+        const besok = new Date(); besok.setDate(besok.getDate() + 1);
+        const offset = besok.getTimezoneOffset() * 60000;
+        tglInp.value = new Date(besok.getTime() - offset).toISOString().slice(0, 10);
+      }
+      renderLiburKelasChecks();
+      renderAdmRombelChips();
+      const { data } = await window.sb.from("hari_libur_absensi")
+        .select("*").eq("sekolah_id", ADM.sekolah.id).order("tanggal", { ascending: false });
+      document.getElementById("tbAdmLibur").innerHTML = (data || []).map(l => `
+        <tr>
+          <td><strong>${window.formatTanggalID(l.tanggal)}</strong></td>
+          <td>${l.keterangan || "-"}</td>
+          <td>${l.semua_kelas ? '<span class="badge badge-blue">Semua Kelas</span>' : (l.kelas_list || []).map(k => `<span class="badge badge-yellow" style="margin:2px;">Kls ${k}</span>`).join("")}</td>
+          <td><button class="btn btn-danger btn-sm" onclick="hapusLiburAdm('${l.id}')">Aktifkan Kembali</button></td>
+        </tr>`).join("") || `<tr><td colspan="4" style="text-align:center;color:#64748b;">Belum ada tanggal libur / absen dimatikan. (Hari Minggu otomatis libur).</td></tr>`;
+    }
+    document.getElementById("formLiburAdm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const tgl = document.getElementById("libTgl").value;
+      const ket = document.getElementById("libKet").value.trim();
+      const allBoxes = [...document.querySelectorAll(".chk-lib-kelas")];
+      const picked = allBoxes.filter(c => c.checked).map(c => c.value);
+      const semuaKelas = document.getElementById("chkLibSemuaKelas").checked || (allBoxes.length > 0 && picked.length === allBoxes.length);
+      if (!semuaKelas && !picked.length) return alert("Pilih minimal satu kelas atau centang Semua Kelas.");
+      const { error } = await window.sb.from("hari_libur_absensi").upsert({
+        sekolah_id: ADM.sekolah.id, tanggal: tgl, keterangan: ket,
+        semua_kelas: semuaKelas, kelas_list: semuaKelas ? [] : picked, dibuat_oleh: ADM.profil.id
+      }, { onConflict: "sekolah_id,tanggal" });
+      if (error) return alert(error.message);
+      document.getElementById("libKet").value = "";
+      alert(`Absensi pada ${window.formatTanggalID(tgl)} berhasil dimatikan (${semuaKelas ? 'Semua Kelas' : 'Kelas ' + picked.join(', ')}).`);
+      await loadAdminLibur();
+    });
+    async function hapusLiburAdm(id) {
+      if (!confirm("Aktifkan kembali absensi pada tanggal tersebut?")) return;
+      await window.sb.from("hari_libur_absensi").delete().eq("id", id);
+      await loadAdminLibur();
+    }
+
+    let ADM_KALENDER = [];
+    async function loadAdminKalender() {
+      const inp = document.getElementById("admKalBulan");
+      if (inp && !inp.value) inp.value = window.todayISO().slice(0, 7);
+      const { data } = await window.sb.from("kalender_pendidikan").select("*").or(`sekolah_id.is.null,sekolah_id.eq.${ADM.sekolah.id}`).order("tanggal_mulai", { ascending: true });
+      ADM_KALENDER = data || [];
+      renderAdminKalenderView();
+    }
+    function renderAdminKalenderView() {
+      const ym = document.getElementById("admKalBulan")?.value || window.todayISO().slice(0, 7);
+      window.renderKalenderPendidikan("admKalenderWrap", ADM_KALENDER, ym, {});
+    }
+
+    async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }
+    initAdmin();
+  </script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "SAPA SISWA — Absensi, Administrasi & CBT Offline",
+  "short_name": "SAPA SISWA",
+  "description": "Platform Terpadu SD/MI & SMP/MTs: Absensi RFID, Administrasi Guru AI, Portal Orang Tua & CBT Offline Anti-Curang.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>SAPA SISWA — Sistem Absensi, Administrasi Guru &amp; CBT Offline (SD/MI &amp; SMP/MTs)</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#09090b" />
+  <link rel="apple-touch-icon" href="assets/icon-192.png" />
+  <link rel="stylesheet" href="assets/style.css?v=3.0" />
+  <script src="assets/cf-client.js?v=3.0"></script>
+  <script src="config.js"></script>
+  <script src="assets/app-core.js?v=3.0"></script>
+</head>
+<body class="portal-page">
+  <header class="portal-header">
+    <div class="brand-wrap">
+      <div style="width:42px;height:42px;border-radius:11px;background:#facc15;color:#09090b;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;">SS</div>
+      <div>
+        <div style="font-weight:800;font-size:17px;letter-spacing:.4px;">SAPA SISWA</div>
+        <div style="font-size:11.5px;color:#fef08a;">Sistem Absensi, Administrasi Guru &amp; CBT Offline (SD/MI &amp; SMP/MTs)</div>
+      </div>
+    </div>
+    <span class="badge badge-yellow">SD/MI &amp; SMP/MTs</span>
+  </header>
+
+  <main class="portal-container">
+    <!-- BARISAN LOGO SEKOLAH DINAMIS (MAKS 20, TENGAH, TERSEMBUNYI JIKA KOSONG) -->
+    <div id="schoolLogoStrip" class="school-logo-strip hidden"></div>
+
+    <div class="login-shell">
+      <div class="login-hero">
+        <div>
+          <h1 style="font-size:28px;font-weight:900;line-height:1.25;margin-bottom:8px;">SAPA SISWA</h1>
+          <p style="font-size:15px;font-weight:600;color:#fef08a;margin-bottom:14px;">
+            Sistem Absensi, Administrasi Guru &amp; CBT Offline (SD/MI &amp; SMP/MTs)
+          </p>
+          <p style="font-size:13.5px;color:#fef08a;line-height:1.65;">
+            Platform terpadu jenjang SD/MI &amp; SMP/MTs: pemantauan kehadiran peserta didik real-time via RFID, pengelolaan administrasi guru berbasis AI, pemantauan orang tua, serta ujian CBT Offline Anti-Curang khusus SMP/MTs, supervisi kepala sekolah, serta pemantauan perkembangan anak bagi orang tua di rumah.
+          </p>
+        </div>
+
+        <div style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.16);border-radius:12px;padding:14px;margin-top:22px;">
+          <div style="font-size:12px;font-weight:700;color:#facc15;margin-bottom:4px;">PANDUAN MASUK:</div>
+          <div style="font-size:12.5px;color:#fefce8;">
+            Pilih tab <strong>Orang Tua</strong> untuk memantau kehadiran &amp; nilai anak, atau tab <strong>Admin / Guru</strong> untuk login (reset password &amp; pengaturan tugas guru dikelola oleh <strong>Admin Sekolah</strong>).
+          </div>
+        </div>
+      </div>
+
+      <div class="login-form-pane">
+        <div class="role-tabs">
+          <button type="button" id="tabBtnOrtu" class="role-tab-btn active-ortu" onclick="pilihPintu('ortu')">Orang Tua</button>
+          <button type="button" id="tabBtnGuru" class="role-tab-btn" onclick="pilihPintu('guru')">Admin / Guru</button>
+        </div>
+
+        <!-- LAMAN LOGIN ORANG TUA -->
+        <div id="paneOrtu">
+          <h2 style="font-size:19px;color:#09090b;margin-bottom:4px;">Login Orang Tua / Wali Murid</h2>
+          <p style="font-size:13px;color:#64748b;margin-bottom:16px;">
+            Masukkan <strong>NISN</strong> dan <strong>PIN Akses</strong> siswa untuk melihat kehadiran, nilai, dan pengumuman sekolah.
+          </p>
+          <form id="formOrtu" autocomplete="off">
+            <div class="form-group">
+              <label for="ortuNisn">NISN Siswa</label>
+              <input id="ortuNisn" class="input" type="text" autocomplete="off" placeholder="Contoh: 0081234501" required />
+            </div>
+            <div class="form-group">
+              <label for="ortuPin">PIN Akses</label>
+              <input id="ortuPin" class="input" type="password" autocomplete="new-password" placeholder="Masukkan PIN Orang Tua" required />
+            </div>
+            <div id="ortuErr" class="alert-box alert-error hidden"></div>
+            <button type="submit" id="btnOrtu" class="btn btn-yellow" style="width:100%;margin-top:4px;">Masuk sebagai Orang Tua</button>
+          </form>
+        </div>
+
+        <!-- LAMAN LOGIN ADMIN / GURU -->
+        <div id="paneGuru" class="hidden">
+          <h2 style="font-size:19px;color:#09090b;margin-bottom:4px;">Login Pendidik, Kepsek &amp; Admin</h2>
+          <p style="font-size:13px;color:#64748b;margin-bottom:16px;">Masuk dengan <strong>Email &amp; Password</strong> terdaftar.</p>
+          <form id="formPendidik" autocomplete="off">
+            <div class="form-group">
+              <label for="guruEmail">Email Akun</label>
+              <input id="guruEmail" class="input" type="email" autocomplete="off" placeholder="nama@sekolah.sch.id" required />
+            </div>
+            <div class="form-group">
+              <label for="guruPass">Password</label>
+              <input id="guruPass" class="input" type="password" autocomplete="new-password" placeholder="Masukkan password" required />
+            </div>
+            <div class="flex-between" style="margin-bottom:12px;">
+              <button type="button" class="btn-link" onclick="alert('Lupa password? Hubungi Admin Sekolah atau Super Admin untuk reset password akun Anda ke default (abc12345).')">Lupa Password?</button>
+              <button type="button" class="btn-link" style="color:#b45309;" onclick="bukaModalDaftar()">Daftar Mandiri Guru</button>
+            </div>
+            <div id="guruErr" class="alert-box alert-error hidden"></div>
+            <button type="submit" id="btnGuru" class="btn btn-blue" style="width:100%;">Masuk sebagai Admin / Guru</button>
+          </form>
+        </div>
+      
+        <div style="margin-top:16px;padding:13px 14px;border-radius:14px;background:linear-gradient(135deg,#fefce8,#fef08a);border:1.5px solid #fde047;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+            <div>
+              <div style="font-weight:800;font-size:13.5px;color:#09090b;">Portal Ujian CBT Offline Siswa</div>
+              <div style="font-size:12px;color:#18181b;margin-top:2px;">Unduh soal saat online, kerjakan wajib offline di APK Anti-Curang.</div>
+            </div>
+            <a href="cbt.html" class="btn btn-green btn-sm" style="white-space:nowrap;">Buka CBT Siswa &rarr;</a>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  
+    <!-- KARTU INSTAL PWA (HANYA TAMPIL DI BERANDA + PROGRES INSTALASI) -->
+    <div id="pwaInstallCard" class="pwa-card hidden">
+      <div class="flex-between">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <img src="assets/icon-192.png" alt="SAPA SISWA" style="width:44px;height:44px;border-radius:10px;border:1.5px solid #facc15;" />
+          <div>
+            <div style="font-weight:800;font-size:14.5px;color:#facc15;">Instal Aplikasi SAPA SISWA (PWA)</div>
+            <div id="pwaSubText" style="font-size:12px;color:#e4e4e7;">Pasang di layar utama HP agar lebih cepat &amp; siap pakai offline.</div>
+          </div>
+        </div>
+        <button type="button" id="btnInstallPwa" class="btn btn-yellow btn-sm" onclick="mulaiInstalPwa()">Instal Aplikasi</button>
+      </div>
+      <div id="pwaProgressWrap" class="hidden" style="margin-top:10px;">
+        <div class="flex-between" style="font-size:12px;color:#fef08a;font-weight:700;">
+          <span id="pwaProgLabel">Menyiapkan instalasi...</span>
+          <span id="pwaProgPct">0%</span>
+        </div>
+        <div class="pwa-prog-track"><div id="pwaProgFill" class="pwa-prog-fill"></div></div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- MODAL LUPA PASSWORD -->
+  <div id="modalLupa" class="modal-backdrop hidden">
+    <div class="modal-box" style="max-width:460px;">
+      <div class="flex-between" style="margin-bottom:12px;">
+        <h3 style="color:#09090b;">Reset / Lupa Password</h3>
+        <button class="btn btn-outline btn-sm" onclick="tutupModal('modalLupa')">Tutup</button>
+      </div>
+      <p style="font-size:13px;color:#64748b;margin-bottom:14px;">Masukkan alamat email akun SAPA SISWA Anda untuk menerima tautan reset password.</p>
+      <form id="formLupa">
+        <div class="form-group"><label>Email Terdaftar</label><input id="lupaEmail" type="email" class="input" required /></div>
+        <div id="lupaMsg" class="alert-box hidden"></div>
+        <button type="submit" id="btnLupa" class="btn btn-blue" style="width:100%;">Kirim Tautan Reset Password</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL SET PASSWORD BARU -->
+  <div id="modalSetPass" class="modal-backdrop hidden">
+    <div class="modal-box" style="max-width:460px;">
+      <h3 style="color:#09090b;margin-bottom:10px;">Buat Password Baru</h3>
+      <form id="formSetPass">
+        <div class="form-group"><label>Password Baru (min. 6 karakter)</label><input id="newPassInput" type="password" minlength="6" class="input" required /></div>
+        <div id="setPassMsg" class="alert-box hidden"></div>
+        <button type="submit" class="btn btn-blue" style="width:100%;">Simpan Password Baru</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL DAFTAR MANDIRI GURU -->
+  <div id="modalDaftar" class="modal-backdrop hidden">
+    <div class="modal-box" style="max-width:600px;">
+      <div class="flex-between" style="margin-bottom:12px;">
+        <h3 style="color:#09090b;">Daftar Mandiri Guru — SAPA SISWA</h3>
+        <button class="btn btn-outline btn-sm" onclick="tutupModal('modalDaftar')">Tutup</button>
+      </div>
+      <form id="formDaftar" class="grid-2">
+        <div class="form-group" style="grid-column:1/-1;">
+          <label>Pilih Sekolah Aktif *</label>
+          <select id="regSekolah" class="input" required><option value="">Memuat daftar sekolah...</option></select>
+        </div>
+        <div class="form-group"><label>Nama Lengkap &amp; Gelar *</label><input id="regNama" class="input" required /></div>
+        <div class="form-group"><label>NIP / NUPTK</label><input id="regNip" class="input" /></div>
+        <div class="form-group"><label>Email Aktif *</label><input id="regEmail" type="email" class="input" required /></div>
+        <div class="form-group"><label>Password (min. 6 karakter) *</label><input id="regPass" type="password" minlength="6" class="input" required /></div>
+        <div class="form-group"><label>Peran Pendidik *</label>
+          <select id="regPeran" class="input" onchange="toggleRegMapel()"><option value="Guru Kelas">Guru Kelas</option><option value="Guru Mapel">Guru Mapel</option></select>
+        </div>
+        <div class="form-group"><label>Kelas Pengampu *</label><input id="regKelas" class="input" value="7A" required /></div>
+        <div id="wrapRegMapel" class="form-group hidden" style="grid-column:1/-1;"><label>Mata Pelajaran Pengampu</label><input id="regMapel" class="input" placeholder="Contoh: PJOK, Bahasa Inggris (pisahkan koma jika 2+ mapel)" /></div>
+        <div id="regMsg" class="alert-box hidden" style="grid-column:1/-1;"></div>
+        <div style="grid-column:1/-1;"><button type="submit" id="btnDaftar" class="btn btn-yellow" style="width:100%;">Daftarkan Akun Guru</button></div>
+      </form>
+    </div>
+  </div>
+
+  <footer id="customFooterText" style="text-align:center;padding:14px;color:#fef08a;font-size:12px;">
+    &copy; 2026 SAPA SISWA — Sistem Absensi, Administrasi Guru &amp; CBT Offline (SD/MI &amp; SMP/MTs)
+  </footer>
+
+  <script>
+    // Muat Pengaturan Publik (Custom Footer + Barisan hingga 20 Logo Sekolah)
+    async function muatTampilanPublik() {
+      try {
+        const { data } = await window.sb.rpc("get_pengaturan_publik");
+        if (!data) return;
+        if (data.footer_text) {
+          document.getElementById("customFooterText").textContent = data.footer_text;
+        }
+        const logos = Array.isArray(data.logo_sekolah_list) ? data.logo_sekolah_list.slice(0, 20) : [];
+        const strip = document.getElementById("schoolLogoStrip");
+        if (logos.length > 0) {
+          strip.innerHTML = logos.map(l => `
+            <div class="school-logo-item" title="${(l.nama || 'Sekolah').replace(/"/g,'')}">
+              <img src="${l.url}" alt="${(l.nama || 'Logo').replace(/"/g,'')}" />
+            </div>`).join("");
+          strip.classList.remove("hidden");
+        } else {
+          strip.classList.add("hidden");
+        }
+      } catch (e) { console.warn("Gagal memuat tampilan publik:", e); }
+    }
+
+    function pilihPintu(tipe) {
+      const isOrtu = tipe === "ortu";
+      document.getElementById("paneOrtu").classList.toggle("hidden", !isOrtu);
+      document.getElementById("paneGuru").classList.toggle("hidden", isOrtu);
+      document.getElementById("tabBtnOrtu").className = "role-tab-btn" + (isOrtu ? " active-ortu" : "");
+      document.getElementById("tabBtnGuru").className = "role-tab-btn" + (!isOrtu ? " active-guru" : "");
+    }
+    function tutupModal(id) { document.getElementById(id).classList.add("hidden"); }
+    function bukaModalLupa() { document.getElementById("lupaMsg").classList.add("hidden"); document.getElementById("modalLupa").classList.remove("hidden"); }
+    function toggleRegMapel() { document.getElementById("wrapRegMapel").classList.toggle("hidden", document.getElementById("regPeran").value !== "Guru Mapel"); }
+
+    async function bukaModalDaftar() {
+      document.getElementById("regMsg").classList.add("hidden");
+      document.getElementById("modalDaftar").classList.remove("hidden");
+      const sel = document.getElementById("regSekolah");
+      sel.innerHTML = `<option value="">Memuat daftar sekolah...</option>`;
+      const { data, error } = await window.sb.rpc("get_sekolah_aktif");
+      if (error || !data || !data.length) { sel.innerHTML = `<option value="">Belum ada sekolah aktif</option>`; return; }
+      sel.innerHTML = `<option value="">-- Pilih Sekolah Aktif --</option>` + data.map(s => `<option value="${s.id}">${s.nama_sekolah} (NPSN: ${s.npsn})</option>`).join("");
+    }
+
+    window.sb.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY") document.getElementById("modalSetPass").classList.remove("hidden");
+    });
+
+    document.getElementById("formSetPass").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("setPassMsg");
+      const { error } = await window.sb.auth.updateUser({ password: document.getElementById("newPassInput").value });
+      msg.className = "alert-box " + (error ? "alert-error" : "alert-success");
+      msg.textContent = error ? error.message : "Password baru tersimpan! Silakan login.";
+      if (!error) setTimeout(() => { tutupModal("modalSetPass"); pilihPintu("guru"); }, 1500);
+    });
+
+    document.getElementById("formLupa").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("lupaMsg"), btn = document.getElementById("btnLupa");
+      btn.disabled = true; btn.textContent = "Mengirim...";
+      const { error } = await window.sb.auth.resetPasswordForEmail(document.getElementById("lupaEmail").value.trim(), { redirectTo: window.location.origin + window.location.pathname });
+      msg.className = "alert-box " + (error ? "alert-error" : "alert-success");
+      msg.textContent = error ? error.message : "Tautan reset password telah dikirim ke email Anda.";
+      btn.disabled = false; btn.textContent = "Kirim Tautan Reset Password";
+    });
+
+    document.getElementById("formDaftar").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("regMsg"), btn = document.getElementById("btnDaftar");
+      msg.classList.add("hidden"); btn.disabled = true; btn.textContent = "Mendaftarkan...";
+      try {
+        const { error } = await window.sb.auth.signUp({
+          email: document.getElementById("regEmail").value.trim(), password: document.getElementById("regPass").value,
+          options: { data: { sekolah_id: document.getElementById("regSekolah").value, nama_lengkap: document.getElementById("regNama").value.trim(), nip: document.getElementById("regNip").value.trim(), role: "pendidik", peran_guru: document.getElementById("regPeran").value, kelas_pengampu: document.getElementById("regKelas").value.trim(), mapel_pengampu: document.getElementById("regMapel").value.trim() } }
+        });
+        if (error) throw error;
+        msg.className = "alert-box alert-success";
+        msg.textContent = "Pendaftaran berhasil! Anda sudah dapat login sekarang.";
+        e.target.reset();
+      } catch (err) { msg.className = "alert-box alert-error"; msg.textContent = err.message; }
+      finally { btn.disabled = false; btn.textContent = "Daftarkan Akun Guru"; }
+    });
+
+    document.getElementById("formOrtu").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById("ortuErr"), btn = document.getElementById("btnOrtu");
+      errBox.classList.add("hidden"); btn.disabled = true; btn.textContent = "Memeriksa...";
+      try {
+        const nisn = document.getElementById("ortuNisn").value.trim(), pin = document.getElementById("ortuPin").value.trim();
+        let resOrtu = await window.sb.rpc("cek_data_anak", { p_nisn: nisn, p_pin: pin });
+        if (resOrtu.error && /p_nisn|Could not find the function/i.test(resOrtu.error.message || "")) {
+          resOrtu = await window.sb.rpc("cek_data_anak", { p_nipd: nisn, p_pin: pin });
+        }
+        const { data, error } = resOrtu;
+        if (error) throw error;
+        if (!data || !data.sukses) throw new Error(data?.pesan || "NISN atau PIN tidak sesuai.");
+        localStorage.setItem("ortu_session", JSON.stringify({ nisn, pin, data }));
+        window.location.href = "ortu.html";
+      } catch (err) { errBox.textContent = err.message; errBox.classList.remove("hidden"); }
+      finally { btn.disabled = false; btn.textContent = "Masuk sebagai Orang Tua"; }
+    });
+
+    document.getElementById("formPendidik").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById("guruErr"), btn = document.getElementById("btnGuru");
+      errBox.classList.add("hidden"); btn.disabled = true; btn.textContent = "Memproses...";
+      try {
+        const { data: authData, error: authErr } = await window.sb.auth.signInWithPassword({ email: document.getElementById("guruEmail").value.trim(), password: document.getElementById("guruPass").value });
+        if (authErr) throw authErr;
+        const { data: profil, error: profErr } = await window.sb.from("profil_pengguna").select("role, status").eq("id", authData.user.id).single();
+        if (profErr || !profil) throw new Error("Profil pengguna belum terdaftar.");
+        if (profil.status !== "Aktif") { await window.sb.auth.signOut(); throw new Error("Akun berstatus NONAKTIF."); }
+        window.location.href = window.getDefaultRouteByRole(profil.role);
+      } catch (err) { errBox.textContent = err.message; errBox.classList.remove("hidden"); }
+      finally { btn.disabled = false; btn.textContent = "Masuk sebagai Admin / Guru"; }
+    });
+
+    
+    // Pastikan kolom login selalu kosong saat halaman baru dibuka (tanpa menghapus sesi login)
+    function bersihkanFormLogin() {
+      ["ortuNisn", "ortuPin", "guruEmail", "guruPass"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+    }
+    window.addEventListener("pageshow", () => { bersihkanFormLogin(); setTimeout(bersihkanFormLogin, 120); });
+    document.addEventListener("DOMContentLoaded", () => { bersihkanFormLogin(); setTimeout(bersihkanFormLogin, 120); });
+
+    // Cek sesi login tersimpan (hanya keluar jika user klik Keluar)
+    async function cekSesiTersimpan() {
+      try {
+        if (window.location.hash && window.location.hash.includes("type=recovery")) return;
+        const { data: { session } } = await window.sb.auth.getSession();
+        if (session && session.user) {
+          const { data: profil } = await window.sb.from("profil_pengguna").select("role, status").eq("id", session.user.id).maybeSingle();
+          if (profil && profil.status === "Aktif") {
+            window.location.replace(window.getDefaultRouteByRole(profil.role));
+            return;
+          }
+        }
+        const rawOrtu = localStorage.getItem("ortu_session");
+        if (rawOrtu) {
+          const parsed = JSON.parse(rawOrtu);
+          if (parsed && (parsed.nipd || parsed.nisn) && parsed.pin) {
+            window.location.replace("ortu.html");
+            return;
+          }
+        }
+      } catch (e) { console.warn("Skip cek sesi:", e); }
+    }
+    cekSesiTersimpan();
+    muatTampilanPublik();
+    // ==================== PWA INSTALLER DENGAN PROGRES (KHUSUS BERANDA) ====================
+    let deferredPwaPrompt = null;
+    const isInAndroidWebView = !!(window.AndroidCBT);
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+    function updatePwaProg(pct, label) {
+      const wrap = document.getElementById("pwaProgressWrap");
+      const fill = document.getElementById("pwaProgFill");
+      const pctEl = document.getElementById("pwaProgPct");
+      const lblEl = document.getElementById("pwaProgLabel");
+      if (wrap) wrap.classList.remove("hidden");
+      if (fill) fill.style.width = Math.min(100, Math.max(0, pct)) + "%";
+      if (pctEl) pctEl.textContent = Math.min(100, Math.max(0, pct)) + "%";
+      if (lblEl && label) lblEl.textContent = label;
+    }
+
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").then(reg => {
+        if (!isStandalone && !isInAndroidWebView) {
+          document.getElementById("pwaInstallCard")?.classList.remove("hidden");
+        }
+      }).catch(() => {});
+
+      navigator.serviceWorker.addEventListener("message", (ev) => {
+        if (ev.data && ev.data.type === "PWA_CACHE_PROGRESS") {
+          updatePwaProg(ev.data.pct, ev.data.label);
+        }
+      });
+    }
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPwaPrompt = e;
+      if (!isStandalone && !isInAndroidWebView) {
+        document.getElementById("pwaInstallCard")?.classList.remove("hidden");
+      }
+    });
+
+    window.addEventListener("appinstalled", () => {
+      updatePwaProg(100, "SAPA SISWA berhasil terpasang di perangkat Anda!");
+      const btn = document.getElementById("btnInstallPwa");
+      if (btn) { btn.textContent = "Terpasang ✓"; btn.disabled = true; }
+      deferredPwaPrompt = null;
+    });
+
+    async function mulaiInstalPwa() {
+      const btn = document.getElementById("btnInstallPwa");
+      btn.disabled = true;
+      btn.textContent = "Memasang...";
+      updatePwaProg(15, "Mendaftarkan Service Worker offline...");
+
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        if (reg.active) {
+          reg.active.postMessage({ type: "PRECACHE_ALL" });
+        }
+        await new Promise(r => setTimeout(r, 700));
+        updatePwaProg(65, "Menyimpan paket tampilan & modul offline...");
+        await new Promise(r => setTimeout(r, 600));
+
+        if (deferredPwaPrompt) {
+          updatePwaProg(85, "Menunggu konfirmasi pemasangan di perangkat...");
+          deferredPwaPrompt.prompt();
+          const { outcome } = await deferredPwaPrompt.userChoice;
+          if (outcome === "accepted") {
+            updatePwaProg(100, "Instalasi selesai! Buka SAPA SISWA dari layar utama.");
+            btn.textContent = "Terpasang ✓";
+          } else {
+            updatePwaProg(100, "Aset offline siap. Anda bisa menginstal kapan saja.");
+            btn.disabled = false;
+            btn.textContent = "Instal Aplikasi";
+          }
+          deferredPwaPrompt = null;
+        } else {
+          updatePwaProg(100, "Aset offline siap! Untuk memasang ikon di HP: klik menu browser (⋮) → Tambahkan ke Layar Utama.");
+          btn.disabled = false;
+          btn.textContent = "Siap Dipasang";
+        }
+      } catch (err) {
+        updatePwaProg(100, "Mode offline aktif: " + err.message);
+        btn.disabled = false;
+        btn.textContent = "Instal Aplikasi";
+      }
+    }
+
+  </script>
+</body>
+</html>
