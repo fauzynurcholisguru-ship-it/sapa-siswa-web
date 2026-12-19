@@ -1,0 +1,18 @@
+CREATE TABLE IF NOT EXISTS cbt_bank_soal (id TEXT PRIMARY KEY, sekolah_id TEXT NOT NULL REFERENCES sekolah(id) ON DELETE CASCADE, guru_id TEXT NOT NULL REFERENCES profil_pengguna(id) ON DELETE CASCADE, nama_paket TEXT NOT NULL, mata_pelajaran TEXT NOT NULL, kelas TEXT NOT NULL DEFAULT '7', kategori TEXT NOT NULL DEFAULT 'UH', tahun_ajaran_asal TEXT NOT NULL DEFAULT '2026/2027', deskripsi TEXT DEFAULT '', mode_arab INTEGER NOT NULL DEFAULT 0, bagikan_ke_sekolah INTEGER NOT NULL DEFAULT 0, soal_json TEXT NOT NULL DEFAULT '[]', created_at TEXT NOT NULL DEFAULT (datetime('now')), updated_at TEXT NOT NULL DEFAULT (datetime('now')));
+CREATE TABLE IF NOT EXISTS cbt_peserta_status (id TEXT PRIMARY KEY, paket_id TEXT NOT NULL REFERENCES cbt_paket_ujian(id) ON DELETE CASCADE, sekolah_id TEXT NOT NULL REFERENCES sekolah(id) ON DELETE CASCADE, nisn TEXT NOT NULL, nama_siswa TEXT NOT NULL, kelas TEXT NOT NULL, status_peserta TEXT NOT NULL DEFAULT 'unduh' CHECK (status_peserta IN ('unduh', 'selesai')), waktu_unduh TEXT NOT NULL DEFAULT (datetime('now')), perangkat_info TEXT DEFAULT '', UNIQUE(paket_id, nisn));
+ALTER TABLE profil_pengguna ADD COLUMN wali_kelas_rombel TEXT NOT NULL DEFAULT '';
+ALTER TABLE profil_pengguna ADD COLUMN gdrive_refresh_token TEXT DEFAULT '';
+ALTER TABLE profil_pengguna ADD COLUMN gdrive_email TEXT DEFAULT '';
+ALTER TABLE profil_pengguna ADD COLUMN gdrive_folder_id TEXT DEFAULT '';
+ALTER TABLE sekolah ADD COLUMN gdrive_refresh_token TEXT DEFAULT '';
+ALTER TABLE sekolah ADD COLUMN gdrive_email TEXT DEFAULT '';
+ALTER TABLE sekolah ADD COLUMN gdrive_folder_id TEXT DEFAULT '';
+ALTER TABLE siswa ADD COLUMN boleh_pwa INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE cbt_paket_ujian ADD COLUMN wajib_apk INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE cbt_paket_ujian ADD COLUMN nilai_dirilis INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE cbt_paket_ujian ADD COLUMN waktu_rilis TEXT DEFAULT '';
+ALTER TABLE pengaturan_sistem ADD COLUMN gdrive_client_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE pengaturan_sistem ADD COLUMN gdrive_client_secret TEXT NOT NULL DEFAULT '';
+ALTER TABLE pengaturan_sistem ADD COLUMN gdrive_refresh_token TEXT NOT NULL DEFAULT '';
+ALTER TABLE pengaturan_sistem ADD COLUMN gdrive_email TEXT NOT NULL DEFAULT '';
+ALTER TABLE pengaturan_sistem ADD COLUMN gdrive_folder_id TEXT NOT NULL DEFAULT '';

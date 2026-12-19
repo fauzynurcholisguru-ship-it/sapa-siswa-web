@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Panel Admin Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.1" />
-  <script src="assets/cf-client.js?v=3.1"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.2" />
+  <script src="assets/cf-client.js?v=3.2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.1"></script>
+  <script src="assets/app-core.js?v=3.2"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -393,6 +393,18 @@
     </main>
   </div>
 
+  
+        <div class="card" style="max-width:580px;border-left:5px solid #facc15;margin-top:14px;">
+          <div class="card-header"><div class="card-title">Google Drive OAuth Sekolah (Arsip &amp; Backup)</div></div>
+          <p style="font-size:13px;color:#475569;margin-bottom:10px;">
+            Hubungkan Google Drive OAuth sekolah agar backup &amp; arsip tersimpan ke Drive sekolah sendiri. Jika tidak dihubungkan, sistem tetap jalan namun fitur arsip/backup Drive mati.
+          </p>
+          <div class="flex" style="gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-yellow btn-sm" onclick="hubungkanGdriveAdmin()">Hubungkan Google Drive (OAuth)</button>
+            <button type="button" class="btn btn-outline btn-sm" onclick="putuskanGdriveAdmin()">Putuskan</button>
+          </div>
+        </div>
+
   <!-- MODAL KELOLA EMAIL MANUAL & RESET PASSWORD DEFAULT (abc12345) -->
   <div id="modalResetAkunAdm" class="modal-backdrop hidden">
     <div class="modal-box" style="max-width:480px;">
@@ -441,7 +453,6 @@
         <div class="form-group"><label>Nomor Kartu (UID)</label><input id="swRfid" class="input" placeholder="A1B2C3D4" /></div>
         <div class="form-group"><label>PIN Portal Ortu</label><input id="swPin" class="input" value="123456" /></div>
         <div class="form-group"><label>Status</label><select id="swStatus" class="input"><option value="AKTIF">AKTIF</option><option value="LULUS">LULUS</option><option value="PINDAH">PINDAH</option><option value="NONAKTIF">NONAKTIF</option></select></div>
-        <div class="form-group"><label>Izin Akses CBT</label><select id="swBolehPwa" class="input"><option value="0" selected>Wajib APK Android (Default)</option><option value="1">Boleh Pakai PWA / Browser</option></select></div>
         <div style="grid-column:1/-1;"><button type="submit" class="btn btn-blue">Simpan Data Siswa</button></div>
       </form>
     </div>
@@ -519,7 +530,7 @@
         <tr><td><span class="badge badge-blue">${s.kelas}</span></td><td><strong>${s.nisn || '-'}</strong><br><small style='color:#64748b;'>NIPD: ${s.nipd || '-'}</small></td>
         <td><strong>${s.nama_siswa}</strong>${s.keterangan_mutasi ? `<br><small style="color:#64748b;">${s.keterangan_mutasi}</small>` : ""}</td>
         <td>${s.uid_rfid || "-"}</td><td>${s.pin_ortu || "-"}</td>
-        <td><button type="button" class="btn btn-sm ${s.boleh_cbt_pwa?'btn-yellow':'btn-outline'}" onclick="toggleBolehPwaSiswa('${s.id}', ${!!s.boleh_cbt_pwa})" title="Klik untuk ganti izin PWA/APK">${s.boleh_cbt_pwa ? 'Boleh PWA ✓' : 'Wajib APK'}</button></td>
+        <td><button type="button" class="btn btn-sm ${s.boleh_pwa?'btn-yellow':'btn-outline'}" onclick="toggleBolehPwaSiswa('${s.id}',${s.boleh_pwa?1:0})">${s.boleh_pwa?'PWA Diizinkan':'Wajib APK'}</button></td>
         <td><span class="badge ${s.status==='AKTIF'?'badge-green':(s.status==='LULUS'?'badge-yellow':'badge-red')}">${s.status}</span></td>
         <td style="white-space:nowrap;">
           <button class="btn btn-outline btn-sm" onclick='editSiswaAdm(${JSON.stringify(s).replace(/'/g,"&#39;")})'>Edit</button>
@@ -531,22 +542,16 @@
       bukaModalSiswa();
       document.getElementById("swId").value = s.id; document.getElementById("swNisn").value = s.nisn; document.getElementById("swNama").value = s.nama_siswa;
       document.getElementById("swKelas").value = s.kelas; document.getElementById("swNipd").value = s.nipd || ""; document.getElementById("swJk").value = s.jk || "L";
-      document.getElementById("swRfid").value = s.uid_rfid || ""; document.getElementById("swPin").value = s.pin_ortu || "123456"; document.getElementById("swStatus").value = s.status; if(document.getElementById("swBolehPwa")) document.getElementById("swBolehPwa").value = s.boleh_cbt_pwa ? "1" : "0";
+      document.getElementById("swRfid").value = s.uid_rfid || ""; document.getElementById("swPin").value = s.pin_ortu || "123456"; document.getElementById("swStatus").value = s.status;
     }
     document.getElementById("formSiswa").addEventListener("submit", async (e) => {
       e.preventDefault();
       const id = document.getElementById("swId").value, kls = document.getElementById("swKelas").value.trim().toUpperCase();
-      const payload = { sekolah_id: ADM.sekolah.id, nisn: document.getElementById("swNisn").value.trim(), nama_siswa: document.getElementById("swNama").value.trim(), kelas: kls, fase: window.getFaseByKelas(kls), nipd: document.getElementById("swNipd").value.trim(), jk: document.getElementById("swJk").value, uid_rfid: document.getElementById("swRfid").value.trim().toUpperCase() || null, pin_ortu: document.getElementById("swPin").value.trim() || "123456", status: document.getElementById("swStatus").value, boleh_cbt_pwa: document.getElementById("swBolehPwa")?.value === "1" };
+      const payload = { sekolah_id: ADM.sekolah.id, nisn: document.getElementById("swNisn").value.trim(), nama_siswa: document.getElementById("swNama").value.trim(), kelas: kls, fase: window.getFaseByKelas(kls), nipd: document.getElementById("swNipd").value.trim(), jk: document.getElementById("swJk").value, uid_rfid: document.getElementById("swRfid").value.trim().toUpperCase() || null, pin_ortu: document.getElementById("swPin").value.trim() || "123456", status: document.getElementById("swStatus").value };
       const res = id ? await window.sb.from("siswa").update(payload).eq("id", id) : await window.sb.from("siswa").insert(payload);
       if (res.error) return alert(res.error.message);
       document.getElementById("modalSiswa").classList.add("hidden"); await loadAdminSiswa();
     });
-        async function toggleBolehPwaSiswa(siswaId, curVal) {
-      const next = !curVal;
-      const { error } = await window.sb.from("siswa").update({ boleh_cbt_pwa: next }).eq("id", siswaId);
-      if (error) return alert("Gagal mengubah izin PWA siswa: " + error.message);
-      await loadAdminSiswa();
-    }
     async function hapusSiswaAdm(id, nama) { if (!confirm(`Hapus permanen siswa "${nama}"?`)) return; await window.sb.from("siswa").delete().eq("id", id); await loadAdminSiswa(); }
     function downloadTemplateSiswaXlsx() {
       window.exportToXlsx("template_data_siswa.xlsx", { Data_Siswa: [{ nisn: "0031234501", nama_siswa: "Contoh Siswa", nipd: "2026301", kelas: "7A", jk: "L", tempat_lahir: "Cirebon", tanggal_lahir: "2016-05-12", nik: "", agama: "Islam", alamat: "", rt: "", rw: "", dusun: "", kelurahan: "", kecamatan: "", kode_pos: "", jenis_tinggal: "Bersama Orang Tua", transportasi: "Jalan Kaki", tinggi_badan: "", berat_badan: "", fase: "D", uid_rfid: "A1B2C3D4", pin_ortu: "123456", status: "AKTIF" }] });
@@ -1037,6 +1042,31 @@
       const ym = document.getElementById("admKalBulan")?.value || window.todayISO().slice(0, 7);
       window.renderKalenderPendidikan("admKalenderWrap", ADM_KALENDER, ym, {});
     }
+
+    
+    async function toggleBolehPwaSiswa(id, cur) {
+      const next = cur ? 0 : 1;
+      const { error } = await window.sb.from("siswa").update({ boleh_pwa: next }).eq("id", id);
+      if (error) return alert("Gagal ubah akses PWA: " + error.message);
+      await loadAdminSiswa();
+    }
+    async function hubungkanGdriveAdmin() {
+      const tk = localStorage.getItem("sapa_siswa_jwt_v3") || "";
+      const res = await fetch("/api/gdrive/oauth-url", { method: "POST", headers: { "Authorization": "Bearer " + tk } });
+      const j = await res.json().catch(() => ({}));
+      if (j.error || !j.data?.url) return alert(j.error?.message || "Gagal memulai OAuth.");
+      window.open(j.data.url, "gdrive_oauth", "width=520,height=640");
+    }
+    async function putuskanGdriveAdmin() {
+      const tk = localStorage.getItem("sapa_siswa_jwt_v3") || "";
+      await fetch("/api/gdrive/disconnect", { method: "POST", headers: { "Authorization": "Bearer " + tk } });
+      alert("Koneksi Google Drive OAuth sekolah diputus.");
+    }
+    window.addEventListener("message", (ev) => {
+      if (ev.data?.type === "GDRIVE_OAUTH_DONE") {
+        alert(ev.data.ok ? "Google Drive OAuth Sekolah terhubung: " + (ev.data.email || "") : "Gagal: " + ev.data.error);
+      }
+    });
 
     async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }
     initAdmin();

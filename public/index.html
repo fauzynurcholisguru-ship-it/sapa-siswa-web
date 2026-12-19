@@ -7,10 +7,10 @@
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#09090b" />
   <link rel="apple-touch-icon" href="assets/icon-192.png" />
-  <link rel="stylesheet" href="assets/style.css?v=3.1" />
-  <script src="assets/cf-client.js?v=3.1"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.2" />
+  <script src="assets/cf-client.js?v=3.2"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.1"></script>
+  <script src="assets/app-core.js?v=3.2"></script>
 </head>
 <body class="portal-page">
   <header class="portal-header">
@@ -31,19 +31,19 @@
     <div class="login-shell">
       <div class="login-hero">
         <div>
-          <h1 style="font-size:28px;font-weight:900;line-height:1.25;margin-bottom:8px;">SAPA SISWA</h1>
+          <h1 style="font-size:25px;font-weight:900;line-height:1.25;margin-bottom:8px;">Sistem Administrasi, Presensi &amp; Asesmen Siswa</h1>
           <p style="font-size:15px;font-weight:600;color:#fef08a;margin-bottom:14px;">
             Sistem Administrasi, Presensi &amp; Asesmen Siswa
           </p>
           <p style="font-size:13.5px;color:#fef08a;line-height:1.65;">
-            Platform terpadu SD/MI &amp; SMP/MTs untuk pengelolaan administrasi pembelajaran guru berbasis AI, presensi peserta didik real-time (RFID/NFC), pemantauan orang tua, serta asesmen CBT Offline khusus SMP/MTs., supervisi kepala sekolah, serta pemantauan perkembangan anak bagi orang tua di rumah.
+            Platform terpadu jenjang SD/MI &amp; SMP/MTs: pemantauan kehadiran peserta didik real-time via RFID, pengelolaan administrasi guru berbasis AI, pemantauan orang tua, serta ujian CBT Offline Anti-Curang khusus SMP/MTs, supervisi kepala sekolah, serta pemantauan perkembangan anak bagi orang tua di rumah.
           </p>
         </div>
 
         <div style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.16);border-radius:12px;padding:14px;margin-top:22px;">
           <div style="font-size:12px;font-weight:700;color:#facc15;margin-bottom:4px;">PANDUAN MASUK:</div>
           <div style="font-size:12.5px;color:#fefce8;">
-            Pilih tab <strong>Orang Tua</strong> untuk memantau kehadiran &amp; nilai anak, atau tab <strong>Admin / Guru</strong> untuk login (reset password &amp; pengaturan tugas guru dikelola oleh <strong>Admin Sekolah</strong>).
+            Pilih tab <strong>Orang Tua</strong> untuk memantau kehadiran &amp; nilai anak, atau tab <strong>Admin / Guru</strong> untuk login (pembuatan akun &amp; reset password guru dikelola oleh <strong>Admin Sekolah</strong>).
           </div>
         </div>
       </div>
@@ -89,7 +89,7 @@
             </div>
             <div class="flex-between" style="margin-bottom:12px;">
               <button type="button" class="btn-link" onclick="alert('Lupa password? Hubungi Admin Sekolah atau Super Admin untuk reset password akun Anda ke default (abc12345).')">Lupa Password?</button>
-              <span style="font-size:12px;color:#64748b;">Akun guru dibuat oleh Admin Sekolah</span>
+              
             </div>
             <div id="guruErr" class="alert-box alert-error hidden"></div>
             <button type="submit" id="btnGuru" class="btn btn-blue" style="width:100%;">Masuk sebagai Admin / Guru</button>
@@ -100,7 +100,7 @@
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
             <div>
               <div style="font-weight:800;font-size:13.5px;color:#09090b;">Portal Ujian CBT Offline Siswa</div>
-              <div style="font-size:12px;color:#18181b;margin-top:2px;">Khusus siswa dengan izin PWA dari Admin Sekolah (siswa Android reguler wajib memakai Aplikasi CBT Android).</div>
+              <div style="font-size:12px;color:#18181b;margin-top:2px;">Unduh soal saat online, kerjakan wajib offline di APK Anti-Curang.</div>
             </div>
             <a href="cbt.html" class="btn btn-green btn-sm" style="white-space:nowrap;">Buka CBT Siswa &rarr;</a>
           </div>
@@ -159,11 +159,9 @@
       </form>
     </div>
   </div>
-  <footer style="text-align:center;padding:14px;color:#e4e4e7;font-size:12px;">
-    <div id="customFooterText">&copy; 2026 SAPA SISWA — Sistem Administrasi, Presensi &amp; Asesmen Siswa</div>
-    <div style="margin-top:6px;">
-      <a href="privacy.html" style="color:#facc15;text-decoration:underline;font-weight:600;">Kebijakan Privasi (Privacy Policy)</a>
-    </div>
+
+  <footer id="customFooterText" style="text-align:center;padding:14px;color:#fef08a;font-size:12px;">
+    &copy; 2026 SAPA SISWA — Sistem Administrasi, Presensi &amp; Asesmen Siswa
   </footer>
 
   <script>
@@ -198,10 +196,7 @@
     }
     function tutupModal(id) { document.getElementById(id).classList.add("hidden"); }
     function bukaModalLupa() { document.getElementById("lupaMsg").classList.add("hidden"); document.getElementById("modalLupa").classList.remove("hidden"); }
-    = await window.sb.rpc("get_sekolah_aktif");
-      if (error || !data || !data.length) { sel.innerHTML = `<option value="">Belum ada sekolah aktif</option>`; return; }
-      sel.innerHTML = `<option value="">-- Pilih Sekolah Aktif --</option>` + data.map(s => `<option value="${s.id}">${s.nama_sekolah} (NPSN: ${s.npsn})</option>`).join("");
-    }
+    function toggleRegMapel() { document.getElementById("wrapRegMapel").classList.toggle("hidden", document.getElementById("regPeran").value !== "Guru Mapel"); }
 
     window.sb.auth.onAuthStateChange((event) => {
       if (event === "PASSWORD_RECOVERY") document.getElementById("modalSetPass").classList.remove("hidden");
@@ -225,7 +220,17 @@
       msg.textContent = error ? error.message : "Tautan reset password telah dikirim ke email Anda.";
       btn.disabled = false; btn.textContent = "Kirim Tautan Reset Password";
     });
-    if (error) throw error;
+
+    document.getElementById("formDaftar").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("regMsg"), btn = document.getElementById("btnDaftar");
+      msg.classList.add("hidden"); btn.disabled = true; btn.textContent = "Mendaftarkan...";
+      try {
+        const { error } = await window.sb.auth.signUp({
+          email: document.getElementById("regEmail").value.trim(), password: document.getElementById("regPass").value,
+          options: { data: { sekolah_id: document.getElementById("regSekolah").value, nama_lengkap: document.getElementById("regNama").value.trim(), nip: document.getElementById("regNip").value.trim(), role: "pendidik", peran_guru: document.getElementById("regPeran").value, kelas_pengampu: document.getElementById("regKelas").value.trim(), mapel_pengampu: document.getElementById("regMapel").value.trim() } }
+        });
+        if (error) throw error;
         msg.className = "alert-box alert-success";
         msg.textContent = "Pendaftaran berhasil! Anda sudah dapat login sekarang.";
         e.target.reset();

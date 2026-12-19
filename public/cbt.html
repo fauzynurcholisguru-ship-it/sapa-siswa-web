@@ -4,14 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>SAPA SISWA — Portal Ujian CBT Offline v2.1</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.1" />
-  <script src="assets/cf-client.js?v=3.1"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.2" />
+  <script src="assets/cf-client.js?v=3.2"></script>
   <script src="config.js"></script>
 </head>
 <body>
   <header class="topbar">
     <div>
-      <div style="font-weight:800;font-size:15px;color:#facc15;">SAPA SISWA — CBT OFFLINE</div>
+      <div style="font-weight:800;font-size:15px;color:#facc15;">SAPA SISWA — CBT OFFLINE v2.1</div>
       <div id="cbtSubInfo" style="font-size:11.5px;color:#e4e4e7;">Login Siswa • Unduh Paket • Kerjakan Offline dengan Kode Pengawas</div>
     </div>
     <div id="netPill" class="badge badge-yellow">Memeriksa...</div>
@@ -22,7 +22,7 @@
     <section id="faseLogin" class="card">
       <div class="card-header">
         <div class="card-title">1. Login Peserta Ujian CBT (NISN &amp; PIN)</div>
-        <a id="btnCbtBackHome" href="index.html" class="btn btn-outline btn-sm">Beranda</a>
+        <a href="index.html" class="btn btn-outline btn-sm">Beranda</a>
       </div>
       <p style="font-size:13px;color:#475569;margin-bottom:14px;">
         Masuk menggunakan <strong>NISN</strong> dan <strong>PIN</strong> Anda saat internet menyala untuk melihat dan mengunduh daftar paket soal yang tersedia untuk kelas Anda.
@@ -297,7 +297,7 @@
 
       btn.disabled = true; btn.textContent = "Memeriksa akun siswa...";
       try {
-        const { data, error } = await sb.rpc("cbt_login_siswa", { p_nisn: nisn, p_pin: pin, p_is_apk: !!window.AndroidCBT });
+        const { data, error } = await sb.rpc("cbt_login_siswa", { p_nisn: nisn, p_pin: pin });
         if (error || !data?.ok) throw new Error(error?.message || data?.error || "Login gagal.");
         S.creds = { nisn, pin };
         S.siswa = data.siswa;
@@ -315,7 +315,7 @@
     async function refreshDaftarUjian() {
       if (!S.creds) return;
       if (isDeviceOffline() || !sb) return alert("Perangkat sedang offline. Paket yang sudah diunduh tetap bisa langsung dikerjakan.");
-      const { data, error } = await sb.rpc("cbt_login_siswa", { p_nisn: S.creds.nisn, p_pin: S.creds.pin, p_is_apk: !!window.AndroidCBT });
+      const { data, error } = await sb.rpc("cbt_login_siswa", { p_nisn: S.creds.nisn, p_pin: S.creds.pin });
       if (error || !data?.ok) return alert("Gagal memuat daftar: " + (error?.message || data?.error));
       S.siswa = data.siswa;
       S.paketList = data.paket_list || [];
@@ -345,22 +345,16 @@
       wrap.innerHTML = list.map(p => {
         const localPkg = S.downloaded && S.downloaded[p.id];
         const isOutdated = localPkg && (Number(localPkg.versi_paket || 1) < Number(p.versi_paket || 1));
+        const isApk = !!(window.AndroidCBT);
+        if (p.wajib_apk && !isApk && !S.siswa?.boleh_pwa) {
+          return `<div class="folder-file-row"><div><strong>${p.judul_ujian}</strong><div style="font-size:12px;color:#dc2626;font-weight:700;">Ujian ini WAJIB dikerjakan lewat APK Android SAPA SISWA.</div></div><span class="badge badge-red">Khusus APK</span></div>`;
+        }
         let statusBadge = `<span class="badge badge-blue">Belum Diunduh</span>`;
         let aksiBtn = `<button type="button" id="btnUnduh_${p.id}" class="btn btn-blue btn-sm" onclick="unduhPaketById('${p.id}')">Unduh Soal (Online)</button>`;
 
         if (p.sudah_kirim) {
-          if (p.nilai_dirilis && p.skor !== null && p.skor !== undefined) {
-            statusBadge = `<span class="badge badge-green">Nilai Dirilis ✓</span>`;
-            aksiBtn = `<div style="text-align:right;background:#18181b;color:#facc15;padding:8px 14px;border-radius:10px;border:1.5px solid #facc15;">
-              <div style="font-size:10px;color:#fde047;font-weight:700;text-transform:uppercase;">NILAI AKHIR</div>
-              <div style="font-size:20px;font-weight:900;line-height:1.1;">${p.skor}</div>
-              ${p.jumlah_benar !== null ? `<div style="font-size:11px;color:#e4e4e7;">Benar ${p.jumlah_benar}/${p.total_soal || p.jumlah_soal}</div>` : ""}
-              ${p.catatan_guru ? `<div style="font-size:11px;color:#fde047;margin-top:2px;">Catatan: ${p.catatan_guru}</div>` : ""}
-            </div>`;
-          } else {
-            statusBadge = `<span class="badge badge-yellow">Menunggu Rilis Nilai</span>`;
-            aksiBtn = `<span style="font-size:12px;color:#854d0e;font-weight:700;">Terkirim ✓ • Diperiksa Guru</span>`;
-          }
+          statusBadge = `<span class="badge badge-green">Selesai${p.skor !== null && p.skor !== undefined ? " • Skor: " + p.skor : ""}</span>`;
+          aksiBtn = `<span style="font-size:12px;color:#166534;font-weight:700;">Sudah Dikirim ✓</span>`;
         } else if (localPkg && !isOutdated) {
           statusBadge = `<span class="badge badge-green">Tersimpan Offline ✓</span>`;
           aksiBtn = `<button type="button" class="btn btn-yellow btn-sm" onclick="bukaFaseToken('${p.id}')">Kerjakan (Offline) &rarr;</button>`;
@@ -419,7 +413,7 @@
       if (btn) { btn.disabled = true; btn.textContent = "Mengunduh..."; }
       try {
         const { data, error } = await sb.rpc("cbt_unduh_paket_by_id", {
-          p_nisn: S.creds.nisn, p_pin: S.creds.pin, p_paket_id: paketId, p_is_apk: !!window.AndroidCBT, p_perangkat_info: navigator.userAgent
+          p_nisn: S.creds.nisn, p_pin: S.creds.pin, p_paket_id: paketId, p_perangkat_info: navigator.userAgent
         });
         if (error || !data?.ok) throw new Error(error?.message || data?.error || "Gagal mengunduh paket.");
         const pkg = data.paket;
@@ -620,7 +614,7 @@
         if (error || !data?.ok) throw new Error(error?.message || data?.error || "Gagal mengirim jawaban.");
         box.className = "alert-box alert-success";
         box.innerHTML = `<strong>Jawaban berhasil diterima oleh server SAPA!</strong>` +
-          (data.tampilkan_nilai ? `<br>Nilai Anda: <strong style="font-size:18px;">${data.skor}</strong> (Benar ${data.jumlah_benar} dari ${data.total_soal} soal)` : `<br>Jawaban telah tersimpan. Nilai akan tampil di daftar ujian Anda setelah diperiksa dan dirilis oleh Guru Mapel.`);
+          (data.tampilkan_nilai ? `<br>Nilai Anda: <strong style="font-size:18px;">${data.skor}</strong> (Benar ${data.jumlah_benar} dari ${data.total_soal} soal)` : `<br>Nilai akan diumumkan oleh guru pengampu.`);
         box.classList.remove("hidden");
         // Hapus paket yang sudah dikirim dari cache lokal & tandai selesai
         if (S.downloaded && S.activePaketId) delete S.downloaded[S.activePaketId];
@@ -684,7 +678,6 @@
     }
 
     (async function bootCbt() {
-      if (window.AndroidCBT) { const bh = document.getElementById("btnCbtBackHome"); if (bh) bh.classList.add("hidden"); }
       try {
         const saved = await idbGet("cbt_state");
         if (saved && saved.fase) S = saved;
