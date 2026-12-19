@@ -1,20 +1,17 @@
-PRAGMA foreign_keys = ON;
 CREATE TABLE IF NOT EXISTS pengaturan_sistem (
     id INTEGER PRIMARY KEY DEFAULT 1,
-    footer_text TEXT NOT NULL DEFAULT '© 2026 SAPA SISWA — Sistem Absensi, Administrasi Guru & CBT Offline',
+    footer_text TEXT NOT NULL DEFAULT '© 2026 SAPA SISWA — Sistem Administrasi, Presensi & Asesmen Siswa',
     logo_sekolah_list TEXT NOT NULL DEFAULT '[]',
+    google_oauth_client_id TEXT NOT NULL DEFAULT '',
     drive_bridge_url TEXT NOT NULL DEFAULT '',
     drive_root_folder_id TEXT NOT NULL DEFAULT '',
     minggu_efektif_smt1 INTEGER NOT NULL DEFAULT 18,
     minggu_efektif_smt2 INTEGER NOT NULL DEFAULT 18,
-    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-    gdrive_client_id TEXT NOT NULL DEFAULT '',
-    gdrive_client_secret TEXT NOT NULL DEFAULT '',
-    gdrive_refresh_token TEXT NOT NULL DEFAULT '',
-    gdrive_email TEXT NOT NULL DEFAULT '',
-    gdrive_folder_id TEXT NOT NULL DEFAULT ''
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
 INSERT OR IGNORE INTO pengaturan_sistem (id) VALUES (1);
+
 CREATE TABLE IF NOT EXISTS sekolah (
     id TEXT PRIMARY KEY,
     npsn TEXT UNIQUE NOT NULL,
@@ -32,11 +29,9 @@ CREATE TABLE IF NOT EXISTS sekolah (
     status_aktif INTEGER NOT NULL DEFAULT 1,
     kunci_absensi INTEGER NOT NULL DEFAULT 0,
     kunci_administrasi INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    gdrive_refresh_token TEXT DEFAULT '',
-    gdrive_email TEXT DEFAULT '',
-    gdrive_folder_id TEXT DEFAULT ''
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
 CREATE TABLE IF NOT EXISTS profil_pengguna (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT REFERENCES sekolah(id) ON DELETE SET NULL,
@@ -54,11 +49,9 @@ CREATE TABLE IF NOT EXISTS profil_pengguna (
     status TEXT NOT NULL DEFAULT 'Aktif' CHECK (status IN ('Aktif', 'Nonaktif')),
     kunci_absensi INTEGER NOT NULL DEFAULT 0,
     kunci_administrasi INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    gdrive_refresh_token TEXT DEFAULT '',
-    gdrive_email TEXT DEFAULT '',
-    gdrive_folder_id TEXT DEFAULT ''
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
 CREATE TABLE IF NOT EXISTS siswa (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT NOT NULL REFERENCES sekolah(id) ON DELETE CASCADE,
@@ -85,15 +78,17 @@ CREATE TABLE IF NOT EXISTS siswa (
     fase TEXT DEFAULT 'D',
     uid_rfid TEXT UNIQUE,
     pin_ortu TEXT DEFAULT '123456',
+    izinkan_pwa INTEGER NOT NULL DEFAULT 0,
     status TEXT NOT NULL DEFAULT 'AKTIF' CHECK (status IN ('AKTIF', 'NONAKTIF', 'LULUS', 'PINDAH')),
     keterangan_mutasi TEXT DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
-    boleh_pwa INTEGER NOT NULL DEFAULT 0,
     UNIQUE(sekolah_id, nisn)
 );
+
 CREATE INDEX IF NOT EXISTS idx_siswa_sek_kls ON siswa(sekolah_id, kelas, status);
 CREATE INDEX IF NOT EXISTS idx_siswa_uid ON siswa(uid_rfid);
 CREATE INDEX IF NOT EXISTS idx_siswa_nisn ON siswa(nisn);
+
 CREATE TABLE IF NOT EXISTS master_atp (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT REFERENCES sekolah(id) ON DELETE CASCADE,
@@ -113,7 +108,9 @@ CREATE TABLE IF NOT EXISTS master_atp (
     urutan INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
 CREATE INDEX IF NOT EXISTS idx_master_atp_filter ON master_atp(sumber_mode, kelas, mata_pelajaran, urutan);
+
 CREATE TABLE IF NOT EXISTS struktur_mapel (
     id TEXT PRIMARY KEY,
     kelas TEXT NOT NULL,
@@ -124,6 +121,7 @@ CREATE TABLE IF NOT EXISTS struktur_mapel (
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE(kelas, mata_pelajaran)
 );
+
 CREATE TABLE IF NOT EXISTS pengumuman (
     id TEXT PRIMARY KEY,
     pembuat_id TEXT REFERENCES profil_pengguna(id) ON DELETE SET NULL,
@@ -136,6 +134,7 @@ CREATE TABLE IF NOT EXISTS pengumuman (
     aktif INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
 CREATE TABLE IF NOT EXISTS presensi (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT NOT NULL REFERENCES sekolah(id) ON DELETE CASCADE,
@@ -150,13 +149,17 @@ CREATE TABLE IF NOT EXISTS presensi (
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE(siswa_id, tanggal, mapel)
 );
+
 CREATE INDEX IF NOT EXISTS idx_presensi_sek_tgl ON presensi(sekolah_id, tanggal, kelas);
+
 CREATE TABLE IF NOT EXISTS scan_rfid_terakhir (
     id INTEGER PRIMARY KEY DEFAULT 1,
     uid TEXT DEFAULT '',
     scanned_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
 INSERT OR IGNORE INTO scan_rfid_terakhir (id, uid) VALUES (1, '');
+
 CREATE TABLE IF NOT EXISTS hari_libur_absensi (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT NOT NULL REFERENCES sekolah(id) ON DELETE CASCADE,
@@ -168,6 +171,7 @@ CREATE TABLE IF NOT EXISTS hari_libur_absensi (
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE(sekolah_id, tanggal)
 );
+
 CREATE TABLE IF NOT EXISTS kalender_pendidikan (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT REFERENCES sekolah(id) ON DELETE CASCADE,
@@ -180,6 +184,7 @@ CREATE TABLE IF NOT EXISTS kalender_pendidikan (
     pembuat_role TEXT NOT NULL DEFAULT 'superadmin',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
 CREATE TABLE IF NOT EXISTS jurnal_mengajar (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT NOT NULL REFERENCES sekolah(id) ON DELETE CASCADE,
@@ -199,6 +204,7 @@ CREATE TABLE IF NOT EXISTS jurnal_mengajar (
     refleksi TEXT DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
 CREATE TABLE IF NOT EXISTS catatan_siswa (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT NOT NULL REFERENCES sekolah(id) ON DELETE CASCADE,
@@ -211,31 +217,23 @@ CREATE TABLE IF NOT EXISTS catatan_siswa (
     tampil_ke_ortu INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
 CREATE TABLE IF NOT EXISTS nilai_rapor (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT NOT NULL REFERENCES sekolah(id) ON DELETE CASCADE,
     siswa_id TEXT NOT NULL REFERENCES siswa(id) ON DELETE CASCADE,
     kelas TEXT NOT NULL,
     mapel TEXT NOT NULL,
-    uh_1 REAL,
-    uh_2 REAL,
-    uh_3 REAL,
-    uh_4 REAL,
-    uh_5 REAL,
-    uh_6 REAL,
-    uh_7 REAL,
-    uh_8 REAL,
-    uh_9 REAL,
-    uh_10 REAL,
-    uts_1 REAL,
-    uts_2 REAL,
-    uas_1 REAL,
-    uas_2 REAL,
+    uh_1 REAL, uh_2 REAL, uh_3 REAL, uh_4 REAL, uh_5 REAL,
+    uh_6 REAL, uh_7 REAL, uh_8 REAL, uh_9 REAL, uh_10 REAL,
+    uts_1 REAL, uts_2 REAL,
+    uas_1 REAL, uas_2 REAL,
     nilai_raport_1 REAL,
     nilai_raport_2 REAL,
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE(siswa_id, kelas, mapel)
 );
+
 CREATE TABLE IF NOT EXISTS konfigurasi_nilai (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT NOT NULL REFERENCES sekolah(id) ON DELETE CASCADE,
@@ -247,6 +245,7 @@ CREATE TABLE IF NOT EXISTS konfigurasi_nilai (
     bobot_uas REAL DEFAULT 25,
     UNIQUE(sekolah_id, kelas, mapel)
 );
+
 CREATE TABLE IF NOT EXISTS master_eskul_kokurikuler (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT NOT NULL REFERENCES sekolah(id) ON DELETE CASCADE,
@@ -256,6 +255,7 @@ CREATE TABLE IF NOT EXISTS master_eskul_kokurikuler (
     aktif INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
 CREATE TABLE IF NOT EXISTS nilai_eskul_kokurikuler (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT NOT NULL REFERENCES sekolah(id) ON DELETE CASCADE,
@@ -269,6 +269,7 @@ CREATE TABLE IF NOT EXISTS nilai_eskul_kokurikuler (
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE(siswa_id, kegiatan_id, kelas, semester)
 );
+
 CREATE TABLE IF NOT EXISTS arsip_administrasi_guru (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT NOT NULL REFERENCES sekolah(id) ON DELETE CASCADE,
@@ -283,6 +284,7 @@ CREATE TABLE IF NOT EXISTS arsip_administrasi_guru (
     konten_cadangan TEXT DEFAULT '',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
 CREATE TABLE IF NOT EXISTS arsip_tahunan (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT NOT NULL REFERENCES sekolah(id) ON DELETE CASCADE,
@@ -293,6 +295,7 @@ CREATE TABLE IF NOT EXISTS arsip_tahunan (
     data_snapshot TEXT NOT NULL DEFAULT '{}',
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
 CREATE TABLE IF NOT EXISTS cbt_bank_soal (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT NOT NULL REFERENCES sekolah(id) ON DELETE CASCADE,
@@ -309,6 +312,7 @@ CREATE TABLE IF NOT EXISTS cbt_bank_soal (
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
 CREATE TABLE IF NOT EXISTS cbt_paket_ujian (
     id TEXT PRIMARY KEY,
     sekolah_id TEXT NOT NULL REFERENCES sekolah(id) ON DELETE CASCADE,
@@ -324,6 +328,7 @@ CREATE TABLE IF NOT EXISTS cbt_paket_ujian (
     acak_soal INTEGER NOT NULL DEFAULT 1,
     acak_opsi INTEGER NOT NULL DEFAULT 0,
     tampilkan_nilai INTEGER NOT NULL DEFAULT 1,
+    nilai_dirilis INTEGER NOT NULL DEFAULT 0,
     mode_arab INTEGER NOT NULL DEFAULT 0,
     versi_paket INTEGER NOT NULL DEFAULT 1,
     tahun_ajaran TEXT NOT NULL DEFAULT '2026/2027',
@@ -331,11 +336,9 @@ CREATE TABLE IF NOT EXISTS cbt_paket_ujian (
     soal_json TEXT NOT NULL DEFAULT '[]',
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-    wajib_apk INTEGER NOT NULL DEFAULT 1,
-    nilai_dirilis INTEGER NOT NULL DEFAULT 0,
-    waktu_rilis TEXT DEFAULT '',
     UNIQUE(sekolah_id, kode_ujian)
 );
+
 CREATE TABLE IF NOT EXISTS cbt_peserta_status (
     id TEXT PRIMARY KEY,
     paket_id TEXT NOT NULL REFERENCES cbt_paket_ujian(id) ON DELETE CASCADE,
@@ -348,6 +351,7 @@ CREATE TABLE IF NOT EXISTS cbt_peserta_status (
     perangkat_info TEXT DEFAULT '',
     UNIQUE(paket_id, nisn)
 );
+
 CREATE TABLE IF NOT EXISTS cbt_hasil_ujian (
     id TEXT PRIMARY KEY,
     paket_id TEXT NOT NULL REFERENCES cbt_paket_ujian(id) ON DELETE CASCADE,
@@ -369,4 +373,5 @@ CREATE TABLE IF NOT EXISTS cbt_hasil_ujian (
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE(paket_id, nisn)
 );
+
 CREATE INDEX IF NOT EXISTS idx_cbt_hasil_paket ON cbt_hasil_ujian(paket_id, skor DESC);

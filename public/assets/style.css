@@ -798,3 +798,64 @@ th { background: #18181b; color: #facc15; }
   background: linear-gradient(90deg, #facc15, #fef08a);
   transition: width .25s ease;
 }
+
+
+/* ==================== v3.1: MENU SVG ICONS & GOOGLE DRIVE OAUTH PILL ==================== */
+.nav-item {
+  gap: 10px;
+}
+.menu-ico {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.88;
+}
+.nav-item.active .menu-ico { opacity: 1; color: #facc15; }
+.cbt-subtab-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+.oauth-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 5px 11px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1.5px solid rgba(250, 204, 21, 0.55);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fef08a;
+  transition: all .15s;
+}
+.oauth-pill-btn:hover { background: rgba(250, 204, 21, 0.18); }
+.oauth-pill-btn.connected {
+  background: #14532d;
+  border-color: #22c55e;
+  color: #dcfce7;
+}
+.oauth-lock-notice {
+  background: #fffbeb;
+  border: 1.5px dashed #eab308;
+  color: #854d0e;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  margin-bottom: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.drive-oauth-only:disabled {
+  opacity: 0.45 !important;
+  cursor: not-allowed !important;
+}

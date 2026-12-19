@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Panel Admin Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.2" />
-  <script src="assets/cf-client.js?v=3.2"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.1" />
+  <script src="assets/cf-client.js?v=3.1"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.2"></script>
+  <script src="assets/app-core.js?v=3.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -24,6 +24,7 @@
       <button type="button" class="bell-btn" onclick="window.bukaModalNotifikasiLonceng()" title="Notifikasi Pengumuman">
         &#128276;<span id="notifBellDot" class="bell-dot hidden"></span><span id="notifBellCount" class="bell-count hidden">0</span>
       </button>
+      <button type="button" class="oauth-pill-btn js-oauth-btn" onclick="window.GDriveOAuth.toggle()">Hubungkan Drive</button>
       <a href="kepsek.html" class="btn btn-yellow btn-sm">Monitoring Sekolah</a>
       <button class="btn btn-danger btn-sm" onclick="logout()">Keluar</button>
     </div>
@@ -140,7 +141,7 @@
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Kelas</th><th>NISN / NIPD</th><th>Nama Siswa</th><th>No. Kartu</th><th>PIN Ortu</th><th>Akses CBT</th><th>Status</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>Kelas</th><th>NISN / NIPD</th><th>Nama Siswa</th><th>No. Kartu</th><th>PIN Ortu</th><th>Akses CBT (PWA)</th><th>Status</th><th>Aksi</th></tr></thead>
               <tbody id="tbAdmSiswa"></tbody>
             </table>
           </div>
@@ -348,12 +349,14 @@
       <section id="adm-arsip" class="tab-panel hidden">
         <div class="card">
           <div class="card-header"><div class="card-title">Arsipkan Data Sekolah Sebelum Reset Tahun Ajaran</div></div>
+          <div class="oauth-lock-notice js-oauth-notice"><span><strong>Google Drive Pribadi Belum Terhubung:</strong> Fitur lain tetap aktif. Hubungkan OAuth jika ingin menyimpan Backup Excel ke Google Drive Anda.</span><button type="button" class="btn btn-yellow btn-sm" onclick="window.GDriveOAuth.connect()">Hubungkan Drive</button></div>
           <p style="font-size:13.5px;color:#334155;margin-bottom:14px;">
             Simpan arsip resmi ke database atau unduh salinan lengkap Excel (<code>.xlsx</code>) sebelum Super Admin mereset tahun ajaran.
           </p>
           <div class="flex" style="gap:10px;flex-wrap:wrap;">
             <button class="btn btn-blue" onclick="arsipkanSekolahSekarang()">Simpan Arsip ke Server</button>
             <button class="btn btn-yellow" onclick="downloadBackupSekolahXlsx()">Download Backup Excel (.xlsx)</button>
+            <button type="button" id="btnAdmBackupDrive" class="btn btn-success drive-oauth-only" onclick="backupSekolahAdminKeDrive()">Backup ke Google Drive Saya (OAuth)</button>
           </div>
         </div>
         <div class="card">
@@ -392,18 +395,6 @@
       </section>
     </main>
   </div>
-
-  
-        <div class="card" style="max-width:580px;border-left:5px solid #facc15;margin-top:14px;">
-          <div class="card-header"><div class="card-title">Google Drive OAuth Sekolah (Arsip &amp; Backup)</div></div>
-          <p style="font-size:13px;color:#475569;margin-bottom:10px;">
-            Hubungkan Google Drive OAuth sekolah agar backup &amp; arsip tersimpan ke Drive sekolah sendiri. Jika tidak dihubungkan, sistem tetap jalan namun fitur arsip/backup Drive mati.
-          </p>
-          <div class="flex" style="gap:8px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-yellow btn-sm" onclick="hubungkanGdriveAdmin()">Hubungkan Google Drive (OAuth)</button>
-            <button type="button" class="btn btn-outline btn-sm" onclick="putuskanGdriveAdmin()">Putuskan</button>
-          </div>
-        </div>
 
   <!-- MODAL KELOLA EMAIL MANUAL & RESET PASSWORD DEFAULT (abc12345) -->
   <div id="modalResetAkunAdm" class="modal-backdrop hidden">
@@ -451,7 +442,8 @@
         <div class="form-group"><label>NIPD (Opsional)</label><input id="swNipd" class="input" /></div>
         <div class="form-group"><label>JK</label><select id="swJk" class="input"><option value="L">L</option><option value="P">P</option></select></div>
         <div class="form-group"><label>Nomor Kartu (UID)</label><input id="swRfid" class="input" placeholder="A1B2C3D4" /></div>
-        <div class="form-group"><label>PIN Portal Ortu</label><input id="swPin" class="input" value="123456" /></div>
+        <div class="form-group"><label>PIN Portal Ortu / CBT</label><input id="swPin" class="input" value="123456" /></div>
+        <div class="form-group"><label>Akses CBT via PWA?</label><select id="swIzinkanPwa" class="input"><option value="false">Tidak (Wajib APK Android)</option><option value="true">Ya (Izinkan PWA / iPhone / Laptop)</option></select></div>
         <div class="form-group"><label>Status</label><select id="swStatus" class="input"><option value="AKTIF">AKTIF</option><option value="LULUS">LULUS</option><option value="PINDAH">PINDAH</option><option value="NONAKTIF">NONAKTIF</option></select></div>
         <div style="grid-column:1/-1;"><button type="submit" class="btn btn-blue">Simpan Data Siswa</button></div>
       </form>
@@ -530,7 +522,7 @@
         <tr><td><span class="badge badge-blue">${s.kelas}</span></td><td><strong>${s.nisn || '-'}</strong><br><small style='color:#64748b;'>NIPD: ${s.nipd || '-'}</small></td>
         <td><strong>${s.nama_siswa}</strong>${s.keterangan_mutasi ? `<br><small style="color:#64748b;">${s.keterangan_mutasi}</small>` : ""}</td>
         <td>${s.uid_rfid || "-"}</td><td>${s.pin_ortu || "-"}</td>
-        <td><button type="button" class="btn btn-sm ${s.boleh_pwa?'btn-yellow':'btn-outline'}" onclick="toggleBolehPwaSiswa('${s.id}',${s.boleh_pwa?1:0})">${s.boleh_pwa?'PWA Diizinkan':'Wajib APK'}</button></td>
+        <td><button type="button" class="btn btn-sm ${s.izinkan_pwa ? 'btn-yellow' : 'btn-outline'}" onclick="toggleIzinPwaSiswa('${s.id}', ${!!s.izinkan_pwa})">${s.izinkan_pwa ? 'Boleh PWA ✓' : 'Wajib APK'}</button></td>
         <td><span class="badge ${s.status==='AKTIF'?'badge-green':(s.status==='LULUS'?'badge-yellow':'badge-red')}">${s.status}</span></td>
         <td style="white-space:nowrap;">
           <button class="btn btn-outline btn-sm" onclick='editSiswaAdm(${JSON.stringify(s).replace(/'/g,"&#39;")})'>Edit</button>
@@ -542,12 +534,12 @@
       bukaModalSiswa();
       document.getElementById("swId").value = s.id; document.getElementById("swNisn").value = s.nisn; document.getElementById("swNama").value = s.nama_siswa;
       document.getElementById("swKelas").value = s.kelas; document.getElementById("swNipd").value = s.nipd || ""; document.getElementById("swJk").value = s.jk || "L";
-      document.getElementById("swRfid").value = s.uid_rfid || ""; document.getElementById("swPin").value = s.pin_ortu || "123456"; document.getElementById("swStatus").value = s.status;
+      document.getElementById("swRfid").value = s.uid_rfid || ""; document.getElementById("swPin").value = s.pin_ortu || "123456"; if(document.getElementById("swIzinkanPwa")) document.getElementById("swIzinkanPwa").value = s.izinkan_pwa ? "true" : "false"; document.getElementById("swStatus").value = s.status;
     }
     document.getElementById("formSiswa").addEventListener("submit", async (e) => {
       e.preventDefault();
       const id = document.getElementById("swId").value, kls = document.getElementById("swKelas").value.trim().toUpperCase();
-      const payload = { sekolah_id: ADM.sekolah.id, nisn: document.getElementById("swNisn").value.trim(), nama_siswa: document.getElementById("swNama").value.trim(), kelas: kls, fase: window.getFaseByKelas(kls), nipd: document.getElementById("swNipd").value.trim(), jk: document.getElementById("swJk").value, uid_rfid: document.getElementById("swRfid").value.trim().toUpperCase() || null, pin_ortu: document.getElementById("swPin").value.trim() || "123456", status: document.getElementById("swStatus").value };
+      const payload = { sekolah_id: ADM.sekolah.id, nisn: document.getElementById("swNisn").value.trim(), nama_siswa: document.getElementById("swNama").value.trim(), kelas: kls, fase: window.getFaseByKelas(kls), nipd: document.getElementById("swNipd").value.trim(), jk: document.getElementById("swJk").value, uid_rfid: document.getElementById("swRfid").value.trim().toUpperCase() || null, pin_ortu: document.getElementById("swPin").value.trim() || "123456", izinkan_pwa: document.getElementById("swIzinkanPwa")?.value === "true", status: document.getElementById("swStatus").value };
       const res = id ? await window.sb.from("siswa").update(payload).eq("id", id) : await window.sb.from("siswa").insert(payload);
       if (res.error) return alert(res.error.message);
       document.getElementById("modalSiswa").classList.add("hidden"); await loadAdminSiswa();
@@ -1044,29 +1036,36 @@
     }
 
     
-    async function toggleBolehPwaSiswa(id, cur) {
-      const next = cur ? 0 : 1;
-      const { error } = await window.sb.from("siswa").update({ boleh_pwa: next }).eq("id", id);
-      if (error) return alert("Gagal ubah akses PWA: " + error.message);
-      await loadAdminSiswa();
+    async function toggleIzinPwaSiswa(siswaId, curVal) {
+      const { error } = await window.sb.from("siswa").update({ izinkan_pwa: !curVal }).eq("id", siswaId);
+      if (error) return alert("Gagal mengubah izin PWA: " + error.message);
+      const sw = ADM.siswaAll.find(x => x.id === siswaId);
+      if (sw) sw.izinkan_pwa = !curVal;
+      renderTabelAdminSiswa();
     }
-    async function hubungkanGdriveAdmin() {
-      const tk = localStorage.getItem("sapa_siswa_jwt_v3") || "";
-      const res = await fetch("/api/gdrive/oauth-url", { method: "POST", headers: { "Authorization": "Bearer " + tk } });
-      const j = await res.json().catch(() => ({}));
-      if (j.error || !j.data?.url) return alert(j.error?.message || "Gagal memulai OAuth.");
-      window.open(j.data.url, "gdrive_oauth", "width=520,height=640");
+
+    async function backupSekolahAdminKeDrive() {
+      const btn = document.getElementById("btnAdmBackupDrive");
+      btn.disabled = true; btn.textContent = "Mengirim ke Drive...";
+      try {
+        const [{ data: siswa }, { data: pres }, { data: jur }, { data: nil }, { data: bk }, { data: mEsk }, { data: nEsk }] = await Promise.all([
+          window.sb.from("siswa").select("*").eq("sekolah_id", ADM.sekolah.id),
+          window.sb.from("presensi").select("*").eq("sekolah_id", ADM.sekolah.id),
+          window.sb.from("jurnal_mengajar").select("*").eq("sekolah_id", ADM.sekolah.id),
+          window.sb.from("nilai_rapor").select("*").eq("sekolah_id", ADM.sekolah.id),
+          window.sb.from("catatan_siswa").select("*").eq("sekolah_id", ADM.sekolah.id),
+          window.sb.from("master_eskul_kokurikuler").select("*").eq("sekolah_id", ADM.sekolah.id),
+          window.sb.from("nilai_eskul_kokurikuler").select("*").eq("sekolah_id", ADM.sekolah.id)
+        ]);
+        const res = await window.kirimBackupXlsxKeDrive({
+          sekolah: ADM.sekolah,
+          sheetsObj: { Siswa: siswa||[], Presensi: pres||[], Jurnal: jur||[], Nilai: nil||[], BK: bk||[], Eskul: mEsk||[], Nilai_Eskul: nEsk||[] },
+          tahunAjaran: ADM.sekolah.tahun_ajaran || "2026/2027"
+        });
+        alert(`Backup berhasil disimpan ke Google Drive Anda!\nFolder: ${res.folderPath}\nFile: ${res.fileName}`);
+      } catch (err) { alert("Gagal backup ke Drive: " + err.message); }
+      finally { btn.textContent = "Backup ke Google Drive Saya (OAuth)"; window.GDriveOAuth.syncUi(); }
     }
-    async function putuskanGdriveAdmin() {
-      const tk = localStorage.getItem("sapa_siswa_jwt_v3") || "";
-      await fetch("/api/gdrive/disconnect", { method: "POST", headers: { "Authorization": "Bearer " + tk } });
-      alert("Koneksi Google Drive OAuth sekolah diputus.");
-    }
-    window.addEventListener("message", (ev) => {
-      if (ev.data?.type === "GDRIVE_OAUTH_DONE") {
-        alert(ev.data.ok ? "Google Drive OAuth Sekolah terhubung: " + (ev.data.email || "") : "Gagal: " + ev.data.error);
-      }
-    });
 
     async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }
     initAdmin();

@@ -11,7 +11,7 @@
     const apiBase = (baseUrl && baseUrl !== "AUTO") ? baseUrl.replace(/\/$/, "") : "";
 
     function getToken() {
-      return persist ? (localStorage.getItem(TOKEN_KEY) || "") : "";
+      return localStorage.getItem(TOKEN_KEY) || "";
     }
     function setSession(token, user) {
       if (!persist) return;

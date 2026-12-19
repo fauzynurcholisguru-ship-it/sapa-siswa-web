@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Dashboard Pendidik</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.2" />
-  <script src="assets/cf-client.js?v=3.2"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.1" />
+  <script src="assets/cf-client.js?v=3.1"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.2"></script>
+  <script src="assets/app-core.js?v=3.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -25,6 +25,7 @@
       <button type="button" class="bell-btn" onclick="window.bukaModalNotifikasiLonceng()" title="Notifikasi Pengumuman">
         &#128276;<span id="notifBellDot" class="bell-dot hidden"></span><span id="notifBellCount" class="bell-count hidden">0</span>
       </button>
+      <button type="button" class="oauth-pill-btn js-oauth-btn" onclick="window.GDriveOAuth.toggle()">Hubungkan Drive</button>
       <select id="globalKelas" class="input" style="width:auto;min-height:36px;padding:4px 8px;font-weight:700;font-size:13px;" onchange="onKelasChange()"></select>
       <button class="btn btn-danger btn-sm" onclick="logout()">Keluar</button>
     </div>
@@ -159,7 +160,7 @@
             <div class="flex" style="gap:8px;flex-wrap:wrap;">
               <input type="month" id="presBulan" class="input" style="width:auto;" onchange="loadRekapPresensiBulanan()" />
               <button class="btn btn-yellow btn-sm" onclick="cetakRekapPresensi()">Cetak Landscape (F4)</button>
-              <button class="btn btn-blue btn-sm" onclick="simpanRekapPresensiKeDrive()">Simpan PDF ke Drive</button>
+              <button class="btn btn-blue btn-sm drive-oauth-only" onclick="simpanRekapPresensiKeDrive()">Simpan PDF ke Drive</button>
             </div>
           </div>
           <div class="table-wrap">
@@ -207,7 +208,7 @@
               <input type="month" id="fltJurBulan" class="input" style="width:auto;min-height:36px;padding:4px 8px;" onchange="renderJurnalPaginated(1)" />
               <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('fltJurBulan').value='';renderJurnalPaginated(1);">Semua Bulan</button>
               <button class="btn btn-yellow btn-sm" onclick="cetakJurnal()">Cetak (F4)</button>
-              <button class="btn btn-blue btn-sm" onclick="simpanJurnalKeDrive()">Simpan ke Drive</button>
+              <button class="btn btn-blue btn-sm drive-oauth-only" onclick="simpanJurnalKeDrive()">Simpan ke Drive</button>
             </div>
           </div>
           <div class="table-wrap">
@@ -349,7 +350,7 @@
             <div class="flex" style="gap:8px;flex-wrap:wrap;">
               <button class="btn btn-blue btn-sm" id="btnLaporanBkAi" onclick="buatLaporanBkAi()">Susun Laporan &amp; Tindak Lanjut (AI)</button>
               <button class="btn btn-yellow btn-sm" onclick="cetakBk()">Cetak (F4)</button>
-              <button class="btn btn-outline btn-sm" onclick="simpanBkKeDrive()">Simpan PDF ke Drive</button>
+              <button class="btn btn-outline btn-sm drive-oauth-only" onclick="simpanBkKeDrive()">Simpan PDF ke Drive</button>
             </div>
           </div>
           <!-- FILTER CATATAN SISWA & BK -->
@@ -373,7 +374,7 @@
               <div class="flex" style="gap:6px;flex-wrap:wrap;">
                 <button class="btn btn-outline btn-sm" onclick="downloadBkAiDoc()">Download Word (.doc)</button>
                 <button class="btn btn-yellow btn-sm" onclick="cetakBkAi()">Cetak (F4)</button>
-                <button class="btn btn-success btn-sm" onclick="simpanBkAiKeDrive()">Simpan PDF ke Drive</button>
+                <button class="btn btn-success btn-sm drive-oauth-only" onclick="simpanBkAiKeDrive()">Simpan PDF ke Drive</button>
               </div>
             </div>
             <textarea id="bkAiOutput" class="input" rows="9"></textarea>
@@ -390,7 +391,7 @@
               <select id="nilaiMapel" class="input" style="width:170px;" onchange="loadNilai()"></select>
               <button class="btn btn-blue btn-sm" onclick="simpanNilaiBulk()">Simpan Nilai</button>
               <button class="btn btn-yellow btn-sm" onclick="downloadLegerExcel()">Download Leger Lengkap (.xlsx)</button>
-              <button class="btn btn-outline btn-sm" onclick="simpanLegerKeDrive()">Arsip PDF ke Drive</button>
+              <button class="btn btn-outline btn-sm drive-oauth-only" onclick="simpanLegerKeDrive()">Arsip PDF ke Drive</button>
             </div>
           </div>
           <div class="grid-4" style="margin-bottom:12px;background:#fefce8;padding:12px;border-radius:10px;">
@@ -457,7 +458,7 @@
               </select>
               <button class="btn btn-blue btn-sm" onclick="simpanNilaiEskulBulk()">Simpan Nilai</button>
               <button class="btn btn-yellow btn-sm" onclick="cetakNilaiEskul()">Cetak (F4)</button>
-              <button class="btn btn-outline btn-sm" onclick="simpanEskulKeDrive()">Simpan PDF ke Drive</button>
+              <button class="btn btn-outline btn-sm drive-oauth-only" onclick="simpanEskulKeDrive()">Simpan PDF ke Drive</button>
             </div>
           </div>
           <div id="eskulEmptyNotice" class="alert-box hidden">
@@ -502,7 +503,7 @@
 
           <div class="flex" style="gap:10px;flex-wrap:wrap;">
             <button id="btnGenerateAi" class="btn btn-blue" onclick="generatePerangkatAi()">Generate Administrasi (AI)</button>
-            <button id="btnSimpanDriveAi" class="btn btn-success" onclick="simpanAiKeDrive()" disabled>Simpan Fisik ke Google Drive</button>
+            <button id="btnSimpanDriveAi" class="btn btn-success drive-oauth-only" onclick="simpanAiKeDrive()" disabled>Simpan Fisik ke Google Drive</button>
             <button id="btnDocAi" class="btn btn-outline" onclick="downloadAiDoc()" disabled>Download Word (.doc)</button>
             <button id="btnCetakAi" class="btn btn-yellow" onclick="cetakPerangkatAi()" disabled>Cetak Dokumen (F4)</button>
           </div>
@@ -609,9 +610,6 @@
               </label>
               <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer;">
                 <input type="checkbox" id="cbtTampilNilai" checked style="width:auto;min-height:auto;" /> Tampilkan Skor Siswa
-              </label>
-              <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;cursor:pointer;">
-                <input type="checkbox" id="cbtWajibApk" checked style="width:auto;min-height:auto;" /> Wajib APK (Kecuali Siswa Diizinkan PWA)
               </label>
               <label style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;cursor:pointer;">
                 <input type="checkbox" id="cbtBagikanBank" style="width:auto;min-height:auto;" /> Bagikan ke Bank Sekolah
@@ -795,7 +793,7 @@
               <div class="card-title" id="cbtHasilTitle">Monitoring &amp; Hasil Ujian CBT</div>
               <div class="flex" style="gap:6px;flex-wrap:wrap;">
                 <select id="cbtPilihPaketHasil" class="input" style="width:220px;min-height:36px;padding:4px 8px;" onchange="onPilihPaketHasilChange()"></select>
-                <button type="button" id="btnRilisNilaiCbt" class="btn btn-yellow btn-sm" onclick="rilisNilaiCbtKeSiswa()">Rilis Nilai ke Aplikasi</button>
+                <button type="button" id="btnRilisNilaiHasil" class="btn btn-yellow btn-sm hidden" onclick="toggleRilisNilaiAktif()">Rilis Nilai ke Siswa</button>
                 <button type="button" class="btn btn-blue btn-sm" onclick="exportHasilCbtXlsx()">Unduh Excel</button>
               </div>
             </div>
@@ -867,6 +865,7 @@
           <p style="font-size:13px;color:#64748b;margin-bottom:14px;">
             Seluruh dokumen administrasi yang Anda simpan otomatis tersusun rapi ke folder Google Drive sesuai <strong>Sekolah &rarr; Nama Guru &rarr; Jenis Administrasi</strong>. Klik judul untuk membuka dokumen atau hapus bila tidak diperlukan.
           </p>
+          <div class="oauth-lock-notice js-oauth-notice"><span><strong>Google Drive Guru Belum Terhubung:</strong> Fitur mengajar lain tetap berjalan normal. Hubungkan Google Drive (OAuth) untuk mengaktifkan tombol <em>Simpan ke Drive</em> &amp; <em>Upload Gambar CBT</em>.</span><button type="button" class="btn btn-yellow btn-sm" onclick="window.GDriveOAuth.connect()">Hubungkan Drive</button></div>
           <div id="arsipFilterPills" class="flex" style="gap:6px;flex-wrap:wrap;margin-bottom:14px;"></div>
           <div id="containerArsipTerkelompok"></div>
         </div>
@@ -949,21 +948,6 @@
     </main>
   </div>
 
-  
-          <div class="card" style="border-left:5px solid #facc15;margin-top:14px;">
-            <div class="card-header">
-              <div class="card-title">Google Drive OAuth Guru (Pengarsipan Pribadi)</div>
-              <span id="badgeOauthGuru" class="badge badge-yellow">Memeriksa...</span>
-            </div>
-            <p style="font-size:12.5px;color:#475569;margin-bottom:10px;">
-              Jika tidak menghubungkan OAuth, sistem tetap bisa dipakai namun fitur pengarsipan/simpan PDF ke Google Drive akan mati.
-            </p>
-            <div class="flex" style="gap:8px;flex-wrap:wrap;">
-              <button type="button" class="btn btn-yellow btn-sm" onclick="hubungkanGdriveGuru()">Hubungkan Google Drive (OAuth)</button>
-              <button type="button" class="btn btn-outline btn-sm" onclick="putuskanGdriveGuru()">Putuskan</button>
-            </div>
-          </div>
-
   <!-- MODAL PREVIEW DOKUMEN CADANGAN (JIKA DRIVE BRIDGE BELUM DISET SUPER ADMIN) -->
   <div id="modalPreviewDoc" class="modal-backdrop hidden">
     <div class="modal-box">
@@ -1026,7 +1010,6 @@
       if (document.getElementById("guruEmailNow")) document.getElementById("guruEmailNow").textContent = STATE.profil.email || "-";
 
       cekStatusAi();
-      cekStatusOauthGuru();
       terapkanKunciFiturGuru();
       if (STATE.sekolah?.jenjang === "SD") { const nb = document.getElementById("navBtnCbt"); if (nb) nb.classList.add("hidden"); }
       renderDynamicAiFields(); onJurKategoriChange();
@@ -1037,6 +1020,7 @@
       await loadMasterEskulGuru();
       await onKelasChange();
       await loadArsipDriveGuru();
+      if (window.GDriveOAuth) window.GDriveOAuth.syncUi();
     }
 
     function bersihkanInputSensitifGuru() {
@@ -2621,9 +2605,7 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
       // Peran guru dikunci (hanya diatur Admin Sekolah), tidak dikirim dari sisi guru
       const payload = {
         nama_lengkap: document.getElementById("setNama").value.trim(),
-        nip: document.getElementById("setNip").value.trim(),
-        kelas_pengampu: document.getElementById("setKelas").value.trim(),
-        mapel_pengampu: document.getElementById("setMapelAmpu").value.trim()
+        nip: document.getElementById("setNip").value.trim()
       };
       if (newApiKey !== "") {
         payload.gemini_api_key = newApiKey;
@@ -3110,7 +3092,7 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
         const b64 = await compressImageToBase64(file, 720, 0.75);
         const up = await window.uploadGambarCbtKeDrive({ sekolah: STATE.sekolah, base64DataUrl: b64, fileName: `soal_${Date.now()}.jpg` });
         CBT_SOAL[idx].gambar = up.url;
-        renderSoalCbtEditor();
+        renderSoalCbtEditor(); if (window.GDriveOAuth) window.GDriveOAuth.syncUi();
       } catch (e) { alert("Gagal upload gambar: " + e.message); }
       finally { inputEl.value = ""; }
     }
@@ -3122,7 +3104,7 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
         const up = await window.uploadGambarCbtKeDrive({ sekolah: STATE.sekolah, base64DataUrl: b64, fileName: `opsi_${optKey}_${Date.now()}.jpg` });
         if (!CBT_SOAL[idx].opsi_gambar) CBT_SOAL[idx].opsi_gambar = {};
         CBT_SOAL[idx].opsi_gambar[optKey] = up.url;
-        renderSoalCbtEditor();
+        renderSoalCbtEditor(); if (window.GDriveOAuth) window.GDriveOAuth.syncUi();
       } catch (e) { alert("Gagal upload gambar opsi: " + e.message); }
       finally { inputEl.value = ""; }
     }
@@ -3143,27 +3125,27 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
       if (document.getElementById("cbtAcakOpsi")) document.getElementById("cbtAcakOpsi").checked = false;
       document.getElementById("cbtTampilNilai").checked = true;
       document.getElementById("cbtBagikanBank").checked = false;
-      renderSoalCbtEditor();
+      renderSoalCbtEditor(); if (window.GDriveOAuth) window.GDriveOAuth.syncUi();
     }
 
     function kosongkanEditorCbt() {
       if (!CBT_SOAL.length) return;
       if (!confirm(`Hapus semua ${CBT_SOAL.length} butir soal dari editor saat ini?`)) return;
-      CBT_SOAL = []; renderSoalCbtEditor();
+      CBT_SOAL = []; renderSoalCbtEditor(); if (window.GDriveOAuth) window.GDriveOAuth.syncUi();
     }
 
     function geserSoalCbt(idx, arah) {
       const target = idx + arah;
       if (target < 0 || target >= CBT_SOAL.length) return;
       [CBT_SOAL[idx], CBT_SOAL[target]] = [CBT_SOAL[target], CBT_SOAL[idx]];
-      renderSoalCbtEditor();
+      renderSoalCbtEditor(); if (window.GDriveOAuth) window.GDriveOAuth.syncUi();
     }
 
     function duplikatSoalCbt(idx) {
       const copy = JSON.parse(JSON.stringify(CBT_SOAL[idx]));
       copy.id = "q" + Date.now() + "_" + Math.floor(Math.random() * 1000);
       CBT_SOAL.splice(idx + 1, 0, copy);
-      renderSoalCbtEditor();
+      renderSoalCbtEditor(); if (window.GDriveOAuth) window.GDriveOAuth.syncUi();
     }
 
     function renderSoalCbtEditor() {
@@ -3201,8 +3183,8 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
               return `<div style="border:1px solid #e2e8f0;padding:8px;border-radius:10px;background:#fff;">
                 <input class="${optArab ? "input arabic-input" : "input"}" ${optArab ? 'dir="rtl"' : 'dir="auto"'} placeholder="Pilihan ${o}" value="${val.replace(/"/g,"&quot;")}" onfocus="trackFocusArab(this)" onchange="CBT_SOAL[${idx}].opsi['${o}']=this.value" />
                 <div class="flex-between" style="margin-top:5px;">
-                  <label class="btn btn-outline btn-sm" style="margin:0;min-height:28px;padding:2px 8px;font-size:11px;">+ Gambar ${o}<input type="file" accept="image/*" class="hidden" onchange="uploadGambarOpsiCbt(${idx},'${o}',this)" /></label>
-                  ${oImg ? `<button type="button" class="btn btn-danger btn-sm" style="min-height:28px;padding:2px 8px;font-size:11px;" onclick="delete CBT_SOAL[${idx}].opsi_gambar['${o}'];renderSoalCbtEditor();">Hapus Gbr</button>` : ""}
+                  <label class="btn btn-outline btn-sm drive-oauth-only" style="margin:0;min-height:28px;padding:2px 8px;font-size:11px;">+ Gambar ${o}<input type="file" accept="image/*" class="hidden" onchange="uploadGambarOpsiCbt(${idx},'${o}',this)" /></label>
+                  ${oImg ? `<button type="button" class="btn btn-danger btn-sm" style="min-height:28px;padding:2px 8px;font-size:11px;" onclick="delete CBT_SOAL[${idx}].opsi_gambar['${o}'];renderSoalCbtEditor(); if (window.GDriveOAuth) window.GDriveOAuth.syncUi();">Hapus Gbr</button>` : ""}
                 </div>
                 ${oImg ? `<img src="${oImg}" class="cbt-opt-img" />` : ""}
               </div>`;
@@ -3229,28 +3211,28 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
           <div class="flex-between" style="margin-bottom:8px;">
             <div class="flex" style="gap:8px;align-items:center;flex-wrap:wrap;">
               <strong style="color:#09090b;">Soal #${idx + 1}</strong>
-              <select class="input" style="width:auto;min-height:30px;padding:2px 8px;font-size:12px;" onchange="CBT_SOAL[${idx}].tipe=this.value;if(this.value==='bs')CBT_SOAL[${idx}].kunci='B';renderSoalCbtEditor();">
+              <select class="input" style="width:auto;min-height:30px;padding:2px 8px;font-size:12px;" onchange="CBT_SOAL[${idx}].tipe=this.value;if(this.value==='bs')CBT_SOAL[${idx}].kunci='B';renderSoalCbtEditor(); if (window.GDriveOAuth) window.GDriveOAuth.syncUi();">
                 <option value="pg" ${tipe==='pg'?'selected':''}>PG (A-D)</option>
                 <option value="bs" ${tipe==='bs'?'selected':''}>Benar/Salah</option>
                 <option value="pgk" ${tipe==='pgk'?'selected':''}>PG Kompleks</option>
               </select>
               <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;cursor:pointer;">
-                <input type="checkbox" style="width:auto;min-height:auto;" ${s.arab ? "checked" : ""} onchange="CBT_SOAL[${idx}].arab=this.checked;renderSoalCbtEditor();" /> Arab RTL
+                <input type="checkbox" style="width:auto;min-height:auto;" ${s.arab ? "checked" : ""} onchange="CBT_SOAL[${idx}].arab=this.checked;renderSoalCbtEditor(); if (window.GDriveOAuth) window.GDriveOAuth.syncUi();" /> Arab RTL
               </label>
               <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;color:#dc2626;cursor:pointer;" title="Jika dicentang, soal ini diberi bonus benar semua saat Re-grade">
-                <input type="checkbox" style="width:auto;min-height:auto;" ${s.anulir ? "checked" : ""} onchange="CBT_SOAL[${idx}].anulir=this.checked;renderSoalCbtEditor();" /> Anulir (Bonus)
+                <input type="checkbox" style="width:auto;min-height:auto;" ${s.anulir ? "checked" : ""} onchange="CBT_SOAL[${idx}].anulir=this.checked;renderSoalCbtEditor(); if (window.GDriveOAuth) window.GDriveOAuth.syncUi();" /> Anulir (Bonus)
               </label>
             </div>
             <div class="flex" style="gap:4px;flex-wrap:wrap;">
-              <label class="btn btn-outline btn-sm" style="margin:0;">+ Gambar Soal<input type="file" accept="image/*" class="hidden" onchange="uploadGambarSoalCbt(${idx},this)" /></label>
+              <label class="btn btn-outline btn-sm drive-oauth-only" style="margin:0;">+ Gambar Soal<input type="file" accept="image/*" class="hidden" onchange="uploadGambarSoalCbt(${idx},this)" /></label>
               <button type="button" class="btn btn-outline btn-sm" ${idx===0?"disabled":""} onclick="geserSoalCbt(${idx},-1)">&uarr;</button>
               <button type="button" class="btn btn-outline btn-sm" ${idx===CBT_SOAL.length-1?"disabled":""} onclick="geserSoalCbt(${idx},1)">&darr;</button>
               <button type="button" class="btn btn-outline btn-sm" onclick="duplikatSoalCbt(${idx})">Duplikat</button>
-              <button type="button" class="btn btn-danger btn-sm" onclick="CBT_SOAL.splice(${idx},1);renderSoalCbtEditor();">Hapus</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="CBT_SOAL.splice(${idx},1);renderSoalCbtEditor(); if (window.GDriveOAuth) window.GDriveOAuth.syncUi();">Hapus</button>
             </div>
           </div>
 
-          ${s.gambar ? `<div class="flex" style="align-items:flex-start;gap:10px;margin-bottom:8px;"><img src="${s.gambar}" class="cbt-img-thumb" style="margin:0;" /><button type="button" class="btn btn-danger btn-sm" onclick="CBT_SOAL[${idx}].gambar='';renderSoalCbtEditor();">Hapus Gambar</button></div>` : ""}
+          ${s.gambar ? `<div class="flex" style="align-items:flex-start;gap:10px;margin-bottom:8px;"><img src="${s.gambar}" class="cbt-img-thumb" style="margin:0;" /><button type="button" class="btn btn-danger btn-sm" onclick="CBT_SOAL[${idx}].gambar='';renderSoalCbtEditor(); if (window.GDriveOAuth) window.GDriveOAuth.syncUi();">Hapus Gambar</button></div>` : ""}
 
           <textarea class="${inpCls}" ${dirAttr} rows="2" placeholder="Tulis pertanyaan (Indonesia atau Arab berharakat)..." onfocus="trackFocusArab(this)" onchange="CBT_SOAL[${idx}].pertanyaan=this.value">${(s.pertanyaan || "").replace(/</g,"&lt;")}</textarea>
           ${showPreview ? `<div class="cbt-arab-preview">${(s.pertanyaan || "").replace(/</g,"&lt;")}</div>` : ""}
@@ -3258,7 +3240,7 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
 
           <div class="grid-3" style="margin-top:8px;align-items:center;">
             <div>${kunciControl}</div>
-            <div><input type="number" class="input" value="${bobot}" min="1" onchange="CBT_SOAL[${idx}].bobot=Math.max(1,Number(this.value)||1);renderSoalCbtEditor();" placeholder="Bobot Poin" /></div>
+            <div><input type="number" class="input" value="${bobot}" min="1" onchange="CBT_SOAL[${idx}].bobot=Math.max(1,Number(this.value)||1);renderSoalCbtEditor(); if (window.GDriveOAuth) window.GDriveOAuth.syncUi();" placeholder="Bobot Poin" /></div>
             <div style="font-size:12px;font-weight:700;color:#475569;">Nilai: <span class="badge badge-yellow">${pctSkala} poin / 100</span></div>
           </div>
         </div>`;
@@ -3280,7 +3262,7 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
         arab: globalArab,
         anulir: false
       });
-      renderSoalCbtEditor();
+      renderSoalCbtEditor(); if (window.GDriveOAuth) window.GDriveOAuth.syncUi();
     }
 
     async function generateSoalCbtAi() {
@@ -3334,7 +3316,7 @@ Kembalikan JSON valid:
             anulir: false
           });
         });
-        renderSoalCbtEditor();
+        renderSoalCbtEditor(); if (window.GDriveOAuth) window.GDriveOAuth.syncUi();
         alert(`Berhasil menambahkan ${list.length} soal ke editor! Total sekarang: ${CBT_SOAL.length} soal.`);
       } catch (err) { alert("Gagal generate soal: " + err.message); }
       finally { btn.disabled = false; btn.textContent = "+ Generate AI"; }
@@ -3426,7 +3408,7 @@ Kembalikan JSON valid:
       document.getElementById("cbtModeArab").checked = !!b.mode_arab;
       document.getElementById("cbtBagikanBank").checked = !!b.bagikan_ke_sekolah;
       CBT_SOAL = Array.isArray(b.soal_json) ? JSON.parse(JSON.stringify(b.soal_json)) : [];
-      renderSoalCbtEditor();
+      renderSoalCbtEditor(); if (window.GDriveOAuth) window.GDriveOAuth.syncUi();
       switchCbtSub("editor");
     }
 
@@ -3456,7 +3438,7 @@ Kembalikan JSON valid:
         document.getElementById("cbtKelas").value = parsed.kelas || STATE.kelasAktif || "7A";
         document.getElementById("cbtModeArab").checked = !!parsed.mode_arab;
         CBT_SOAL = soalArr;
-        renderSoalCbtEditor();
+        renderSoalCbtEditor(); if (window.GDriveOAuth) window.GDriveOAuth.syncUi();
         switchCbtSub("editor");
       } catch (e) { alert("Gagal impor JSON: " + e.message); }
       finally { input.value = ""; }
@@ -3478,7 +3460,7 @@ Kembalikan JSON valid:
         acak_soal: document.getElementById("cbtAcakSoal").checked,
         acak_opsi: !!document.getElementById("cbtAcakOpsi")?.checked,
         tampilkan_nilai: document.getElementById("cbtTampilNilai").checked,
-        wajib_apk: document.getElementById("cbtWajibApk")?.checked ? 1 : 0,
+        nilai_dirilis: curPaket ? !!curPaket.nilai_dirilis : false,
         mode_arab: !!document.getElementById("cbtModeArab").checked,
         versi_paket: curPaket ? ((Number(curPaket.versi_paket) || 1) + 1) : 1,
         tahun_ajaran: STATE.sekolah?.tahun_ajaran || "2026/2027",
@@ -3524,7 +3506,8 @@ Kembalikan JSON valid:
             </div>
             <div class="flex" style="gap:6px;flex-wrap:wrap;">
               <button type="button" class="btn btn-blue btn-sm" onclick="bukaHasilCbt('${p.id}')">Hasil &amp; Reset</button>
-              <button type="button" class="btn btn-yellow btn-sm" onclick="regradePaketCbt('${p.id}','${p.judul_ujian.replace(/'/g,"")}')">Re-grade</button>
+              <button type="button" class="btn btn-sm ${p.nilai_dirilis ? 'btn-success' : 'btn-yellow'}" onclick="toggleRilisNilaiCbt('${p.id}', ${!!p.nilai_dirilis})">${p.nilai_dirilis ? 'Nilai Dirilis ✓' : 'Rilis Nilai'}</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="regradePaketCbt('${p.id}','${p.judul_ujian.replace(/'/g,"")}')">Re-grade</button>
               <button type="button" class="btn btn-outline btn-sm" onclick="cetakPaketCbtById('${p.id}', false)">Cetak PDF</button>
               <button type="button" class="btn btn-outline btn-sm" onclick="editPaketCbt('${p.id}')">Edit Soal</button>
               <button type="button" class="btn btn-outline btn-sm" onclick="toggleStatusCbt('${p.id}','${p.status}')">${p.status==='aktif'?'Tutup':'Aktifkan'}</button>
@@ -3578,7 +3561,7 @@ Kembalikan JSON valid:
       if (document.getElementById("cbtAcakOpsi")) document.getElementById("cbtAcakOpsi").checked = !!p.acak_opsi;
       document.getElementById("cbtTampilNilai").checked = !!p.tampilkan_nilai;
       CBT_SOAL = Array.isArray(p.soal_json) ? JSON.parse(JSON.stringify(p.soal_json)) : [];
-      renderSoalCbtEditor();
+      renderSoalCbtEditor(); if (window.GDriveOAuth) window.GDriveOAuth.syncUi();
       switchCbtSub("editor");
     }
 
@@ -3613,6 +3596,12 @@ Kembalikan JSON valid:
       CBT_HASIL_CURRENT = data || [];
       document.getElementById("cbtHasilTitle").textContent = `Hasil: ${paket.judul_ujian} (${CBT_HASIL_CURRENT.length} Siswa)`;
       document.getElementById("cbtPushLegerBar").classList.toggle("hidden", CBT_HASIL_CURRENT.length === 0);
+      const btnR = document.getElementById("btnRilisNilaiHasil");
+      if (btnR) {
+        btnR.classList.remove("hidden");
+        btnR.className = "btn btn-sm " + (paket.nilai_dirilis ? "btn-success" : "btn-yellow");
+        btnR.textContent = paket.nilai_dirilis ? "Nilai Dirilis ✓ (Tarik)" : "Rilis Nilai ke Siswa";
+      }
 
       document.getElementById("cbtHasilTbody").innerHTML = CBT_HASIL_CURRENT.map((h, i) => `
         <tr>
@@ -3918,7 +3907,7 @@ WAJIB kembalikan HANYA JSON valid:
             bobot: Number(x.bobot) || 1, arab: isA, anulir: false
           });
         });
-        renderSoalCbtEditor();
+        renderSoalCbtEditor(); if (window.GDriveOAuth) window.GDriveOAuth.syncUi();
         fileInp.value = "";
         alert(`Berhasil memproses dokumen! ${list.length} soal otomatis masuk ke Editor (Total: ${CBT_SOAL.length} soal).`);
       } catch (err) {
@@ -3984,47 +3973,22 @@ WAJIB kembalikan HANYA JSON valid:
     }
 
     
-    let GURU_OAUTH_OK = false;
-    async function cekStatusOauthGuru() {
-      const hasToken = !!(STATE.profil?.gdrive_refresh_token);
-      GURU_OAUTH_OK = hasToken;
-      const badge = document.getElementById("badgeOauthGuru");
-      if (badge) {
-        badge.textContent = hasToken ? ("Terhubung: " + (STATE.profil.gdrive_email || "OAuth Aktif")) : "Belum Terhubung (Arsip Drive Mati)";
-        badge.className = "badge " + (hasToken ? "badge-green" : "badge-yellow");
-      }
-      ["btnSimpanDriveAi", "btnSimpanJurnalDrive", "btnSimpanLegerDrive", "btnSimpanBkDrive", "btnSimpanEskulDrive"].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) { el.disabled = !hasToken; el.title = hasToken ? "" : "Hubungkan Google Drive OAuth di Pengaturan untuk mengaktifkan pengarsipan Drive."; }
-      });
+    async function toggleRilisNilaiCbt(paketId, curVal) {
+      const next = !curVal;
+      const msg = next
+        ? "Rilis nilai ujian ini sekarang? Siswa akan langsung dapat melihat skor akhir dan catatan guru pada aplikasi CBT."
+        : "Tarik kembali rilis nilai? Nilai akan disembunyikan dari tampilan siswa sampai dirilis kembali.";
+      if (!confirm(msg)) return;
+      const { data, error } = await window.sb.rpc("cbt_rilis_nilai_paket", { p_paket_id: paketId, p_rilis: next });
+      if (error || !data?.ok) return alert("Gagal mengubah status rilis nilai: " + (error?.message || data?.error));
+      alert(data.pesan);
+      await loadCbtPaketGuru();
+      if (CBT_HASIL_PAKET && CBT_HASIL_PAKET.id === paketId) await lihatHasilCbt(paketId);
     }
-    async function hubungkanGdriveGuru() {
-      const tk = localStorage.getItem("sapa_siswa_jwt_v3") || "";
-      const res = await fetch("/api/gdrive/oauth-url", { method: "POST", headers: { "Authorization": "Bearer " + tk } });
-      const j = await res.json().catch(() => ({}));
-      if (j.error || !j.data?.url) return alert(j.error?.message || "Gagal memulai OAuth.");
-      window.open(j.data.url, "gdrive_oauth_guru", "width=520,height=640");
-    }
-    async function putuskanGdriveGuru() {
-      const tk = localStorage.getItem("sapa_siswa_jwt_v3") || "";
-      await fetch("/api/gdrive/disconnect", { method: "POST", headers: { "Authorization": "Bearer " + tk } });
-      STATE.profil.gdrive_refresh_token = "";
-      cekStatusOauthGuru();
-    }
-    window.addEventListener("message", (ev) => {
-      if (ev.data?.type === "GDRIVE_OAUTH_DONE" && ev.data.ok) {
-        STATE.profil.gdrive_refresh_token = "CONNECTED";
-        STATE.profil.gdrive_email = ev.data.email || "";
-        cekStatusOauthGuru();
-      }
-    });
-    async function rilisNilaiCbtKeSiswa() {
-      if (!CBT_HASIL_PAKET) return alert("Pilih sesi ujian dulu.");
-      if (!confirm(`Rilis hasil ujian "${CBT_HASIL_PAKET.judul_ujian}" agar dapat dilihat siswa di aplikasi?`)) return;
-      const { error } = await window.sb.from("cbt_paket_ujian").update({ nilai_dirilis: 1, waktu_rilis: new Date().toISOString() }).eq("id", CBT_HASIL_PAKET.id);
-      if (error) return alert("Gagal merilis nilai: " + error.message);
-      CBT_HASIL_PAKET.nilai_dirilis = 1;
-      alert("Nilai berhasil dirilis! Siswa kini dapat melihat skor ujiannya di aplikasi.");
+
+    async function toggleRilisNilaiAktif() {
+      if (!CBT_HASIL_PAKET) return;
+      await toggleRilisNilaiCbt(CBT_HASIL_PAKET.id, !!CBT_HASIL_PAKET.nilai_dirilis);
     }
 
     async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }

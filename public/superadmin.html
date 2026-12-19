@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Dashboard Super Admin Pusat</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.2" />
-  <script src="assets/cf-client.js?v=3.2"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.1" />
+  <script src="assets/cf-client.js?v=3.1"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.2"></script>
+  <script src="assets/app-core.js?v=3.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -22,6 +22,7 @@
       </div>
     </div>
     <div class="flex" style="gap:6px;">
+      <button type="button" class="oauth-pill-btn js-oauth-btn" onclick="window.GDriveOAuth.toggle()">Hubungkan Drive</button>
       <button class="btn btn-yellow btn-sm" onclick="loadSemuaDataSuperAdmin()">Refresh</button>
       <button class="btn btn-danger btn-sm" onclick="logout()">Keluar</button>
     </div>
@@ -445,36 +446,16 @@
               <label>Teks Footer Halaman Login (Custom)</label>
               <input id="sysFooter" class="input" placeholder="© 2026 SAPA SISWA — Sistem Absensi dan Pengelolaan Administrasi Guru" required />
             </div>
-            <div class="grid-2">
-              <div class="form-group">
-                <label>URL Web App Google Drive Bridge (dari Drive_Bridge.gs)</label>
-                <input id="sysDriveUrl" class="input" placeholder="https://script.google.com/macros/s/.../exec" />
-              </div>
-              <div class="form-group">
-                <label>ID Folder Induk Google Drive Super Admin</label>
-                <input id="sysDriveFolder" class="input" placeholder="Contoh: 1aBcDeFgHiJkLmNoPqRsTuVwXyZ" />
-              </div>
+            <div class="form-group">
+              <label>Google OAuth 2.0 Web Client ID (Integrasi Google Drive Per Guru / Admin / Super Admin)</label>
+              <input id="sysOauthClientId" class="input" placeholder="Contoh: 1234567890-abcdefg.apps.googleusercontent.com" />
+              <small style="color:#64748b;font-size:12px;display:block;margin-top:4px;">
+                Buat di Google Cloud Console &rarr; APIs &amp; Services &rarr; Credentials &rarr; OAuth Client ID (Web Application), aktifkan Google Drive API, lalu tambahkan domain Cloudflare Pages Anda pada <em>Authorized JavaScript origins</em>. Setiap Guru, Admin, dan Super Admin akan terhubung ke Google Drive pribadinya masing-masing.
+              </small>
             </div>
             <p style="font-size:12.5px;color:#64748b;margin-bottom:12px;">
               Saat guru menekan <em>Simpan ke Drive</em>, file PDF otomatis masuk ke hierarki: <strong>Folder Induk &rarr; Nama Sekolah &rarr; Nama Guru &rarr; Kelompok Administrasi</strong>.
             </p>
-            
-            <div class="grid-2">
-              <div class="form-group">
-                <label>Google OAuth Client ID (Untuk Drive OAuth Guru/Admin/Superadmin)</label>
-                <input id="sysOauthClientId" class="input" placeholder="xxxx.apps.googleusercontent.com" />
-              </div>
-              <div class="form-group">
-                <label>Google OAuth Client Secret</label>
-                <input id="sysOauthClientSecret" type="password" class="input" placeholder="GOCSPX-..." />
-              </div>
-            </div>
-            <div class="flex" style="gap:8px;flex-wrap:wrap;margin-bottom:12px;">
-              <button type="button" class="btn btn-yellow btn-sm" onclick="hubungkanGdriveSa()">Hubungkan Drive OAuth Super Admin</button>
-              <button type="button" class="btn btn-outline btn-sm" onclick="putuskanGdriveSa()">Putuskan OAuth</button>
-              <span id="saGdriveStatus" class="badge badge-blue">Opsional (Arsip/Backup mati jika kosong)</span>
-            </div>
-
             <button type="submit" class="btn btn-blue">Simpan Pengaturan Footer &amp; Google Drive</button>
           </form>
         </div>
@@ -506,13 +487,14 @@
         <div class="card" style="border-left:5px solid #18181b;">
           <div class="card-header">
             <div class="card-title">Backup Data Sekolah ke Google Drive (Otomatis Per Folder Sekolah)</div>
-            <button type="button" id="btnBackupAllDrive" class="btn btn-blue btn-sm" onclick="backupSemuaSekolahKeDrive()">
+            <button type="button" id="btnBackupAllDrive" class="btn btn-blue btn-sm drive-oauth-only" onclick="backupSemuaSekolahKeDrive()">
               Backup SEMUA Sekolah ke Drive
             </button>
           </div>
           <p style="font-size:13px;color:#475569;margin-bottom:12px;">
             Klik tombol <strong>Backup ke Drive</strong> pada sekolah mana pun (atau backup semua sekaligus). File Excel (<code>.xlsx</code>) terbaru berisi <em>Siswa, Presensi, Jurnal, Nilai, BK, dan Akun PTK</em> otomatis tersimpan di folder Google Drive: <strong>Folder Induk &rarr; Nama Sekolah &rarr; BACKUP_DATA_SEKOLAH</strong>.
           </p>
+          <div class="oauth-lock-notice js-oauth-notice"><span><strong>Google Drive Super Admin Belum Terhubung:</strong> Hubungkan OAuth agar backup seluruh sekolah tersimpan langsung ke Google Drive Anda.</span><button type="button" class="btn btn-yellow btn-sm" onclick="window.GDriveOAuth.connect()">Hubungkan Drive</button></div>
           <div id="saBackupProgress" class="alert-box hidden"></div>
           <div class="table-wrap">
             <table>
@@ -652,11 +634,7 @@
       // Pengaturan Sistem (Footer, Drive, Logos)
       if (sys) {
         document.getElementById("sysFooter").value = sys.footer_text || "";
-        document.getElementById("sysDriveUrl").value = sys.drive_bridge_url || "";
-        document.getElementById("sysDriveFolder").value = sys.drive_root_folder_id || "";
-        if (document.getElementById("sysOauthClientId")) document.getElementById("sysOauthClientId").value = sys.gdrive_client_id || "";
-        if (document.getElementById("sysOauthClientSecret")) document.getElementById("sysOauthClientSecret").value = sys.gdrive_client_secret || "";
-        if (document.getElementById("saGdriveStatus")) { document.getElementById("saGdriveStatus").textContent = sys.gdrive_refresh_token ? ("Terhubung: " + (sys.gdrive_email || "OAuth Aktif")) : "Belum Terhubung (Arsip/Backup Mati)"; }
+        if(document.getElementById("sysOauthClientId")) document.getElementById("sysOauthClientId").value = sys.google_oauth_client_id || "";
         SA.mingguSmt1 = Number(sys.minggu_efektif_smt1) || 18;
         SA.mingguSmt2 = Number(sys.minggu_efektif_smt2) || 18;
         if (document.getElementById("saMggSmt1")) document.getElementById("saMggSmt1").value = SA.mingguSmt1;
@@ -739,6 +717,7 @@
       document.getElementById("tbSaPengumuman").innerHTML = (pengumumans || []).map(p => `<tr><td>${window.formatTanggalID(p.created_at)}</td><td><strong>${p.judul}</strong></td><td>${p.isi}</td><td><span class="badge ${p.mode_tampil==='lonceng'?'badge-blue':'badge-red'}" style="margin:2px;">${p.mode_tampil==='lonceng'?'Lonceng':'Banner'}</span> ${(p.target_roles||[]).map(t=>`<span class="badge badge-yellow" style="margin:2px;">${t}</span>`).join("")}</td><td><button class="btn btn-danger btn-sm" onclick="hapusPengumumanSa('${p.id}')">Hapus</button></td></tr>`).join("") || `<tr><td colspan="5" style="text-align:center;">Belum ada pengumuman pusat.</td></tr>`;
 
       renderTabelBackupDrive();
+      if (window.GDriveOAuth) window.GDriveOAuth.syncUi();
       SA.arsipAll = arsips || [];
       renderSaArsipPage(1);
     }
@@ -748,10 +727,7 @@
       e.preventDefault();
       const { error } = await window.sb.from("pengaturan_sistem").update({
         footer_text: document.getElementById("sysFooter").value.trim(),
-        drive_bridge_url: document.getElementById("sysDriveUrl").value.trim(),
-        drive_root_folder_id: document.getElementById("sysDriveFolder").value.trim(),
-        gdrive_client_id: document.getElementById("sysOauthClientId")?.value.trim() || "",
-        gdrive_client_secret: document.getElementById("sysOauthClientSecret")?.value.trim() || "",
+        google_oauth_client_id: (document.getElementById("sysOauthClientId")?.value || "").trim(),
         updated_at: new Date().toISOString()
       }).eq("id", 1);
       if (error) return alert(error.message);
@@ -1296,7 +1272,7 @@
           <td>${sk.tahun_ajaran || "-"}</td>
           <td>${statusHtml}</td>
           <td style="white-space:nowrap;">
-            <button type="button" class="btn btn-blue btn-sm" id="btnBk_${sk.id}" onclick="backupSatuSekolahKeDrive('${sk.id}')">Backup ke Drive</button>
+            <button type="button" class="btn btn-blue btn-sm drive-oauth-only" id="btnBk_${sk.id}" onclick="backupSatuSekolahKeDrive('${sk.id}')">Backup ke Drive</button>
             <button type="button" class="btn btn-outline btn-sm" onclick="downloadBackupLokalSa('${sk.id}')">Unduh .xlsx</button>
           </td>
         </tr>`;
@@ -1346,6 +1322,7 @@
         };
         localStorage.setItem("sa_backup_drive_links", JSON.stringify(SA_BACKUP_LINKS));
         renderTabelBackupDrive();
+      if (window.GDriveOAuth) window.GDriveOAuth.syncUi();
         if (!silent) {
           alert(`Backup berhasil disimpan ke Google Drive!\nFolder: ${res.folderPath}\nFile: ${res.fileName}`);
         }
@@ -1703,26 +1680,6 @@
         msg.className = "alert-box alert-error"; msg.textContent = err.message; msg.classList.remove("hidden");
       } finally {
         btn.disabled = false; btn.textContent = "Simpan Email / Password Baru";
-      }
-    });
-
-    
-    async function hubungkanGdriveSa() {
-      const tk = localStorage.getItem("sapa_siswa_jwt_v3") || "";
-      const res = await fetch("/api/gdrive/oauth-url", { method: "POST", headers: { "Authorization": "Bearer " + tk } });
-      const j = await res.json().catch(() => ({}));
-      if (j.error || !j.data?.url) return alert(j.error?.message || "Simpan Client ID & Secret dulu lalu coba lagi.");
-      window.open(j.data.url, "gdrive_oauth_sa", "width=520,height=640");
-    }
-    async function putuskanGdriveSa() {
-      const tk = localStorage.getItem("sapa_siswa_jwt_v3") || "";
-      await fetch("/api/gdrive/disconnect", { method: "POST", headers: { "Authorization": "Bearer " + tk } });
-      alert("OAuth Super Admin diputus.");
-    }
-    window.addEventListener("message", (ev) => {
-      if (ev.data?.type === "GDRIVE_OAUTH_DONE") {
-        if (document.getElementById("saGdriveStatus")) document.getElementById("saGdriveStatus").textContent = ev.data.ok ? ("Terhubung: " + (ev.data.email || "")) : "Gagal";
-        alert(ev.data.ok ? "Google Drive OAuth Super Admin terhubung!" : "Gagal: " + ev.data.error);
       }
     });
 

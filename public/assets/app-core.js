@@ -1594,68 +1594,415 @@
 
   // ==================== v3.0: UPLOAD GAMBAR SOAL CBT KE GOOGLE DRIVE VIA GAS ====================
   window.uploadGambarCbtKeDrive = async function ({ sekolah, base64DataUrl, fileName }) {
+    const { data: sys } = await window.sb.from("pengaturan_sistem").select("drive_bridge_url, drive_root_folder_id").eq("id", 1).maybeSingle();
+    if (!sys || !sys.drive_bridge_url || !sys.drive_root_folder_id) {
+      // Fallback aman ke Base64 lokal jika Super Admin belum menyetel Google Drive Bridge
+      return { url: base64DataUrl, pakaiDrive: false };
+    }
     const commaIdx = base64DataUrl.indexOf(",");
     const base64Pure = commaIdx >= 0 ? base64DataUrl.slice(commaIdx + 1) : base64DataUrl;
     const mimeMatch = base64DataUrl.match(/^data:([^;]+);/);
     const mimeType = mimeMatch ? mimeMatch[1] : "image/jpeg";
-    const safeName = fileName || ("cbt_img_" + Date.now() + ".jpg");
 
-    // 1. Prioritas utama: Cloudflare Workers OAuth (/api/gdrive/upload) per akun Guru
-    const tk = localStorage.getItem("sapa_siswa_jwt_v3") || "";
-    if (tk) {
-      try {
-        const resOauth = await fetch("/api/gdrive/upload", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "Authorization": "Bearer " + tk
-          },
-          body: JSON.stringify({
-            scope: "guru",
-            folderName: "SAPA_SISWA_CBT_GAMBAR",
-            fileName: safeName,
-            mimeType,
-            base64Data: base64Pure
-          })
-        });
-        const jOauth = await resOauth.json().catch(() => ({}));
-        if (resOauth.ok && jOauth?.data?.ok && (jOauth.data.directUrl || jOauth.data.webUrl)) {
-          return {
-            url: jOauth.data.directUrl || jOauth.data.webUrl,
-            fileId: jOauth.data.fileId,
-            pakaiDrive: true,
-            via: "oauth"
-          };
-        }
-      } catch (e) {
-        console.warn("OAuth upload gambar CBT gagal, mencoba fallback GAS:", e);
-      }
-    }
-
-    // 2. Fallback: Google Apps Script Bridge (jika disetel Super Admin)
-    const { data: sys } = await window.sb.from("pengaturan_sistem").select("drive_bridge_url, drive_root_folder_id").eq("id", 1).maybeSingle();
-    if (sys && sys.drive_bridge_url && sys.drive_root_folder_id) {
-      const res = await fetch(sys.drive_bridge_url, {
-        method: "POST",
-        redirect: "follow",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({
-          action: "upload_cbt_image",
-          rootFolderId: sys.drive_root_folder_id,
-          namaSekolah: sekolah?.nama_sekolah || "Sekolah",
-          fileName: safeName,
-          mimeType,
-          base64Data: base64Pure
-        })
-      });
-      const json = await res.json();
-      if (json && json.sukses) {
-        return { url: json.directUrl || json.webUrl, fileId: json.fileId, pakaiDrive: true, via: "gas" };
-      }
-    }
-
-    // 3. Fallback akhir: Base64 Data URL lokal (tetap 100% tampil offline)
-    return { url: base64DataUrl, pakaiDrive: false, via: "base64" };
+    const res = await fetch(sys.drive_bridge_url, {
+      method: "POST",
+      redirect: "follow",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({
+        action: "upload_cbt_image",
+        rootFolderId: sys.drive_root_folder_id,
+        namaSekolah: sekolah?.nama_sekolah || "Sekolah",
+        fileName: fileName || ("cbt_img_" + Date.now() + ".jpg"),
+        mimeType,
+        base64Data: base64Pure
+      })
+    });
+    const json = await res.json();
+    if (!json || !json.sukses) throw new Error(json?.pesan || "Gagal upload gambar ke Google Drive.");
+    return { url: json.directUrl || json.webUrl, fileId: json.fileId, pakaiDrive: true };
   };
+
+
+  // ============================================================================
+  // v3.1: GOOGLE DRIVE OAUTH 2.0 PER PENGGUNA (GURU, ADMIN SEKOLAH, SUPER ADMIN)
+  // Menggunakan Google Identity Services (GIS) -> Langsung ke Drive pribadi user
+  // Jika belum terhubung OAuth, fitur inti tetap jalan, hanya arsip Drive yg mati
+  // ============================================================================
+  const OAUTH_SS_KEY = "sapa_gdrive_oauth_v31";
+  let _gisLoaded = false;
+  let _cachedClientId = null;
+
+  function _loadGisScript() {
+    if (_gisLoaded && window.google && window.google.accounts && window.google.accounts.oauth2) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve, reject) => {
+      const existing = document.querySelector('script[src*="accounts.google.com/gsi/client"]');
+      if (existing) {
+        if (window.google?.accounts?.oauth2) { _gisLoaded = true; return resolve(); }
+        existing.addEventListener("load", () => { _gisLoaded = true; resolve(); });
+        existing.addEventListener("error", () => reject(new Error("Gagal memuat Google Identity Services (cek koneksi internet).")));
+        return;
+      }
+      const s = document.createElement("script");
+      s.src = "https://accounts.google.com/gsi/client";
+      s.async = true; s.defer = true;
+      s.onload = () => { _gisLoaded = true; resolve(); };
+      s.onerror = () => reject(new Error("Gagal memuat Google Identity Services (cek koneksi internet)."));
+      document.head.appendChild(s);
+    });
+  }
+
+  async function _getOAuthClientId() {
+    if (_cachedClientId) return _cachedClientId;
+    const fromCfg = String(window.APP_CONFIG?.GOOGLE_OAUTH_CLIENT_ID || "").trim();
+    if (fromCfg) { _cachedClientId = fromCfg; return fromCfg; }
+    try {
+      const { data } = await window.sb.rpc("get_pengaturan_publik");
+      const cid = String(data?.google_oauth_client_id || "").trim();
+      if (cid) { _cachedClientId = cid; return cid; }
+    } catch {}
+    return "";
+  }
+
+  function _getStoredOAuth() {
+    try {
+      const raw = sessionStorage.getItem(OAUTH_SS_KEY);
+      if (!raw) return null;
+      const obj = JSON.parse(raw);
+      if (!obj || !obj.access_token || Date.now() > (obj.expires_at || 0)) {
+        sessionStorage.removeItem(OAUTH_SS_KEY);
+        return null;
+      }
+      return obj;
+    } catch { return null; }
+  }
+
+  async function _driveFetch(url, opts = {}) {
+    const st = _getStoredOAuth();
+    if (!st) throw new Error("Google Drive belum terhubung. Klik tombol 'Hubungkan Google Drive (OAuth)' terlebih dahulu.");
+    const headers = Object.assign({ "Authorization": "Bearer " + st.access_token }, opts.headers || {});
+    const res = await fetch(url, Object.assign({}, opts, { headers }));
+    if (res.status === 401) {
+      sessionStorage.removeItem(OAUTH_SS_KEY);
+      window.GDriveOAuth.syncUi();
+      throw new Error("Sesi Google Drive kedaluwarsa. Klik 'Hubungkan Google Drive' kembali.");
+    }
+    if (!res.ok) {
+      const txt = await res.text().catch(() => "");
+      throw new Error("Google Drive API Error (" + res.status + "): " + txt.slice(0, 180));
+    }
+    return res;
+  }
+
+  async function _findOrCreateDriveFolder(name, parentId = null) {
+    const safe = String(name || "SAPA SISWA").replace(/'/g, "\\'").replace(/[\\/:*?"<>|]/g, "_").trim() || "Folder";
+    let q = `mimeType='application/vnd.google-apps.folder' and name='${safe}' and trashed=false`;
+    if (parentId) q += ` and '${parentId}' in parents`;
+    else q += ` and 'root' in parents`;
+
+    const res = await _driveFetch("https://www.googleapis.com/drive/v3/files?fields=files(id,name,webViewLink)&q=" + encodeURIComponent(q));
+    const json = await res.json();
+    if (json.files && json.files.length > 0) return json.files[0];
+
+    const meta = { name: safe, mimeType: "application/vnd.google-apps.folder" };
+    if (parentId) meta.parents = [parentId];
+    const cr = await _driveFetch("https://www.googleapis.com/drive/v3/files?fields=id,name,webViewLink", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(meta)
+    });
+    return await cr.json();
+  }
+
+  async function _ensureFolderPath(pathArr) {
+    let parentId = null;
+    let lastFolder = null;
+    for (const part of pathArr) {
+      lastFolder = await _findOrCreateDriveFolder(part, parentId);
+      parentId = lastFolder.id;
+    }
+    return lastFolder;
+  }
+
+  async function _uploadMultipartToDrive({ folderPathArr, fileName, sourceMime, targetMime, blob, makePublic = false }) {
+    const folder = await _ensureFolderPath(folderPathArr);
+    const meta = {
+      name: String(fileName || ("SAPA_" + Date.now())).replace(/[\\/:*?"<>|]/g, "_"),
+      parents: [folder.id]
+    };
+    if (targetMime) meta.mimeType = targetMime;
+
+    const boundary = "-------sapaSiswaBoundary" + Date.now();
+    const metaPart = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${boundary}\r\nContent-Type: ${sourceMime}\r\n\r\n`;
+    const closePart = `\r\n--${boundary}--`;
+    const bodyBlob = new Blob([metaPart, blob, closePart], { type: `multipart/related; boundary=${boundary}` });
+
+    const upRes = await _driveFetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink", {
+      method: "POST",
+      body: bodyBlob
+    });
+    const uploaded = await upRes.json();
+
+    if (makePublic && uploaded.id) {
+      await _driveFetch(`https://www.googleapis.com/drive/v3/files/${uploaded.id}/permissions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role: "reader", type: "anyone" })
+      });
+    }
+    return {
+      fileId: uploaded.id,
+      fileName: uploaded.name,
+      webUrl: uploaded.webViewLink || `https://drive.google.com/file/d/${uploaded.id}/view`,
+      directUrl: `https://lh3.googleusercontent.com/d/${uploaded.id}`,
+      folderUrl: folder.webViewLink || `https://drive.google.com/drive/folders/${folder.id}`,
+      folderPath: folderPathArr.join(" / ")
+    };
+  }
+
+  window.GDriveOAuth = {
+    isConnected() { return !!_getStoredOAuth(); },
+    getAccountLabel() {
+      const st = _getStoredOAuth();
+      return st ? (st.email || "Google Drive Aktif") : "";
+    },
+    async connect() {
+      const clientId = await _getOAuthClientId();
+      if (!clientId) {
+        alert("Google OAuth Client ID belum diatur oleh Super Admin.\nMinta Super Admin mengisinya di menu: Tampilan, Logo & Google Drive OAuth.");
+        return false;
+      }
+      await _loadGisScript();
+      return await new Promise((resolve) => {
+        const tokenClient = window.google.accounts.oauth2.initTokenClient({
+          client_id: clientId,
+          scope: "https://www.googleapis.com/auth/drive.file",
+          callback: async (resp) => {
+            if (resp.error || !resp.access_token) {
+              alert("Gagal menghubungkan Google Drive: " + (resp.error || "Dibatalkan pengguna."));
+              return resolve(false);
+            }
+            const expiresAt = Date.now() + ((Number(resp.expires_in) || 3500) - 90) * 1000;
+            sessionStorage.setItem(OAUTH_SS_KEY, JSON.stringify({
+              access_token: resp.access_token,
+              expires_at: expiresAt,
+              email: "Drive Pribadi Terhubung"
+            }));
+            window.GDriveOAuth.syncUi();
+            alert("Google Drive Anda berhasil terhubung! Fitur pengarsipan, backup Drive, & upload gambar CBT kini aktif.");
+            resolve(true);
+          }
+        });
+        tokenClient.requestAccessToken({ prompt: "select_account" });
+      });
+    },
+    disconnect() {
+      const st = _getStoredOAuth();
+      if (st && window.google?.accounts?.oauth2?.revoke) {
+        try { window.google.accounts.oauth2.revoke(st.access_token, () => {}); } catch {}
+      }
+      sessionStorage.removeItem(OAUTH_SS_KEY);
+      window.GDriveOAuth.syncUi();
+    },
+    toggle() {
+      if (this.isConnected()) {
+        if (confirm("Putuskan sambungan Google Drive Anda dari sesi ini? (Fitur lain tetap berjalan, hanya pengarsipan ke Drive yang nonaktif)")) {
+          this.disconnect();
+        }
+      } else {
+        this.connect();
+      }
+    },
+    syncUi() {
+      const connected = this.isConnected();
+      document.querySelectorAll(".js-oauth-btn").forEach(btn => {
+        btn.classList.toggle("connected", connected);
+        btn.innerHTML = connected
+          ? `${_getIconSvg("cloud")} <span>Drive Aktif ✓</span>`
+          : `${_getIconSvg("cloud")} <span>Hubungkan Drive</span>`;
+      });
+      document.querySelectorAll(".js-oauth-notice").forEach(el => {
+        el.classList.toggle("hidden", connected);
+      });
+      document.querySelectorAll(".drive-oauth-only").forEach(el => {
+        if (el.tagName === "LABEL") {
+          el.style.opacity = connected ? "1" : "0.45";
+          el.style.pointerEvents = connected ? "auto" : "none";
+          el.title = connected ? "" : "Hubungkan Google Drive (OAuth) terlebih dahulu";
+        } else {
+          el.disabled = !connected;
+          el.title = connected ? "" : "Hubungkan Google Drive (OAuth) terlebih dahulu";
+        }
+      });
+    }
+  };
+
+  // OVERRIDE FUNGSI DRIVE -> LANGSUNG KE GOOGLE DRIVE OAUTH MASING-MASING USER
+  window.simpanAdministrasiKeDrive = async function ({ sekolah, profil, kelompok, judul, kelas, mapel, materi, htmlDoc }) {
+    if (!window.GDriveOAuth.isConnected()) {
+      throw new Error("Google Drive belum terhubung! Klik tombol 'Hubungkan Drive' di kanan atas untuk mengaktifkan fitur pengarsipan ke Google Drive Anda.");
+    }
+    const fullHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
+      body{font-family:'Times New Roman',serif;font-size:11pt;line-height:1.45;color:#000;}
+      table{width:100%;border-collapse:collapse;margin:8px 0;}
+      th,td{border:1px solid #000;padding:5px 7px;vertical-align:top;}
+      th{background:#f1f5f9;font-weight:bold;}
+      .kop-surat{text-align:center;border-bottom:3px double #000;padding-bottom:8px;margin-bottom:12px;}
+      .print-title{text-align:center;font-weight:bold;font-size:13pt;margin:10px 0 12px;}
+    </style></head><body>${htmlDoc || ""}</body></html>`;
+
+    const uploaded = await _uploadMultipartToDrive({
+      folderPathArr: ["SAPA SISWA", sekolah?.nama_sekolah || "Sekolah", profil?.nama_lengkap || "Pendidik", kelompok || "Administrasi"],
+      fileName: judul,
+      sourceMime: "text/html",
+      targetMime: "application/vnd.google-apps.document",
+      blob: new Blob([fullHtml], { type: "text/html;charset=utf-8" }),
+      makePublic: true
+    });
+
+    const { error } = await window.sb.from("arsip_administrasi_guru").insert({
+      sekolah_id: sekolah.id,
+      guru_id: profil.id,
+      kelompok, judul, kelas: kelas || "", mapel: mapel || "", materi: materi || "",
+      drive_file_id: uploaded.fileId,
+      drive_web_url: uploaded.webUrl,
+      konten_cadangan: ""
+    });
+    if (error) throw error;
+    return { driveFileId: uploaded.fileId, driveWebUrl: uploaded.webUrl, pakaiDrive: true };
+  };
+
+  window.hapusAdministrasiDariDrive = async function (arsipRow) {
+    if (arsipRow.drive_file_id && window.GDriveOAuth.isConnected()) {
+      try {
+        await _driveFetch(`https://www.googleapis.com/drive/v3/files/${arsipRow.drive_file_id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ trashed: true })
+        });
+      } catch (e) { console.warn("Skip trash Drive:", e); }
+    }
+    const { error } = await window.sb.from("arsip_administrasi_guru").delete().eq("id", arsipRow.id);
+    if (error) throw error;
+  };
+
+  window.kirimBackupXlsxKeDrive = async function ({ sekolah, sheetsObj, tahunAjaran }) {
+    if (!window.XLSX) throw new Error("Library Excel (SheetJS) belum termuat.");
+    if (!window.GDriveOAuth.isConnected()) {
+      throw new Error("Google Drive Anda belum terhubung! Klik tombol 'Hubungkan Drive' di bagian atas terlebih dahulu.");
+    }
+    const wb = window.XLSX.utils.book_new();
+    Object.keys(sheetsObj).forEach(sheetName => {
+      const rows = sheetsObj[sheetName] && sheetsObj[sheetName].length ? sheetsObj[sheetName] : [{ info: "Belum ada data" }];
+      const ws = window.XLSX.utils.json_to_sheet(rows);
+      window.XLSX.utils.book_append_sheet(wb, ws, sheetName.slice(0, 31));
+    });
+    const arrBuf = window.XLSX.write(wb, { bookType: "xlsx", type: "array" });
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, "0");
+    const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}-${pad(now.getMinutes())}`;
+    const taClean = String(tahunAjaran || "TA").replace(/[\/\s]+/g, "-");
+    const safeName = String(sekolah?.nama_sekolah || sekolah?.npsn || "Sekolah").replace(/[\\/:*?"<>|\s]+/g, "_");
+    const fileName = `BACKUP_${safeName}_${taClean}_${stamp}.xlsx`;
+
+    const res = await _uploadMultipartToDrive({
+      folderPathArr: ["SAPA SISWA", sekolah?.nama_sekolah || "Sekolah", "BACKUP_DATA_SEKOLAH"],
+      fileName,
+      sourceMime: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      blob: new Blob([arrBuf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+      makePublic: false
+    });
+    return { sukses: true, ...res };
+  };
+
+  window.uploadGambarCbtKeDrive = async function ({ sekolah, base64DataUrl, fileName }) {
+    if (!window.GDriveOAuth.isConnected()) {
+      throw new Error("Google Drive belum terhubung! Hubungkan Google Drive (OAuth) di kanan atas untuk mengunggah gambar soal CBT ke Drive Anda.");
+    }
+    const resFetch = await fetch(base64DataUrl);
+    const imgBlob = await resFetch.blob();
+    const up = await _uploadMultipartToDrive({
+      folderPathArr: ["SAPA SISWA", sekolah?.nama_sekolah || "Sekolah", "CBT_GAMBAR_SOAL"],
+      fileName: fileName || ("cbt_img_" + Date.now() + ".jpg"),
+      sourceMime: imgBlob.type || "image/jpeg",
+      blob: imgBlob,
+      makePublic: true
+    });
+    return { url: up.directUrl, webUrl: up.webUrl, fileId: up.fileId, pakaiDrive: true };
+  };
+
+  // ============================================================================
+  // v3.1: INLINE SVG ICON SYSTEM (OFFLINE-READY, CRISP LINE ICONS UNTUK SEMUA MENU)
+  // ============================================================================
+  const ICON_PATHS = {
+    dashboard: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>',
+    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+    check: '<path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+    book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>',
+    layers: '<polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 17 12 22 22 17"/><polyline points="2 12 12 17 22 12"/>',
+    heart: '<path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>',
+    award: '<circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/>',
+    star: '<polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>',
+    sparkles: '<path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/>',
+    laptop: '<rect x="2" y="4" width="20" height="12" rx="2"/><line x1="2" y1="20" x2="22" y2="20"/>',
+    folder: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>',
+    calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+    settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+    school: '<path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/>',
+    shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>',
+    card: '<rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/>',
+    bell: '<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>',
+    palette: '<circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1"/><circle cx="15" cy="10" r="1"/><circle cx="12" cy="15" r="1"/>',
+    archive: '<polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/>',
+    cloud: '<path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>',
+    eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+    edit: '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>',
+    chart: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>'
+  };
+
+  function _getIconSvg(name) {
+    const p = ICON_PATHS[name] || ICON_PATHS.dashboard;
+    return `<span class="menu-ico"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg></span>`;
+  }
+
+  function _pickMenuIconByText(text) {
+    const t = String(text || "").toLowerCase();
+    if (t.includes("dashboard") || t.includes("analitik") || t.includes("ringkasan")) return "dashboard";
+    if (t.includes("pengawas")) return "eye";
+    if (t.includes("cbt") || t.includes("ujian") || t.includes("sesi")) return "laptop";
+    if (t.includes("bank soal")) return "archive";
+    if (t.includes("editor")) return "edit";
+    if (t.includes("siswa")) return "users";
+    if (t.includes("presensi") || t.includes("absen")) return "check";
+    if (t.includes("jurnal") || t.includes("supervisi")) return "book";
+    if (t.includes("materi") || t.includes("struktur") || t.includes("kurikulum")) return "layers";
+    if (t.includes("bk") || t.includes("catatan")) return "heart";
+    if (t.includes("nilai") || t.includes("akademik") || t.includes("capaian")) return "award";
+    if (t.includes("eskul") || t.includes("kokurikuler")) return "star";
+    if (t.includes("administrasi") || t.includes("ai")) return "sparkles";
+    if (t.includes("arsip") || t.includes("backup") || t.includes("reset")) return "folder";
+    if (t.includes("kalender") || t.includes("libur")) return "calendar";
+    if (t.includes("sekolah") || t.includes("identitas")) return "school";
+    if (t.includes("admin") || t.includes("guru") || t.includes("pendidik") || t.includes("kepsek")) return "shield";
+    if (t.includes("nfc") || t.includes("kartu")) return "card";
+    if (t.includes("pengumuman")) return "bell";
+    if (t.includes("tampilan") || t.includes("logo") || t.includes("drive")) return "palette";
+    if (t.includes("pengaturan")) return "settings";
+    return "chart";
+  }
+
+  window.decorateMenuIcons = function () {
+    document.querySelectorAll(".sidebar .nav-item, .cbt-subtab-btn").forEach(btn => {
+      if (btn.querySelector(".menu-ico")) return;
+      const ico = _getIconSvg(_pickMenuIconByText(btn.textContent));
+      btn.innerHTML = ico + `<span>${btn.innerHTML}</span>`;
+    });
+    if (window.GDriveOAuth) window.GDriveOAuth.syncUi();
+  };
+
+  document.addEventListener("DOMContentLoaded", () => {
+    window.decorateMenuIcons();
+  });
 
 })();

@@ -1,7 +1,7 @@
 // ============================================================================
 // SAPA SISWA v3.0 — SERVICE WORKER (PWA + OFFLINE CBT + PROGRESS REPORTER)
 // ============================================================================
-const CACHE_NAME = 'sapa-siswa-pwa-v3.2';
+const CACHE_NAME = 'sapa-siswa-pwa-v3.1';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -14,9 +14,9 @@ const CORE_ASSETS = [
   './supervisi.html',
   './config.js',
   './manifest.json',
-  './assets/style.css?v=3.2',
-  './assets/cf-client.js?v=3.2',
-  './assets/app-core.js?v=3.2',
+  './assets/style.css?v=3.1',
+  './assets/cf-client.js?v=3.1',
+  './assets/app-core.js?v=3.1',
   './assets/icon-192.png',
   './assets/icon-512.png'
 ];

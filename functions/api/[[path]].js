@@ -21,7 +21,7 @@ const JSON_COLS = new Set([
 const BOOL_COLS = new Set([
   "status_aktif", "kunci_absensi", "kunci_administrasi", "aktif",
   "semua_kelas", "tampil_ke_ortu", "mode_arab", "bagikan_ke_sekolah",
-  "acak_soal", "acak_opsi", "tampilkan_nilai", "mode_offline_valid", "boleh_pwa", "wajib_apk", "nilai_dirilis"
+  "acak_soal", "acak_opsi", "tampilkan_nilai", "nilai_dirilis", "mode_offline_valid", "izinkan_pwa"
 ]);
 
 // --- UTILS ---
@@ -285,13 +285,13 @@ export async function onRequest(context) {
       if (exists) return jsonRes({ error: { message: "Email sudah terdaftar." } }, 400);
 
       const caller = await getAuthUser(request, env);
-      let role = String(meta.role || "pendidik");
-      // Hanya superadmin/admin yg bisa membuat role admin/kepsek
       if (!caller || !["superadmin", "admin"].includes(caller.role)) {
-        return jsonRes({ error: { message: "Pendaftaran mandiri dinonaktifkan. Pembuatan akun guru dilakukan oleh Admin Sekolah." } }, 403);
+        return jsonRes({ error: { message: "Pendaftaran mandiri dinonaktifkan. Pembuatan akun hanya dapat dilakukan oleh Admin Sekolah atau Super Admin." } }, 403);
       }
-      if ((role === "admin" || role === "kepsek") && (!caller || !["superadmin", "admin"].includes(caller.role))) {
-        return jsonRes({ error: { message: "Tidak diizinkan membuat akun dengan role tersebut." } }, 403);
+      let role = String(meta.role || "pendidik");
+      if (role === "superadmin") role = "pendidik";
+      if (role === "admin" && caller.role !== "superadmin") {
+        return jsonRes({ error: { message: "Hanya Super Admin yang dapat membuat akun Admin Sekolah." } }, 403);
       }
       const sekolahId = meta.sekolah_id || (caller ? caller.sekolah_id : null) || null;
       const id = crypto.randomUUID();
@@ -339,164 +339,6 @@ export async function onRequest(context) {
     }
 
     // ------------------------------------------------------------------------
-    
-    // 1b. GOOGLE DRIVE OAUTH PER USER / SEKOLAH / SUPERADMIN
-    if (route === "gdrive/oauth-url") {
-      const user = await getAuthUser(request, env);
-      if (!user) return jsonRes({ error: { message: "Harus login." } }, 401);
-      const sys = await env.DB.prepare("SELECT gdrive_client_id FROM pengaturan_sistem WHERE id = 1").first();
-      const clientId = sys?.gdrive_client_id || env.GOOGLE_CLIENT_ID || "";
-      if (!clientId) return jsonRes({ error: { message: "Google OAuth Client ID belum diatur oleh Super Admin." } }, 400);
-      const origin = new URL(request.url).origin;
-      const redirectUri = `${origin}/api/gdrive/callback`;
-      const state = b64uEncode(JSON.stringify({ uid: user.id, role: user.role, sekolah_id: user.sekolah_id, origin }));
-      const scope = encodeURIComponent("https://www.googleapis.com/auth/drive.file email");
-      const url = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${encodeURIComponent(clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&access_type=offline&prompt=consent&scope=${scope}&state=${encodeURIComponent(state)}`;
-      return jsonRes({ data: { url }, error: null });
-    }
-
-    if (request.method === "GET" && route === "gdrive/callback") {
-      const u = new URL(request.url);
-      const code = u.searchParams.get("code") || "";
-      const stateRaw = u.searchParams.get("state") || "";
-      let st = {};
-      try { st = JSON.parse(b64uDecode(stateRaw)); } catch {}
-      const origin = st.origin || u.origin;
-
-      if (!code || !st.uid) {
-        return new Response(`<html><body><script>window.opener?.postMessage({type:'GDRIVE_OAUTH_DONE',ok:false,error:'Kode OAuth tidak valid'},'*');window.close();</script>Gagal OAuth.</body></html>`, { headers: { "Content-Type": "text/html;charset=utf-8" } });
-      }
-      const sys = await env.DB.prepare("SELECT gdrive_client_id, gdrive_client_secret FROM pengaturan_sistem WHERE id = 1").first();
-      const clientId = sys?.gdrive_client_id || env.GOOGLE_CLIENT_ID || "";
-      const clientSecret = sys?.gdrive_client_secret || env.GOOGLE_CLIENT_SECRET || "";
-      const redirectUri = `${u.origin}/api/gdrive/callback`;
-
-      const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          code, client_id: clientId, client_secret: clientSecret,
-          redirect_uri: redirectUri, grant_type: "authorization_code"
-        })
-      });
-      const tokenJson = await tokenRes.json().catch(() => ({}));
-      if (!tokenJson.access_token) {
-        return new Response(`<html><body><script>window.opener?.postMessage({type:'GDRIVE_OAUTH_DONE',ok:false,error:'Gagal tukar token Google Drive'},'*');window.close();</script>Gagal tukar token.</body></html>`, { headers: { "Content-Type": "text/html;charset=utf-8" } });
-      }
-
-      let emailGoogle = "";
-      try {
-        const infoRes = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", { headers: { Authorization: "Bearer " + tokenJson.access_token } });
-        const infoJson = await infoRes.json().catch(() => ({}));
-        emailGoogle = infoJson.email || "";
-      } catch {}
-
-      if (tokenJson.refresh_token) {
-        await env.DB.prepare("UPDATE profil_pengguna SET gdrive_refresh_token = ?, gdrive_email = ? WHERE id = ?")
-          .bind(tokenJson.refresh_token, emailGoogle, st.uid).run();
-        if (st.role === "admin" && st.sekolah_id) {
-          await env.DB.prepare("UPDATE sekolah SET gdrive_refresh_token = ?, gdrive_email = ? WHERE id = ?")
-            .bind(tokenJson.refresh_token, emailGoogle, st.sekolah_id).run();
-        }
-        if (st.role === "superadmin") {
-          await env.DB.prepare("UPDATE pengaturan_sistem SET gdrive_refresh_token = ?, gdrive_email = ? WHERE id = 1")
-            .bind(tokenJson.refresh_token, emailGoogle).run();
-        }
-      }
-
-      return new Response(`<html><body style="font-family:sans-serif;background:#09090b;color:#facc15;padding:24px;"><h3>Google Drive Terhubung!</h3><p style="color:#fff;">Akun: ${emailGoogle || "Google Drive"}</p><script>window.opener?.postMessage({type:'GDRIVE_OAUTH_DONE',ok:true,email:${JSON.stringify(emailGoogle)}},'*');setTimeout(()=>window.close(),1200);</script></body></html>`, { headers: { "Content-Type": "text/html;charset=utf-8" } });
-    }
-
-    if (route === "gdrive/disconnect") {
-      const user = await getAuthUser(request, env);
-      if (!user) return jsonRes({ error: { message: "Harus login." } }, 401);
-      await env.DB.prepare("UPDATE profil_pengguna SET gdrive_refresh_token = '', gdrive_email = '' WHERE id = ?").bind(user.id).run();
-      if (user.role === "admin" && user.sekolah_id) {
-        await env.DB.prepare("UPDATE sekolah SET gdrive_refresh_token = '', gdrive_email = '' WHERE id = ?").bind(user.sekolah_id).run();
-      }
-      if (user.role === "superadmin") {
-        await env.DB.prepare("UPDATE pengaturan_sistem SET gdrive_refresh_token = '', gdrive_email = '' WHERE id = 1").run();
-      }
-      return jsonRes({ data: { ok: true }, error: null });
-    }
-
-    if (route === "gdrive/upload") {
-      const user = await getAuthUser(request, env);
-      if (!user) return jsonRes({ error: { message: "Harus login." } }, 401);
-      const body = await request.json();
-      const sys = await env.DB.prepare("SELECT * FROM pengaturan_sistem WHERE id = 1").first();
-      const clientId = sys?.gdrive_client_id || env.GOOGLE_CLIENT_ID || "";
-      const clientSecret = sys?.gdrive_client_secret || env.GOOGLE_CLIENT_SECRET || "";
-
-      let refreshToken = "";
-      let parentFolderId = "";
-      if (body.scope === "superadmin" && user.role === "superadmin") {
-        refreshToken = sys?.gdrive_refresh_token || "";
-        parentFolderId = sys?.gdrive_root_folder_id || sys?.gdrive_folder_id || "";
-      } else if (body.scope === "admin" && ["admin", "superadmin"].includes(user.role)) {
-        const sek = await env.DB.prepare("SELECT gdrive_refresh_token, gdrive_folder_id FROM sekolah WHERE id = ?").bind(user.sekolah_id).first();
-        refreshToken = sek?.gdrive_refresh_token || "";
-        parentFolderId = sek?.gdrive_folder_id || "";
-      } else {
-        const prof = await env.DB.prepare("SELECT gdrive_refresh_token, gdrive_folder_id FROM profil_pengguna WHERE id = ?").bind(user.id).first();
-        refreshToken = prof?.gdrive_refresh_token || "";
-        parentFolderId = prof?.gdrive_folder_id || "";
-      }
-
-      if (!refreshToken || !clientId || !clientSecret) {
-        return jsonRes({ error: { message: "Google Drive OAuth belum terhubung untuk akun ini. Hubungkan OAuth di menu Pengaturan terlebih dahulu." } }, 400);
-      }
-
-      const refRes = await fetch("https://oauth2.googleapis.com/token", {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: new URLSearchParams({
-          client_id: clientId, client_secret: clientSecret,
-          refresh_token: refreshToken, grant_type: "refresh_token"
-        })
-      });
-      const refJson = await refRes.json().catch(() => ({}));
-      if (!refJson.access_token) return jsonRes({ error: { message: "Token OAuth Google Drive kedaluwarsa. Hubungkan ulang OAuth." } }, 401);
-
-      const accessToken = refJson.access_token;
-      const folderName = String(body.folderName || "SAPA_SISWA").replace(/[\\/:*?"<>|]/g, "_");
-      let targetFolderId = parentFolderId;
-
-      if (!targetFolderId) {
-        const q = encodeURIComponent(`name='${folderName}' and mimeType='application/vnd.google-apps.folder' and trashed=false`);
-        const findRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, { headers: { Authorization: "Bearer " + accessToken } });
-        const findJson = await findRes.json().catch(() => ({}));
-        if (findJson.files && findJson.files.length) {
-          targetFolderId = findJson.files[0].id;
-        } else {
-          const mkRes = await fetch("https://www.googleapis.com/drive/v3/files", {
-            method: "POST",
-            headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" },
-            body: JSON.stringify({ name: folderName, mimeType: "application/vnd.google-apps.folder" })
-          });
-          const mkJson = await mkRes.json().catch(() => ({}));
-          targetFolderId = mkJson.id || "";
-        }
-      }
-
-      const boundary = "SAPA_BOUNDARY_" + crypto.randomUUID().replace(/-/g, "");
-      const meta = { name: body.fileName || ("arsip_" + Date.now() + ".html"), ...(targetFolderId ? { parents: [targetFolderId] } : {}) };
-      const mime = body.mimeType || "text/html";
-      const multipart =
-        `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n` +
-        `--${boundary}\r\nContent-Type: ${mime}\r\nContent-Transfer-Encoding: base64\r\n\r\n${body.base64Data || ""}\r\n` +
-        `--${boundary}--`;
-
-      const upRes = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink", {
-        method: "POST",
-        headers: { Authorization: "Bearer " + accessToken, "Content-Type": `multipart/related; boundary=${boundary}` },
-        body: multipart
-      });
-      const upJson = await upRes.json().catch(() => ({}));
-      if (!upJson.id) return jsonRes({ error: { message: "Gagal mengunggah file ke Google Drive." } }, 500);
-      return jsonRes({ data: { ok: true, fileId: upJson.id, webUrl: upJson.webViewLink || `https://drive.google.com/file/d/${upJson.id}/view`, directUrl: `https://lh3.googleusercontent.com/d/${upJson.id}` }, error: null });
-    }
-
     // 3. RPC ENDPOINTS (/api/rpc/:name)
     // ------------------------------------------------------------------------
     if (route.startsWith("rpc/")) {
@@ -536,6 +378,12 @@ async function handleDb(env, user, q) {
 
   // Enforce school lock on write operations
   if (action !== "select" && user.role !== "superadmin") {
+    if (["pengaturan_sistem", "struktur_mapel"].includes(table)) {
+      return { data: null, error: { message: "Hanya Super Admin yang dapat mengubah data ini." } };
+    }
+    if (table === "sekolah" && user.role !== "admin") {
+      return { data: null, error: { message: "Hanya Admin Sekolah atau Super Admin yang dapat mengubah identitas sekolah." } };
+    }
     if (table === "presensi" && await isLocked(env, user, "absensi")) {
       return { data: null, error: { message: "Fitur Absensi sedang dikunci oleh Super Admin." } };
     }
@@ -563,6 +411,14 @@ async function handleDb(env, user, q) {
       } else if (table === "cbt_bank_soal") {
         whereParts.push("(guru_id = ? OR (sekolah_id = ? AND (bagikan_ke_sekolah = 1 OR ? IN ('admin','kepsek'))))");
         binds.push(user.id, user.sekolah_id || "", user.role);
+      } else if (table === "profil_pengguna") {
+        if (["admin", "kepsek"].includes(user.role)) {
+          whereParts.push("(id = ? OR sekolah_id = ?)");
+          binds.push(user.id, user.sekolah_id || "");
+        } else {
+          whereParts.push("id = ?");
+          binds.push(user.id);
+        }
       }
     }
 
@@ -634,7 +490,9 @@ async function handleDb(env, user, q) {
       }
       stmts.push(env.DB.prepare(sql).bind(...vals));
     }
-    await env.DB.batch(stmts);
+    for (let bi = 0; bi < stmts.length; bi += 50) {
+      await env.DB.batch(stmts.slice(bi, bi + 50));
+    }
     return { data: items, error: null };
   }
 
@@ -749,8 +607,8 @@ async function hydrateRelations(env, rows, selStr) {
 async function handleRpc(env, user, name, p) {
   // 1. Publik: pengaturan login & daftar sekolah aktif
   if (name === "get_pengaturan_publik") {
-    const sys = await env.DB.prepare("SELECT footer_text, logo_sekolah_list FROM pengaturan_sistem WHERE id = 1").first();
-    return { data: normRowOut(sys || { footer_text: "© 2026 SAPA SISWA", logo_sekolah_list: "[]" }, "pengaturan_sistem"), error: null };
+    const sys = await env.DB.prepare("SELECT footer_text, logo_sekolah_list, google_oauth_client_id FROM pengaturan_sistem WHERE id = 1").first();
+    return { data: normRowOut(sys || { footer_text: "© 2026 SAPA SISWA — Sistem Administrasi, Presensi & Asesmen Siswa", logo_sekolah_list: "[]", google_oauth_client_id: "" }, "pengaturan_sistem"), error: null };
   }
   if (name === "get_sekolah_aktif") {
     const res = await env.DB.prepare("SELECT id, npsn, nama_sekolah, jenjang FROM sekolah WHERE status_aktif = 1 ORDER BY nama_sekolah ASC").all();
@@ -871,34 +729,56 @@ async function handleRpc(env, user, name, p) {
     return { data: { sukses: true, sekolah: normRowOut(sek, "sekolah"), guru: normRowOut(prof, "profil_pengguna"), statistik: { jurnal, presensi, nilai, bk, eskul }, arsip }, error: null };
   }
 
-  // 5. CBT SISWA: LOGIN, UNDUH (CATAT STATUS PENGAWAS), KIRIM JAWABAN
+  // 5. CBT SISWA: LOGIN (CEK IZIN PWA VS WAJIB APK + NILAI DIRILIS), UNDUH, KIRIM
   if (name === "cbt_login_siswa") {
     const nisn = String(p.p_nisn || "").trim().toUpperCase();
     const pin = String(p.p_pin || "").trim();
+    const isApk = !!p.p_is_apk;
     const siswa = await env.DB.prepare("SELECT s.*, sk.nama_sekolah, sk.jenjang FROM siswa s JOIN sekolah sk ON sk.id = s.sekolah_id WHERE (UPPER(TRIM(s.nisn)) = ? OR (TRIM(s.nipd) != '' AND UPPER(TRIM(s.nipd)) = ?)) AND COALESCE(TRIM(s.pin_ortu), '123456') = ? AND s.status = 'AKTIF' LIMIT 1").bind(nisn, nisn, pin).first();
     if (!siswa) return { data: { ok: false, error: "NISN atau PIN tidak cocok." }, error: null };
     if (siswa.jenjang === "SD") return { data: { ok: false, error: "Fitur CBT Offline hanya diaktifkan untuk jenjang SMP / MTs." }, error: null };
 
-    const pakets = (await env.DB.prepare("SELECT * FROM cbt_paket_ujian WHERE sekolah_id = ? AND status = 'aktif' ORDER BY created_at DESC").bind(siswa.sekolah_id).all()).results || [];
-    const hasils = (await env.DB.prepare("SELECT paket_id, skor FROM cbt_hasil_ujian WHERE UPPER(TRIM(nisn)) = ?").bind(siswa.nisn.toUpperCase()).all()).results || [];
+    // Cek aturan perangkat: Default WAJIB APK Android, kecuali Admin Sekolah mengizinkan PWA untuk siswa ini
+    const bolehPwa = siswa.izinkan_pwa === 1;
+    if (!isApk && !bolehPwa) {
+      return {
+        data: {
+          ok: false,
+          require_apk: true,
+          error: "Akun Anda diatur WAJIB menggunakan Aplikasi APK CBT SAPA SISWA (Android). Jika memakai iPhone atau Laptop, hubungi Admin Sekolah untuk mengaktifkan izin PWA."
+        },
+        error: null
+      };
+    }
+
+    const pakets = (await env.DB.prepare("SELECT * FROM cbt_paket_ujian WHERE sekolah_id = ? AND status IN ('aktif', 'selesai') ORDER BY created_at DESC").bind(siswa.sekolah_id).all()).results || [];
+    const hasils = (await env.DB.prepare("SELECT paket_id, skor, jumlah_benar, total_soal, catatan_guru, waktu_selesai FROM cbt_hasil_ujian WHERE UPPER(TRIM(nisn)) = ?").bind(siswa.nisn.toUpperCase()).all()).results || [];
     const hMap = {}; hasils.forEach(h => hMap[h.paket_id] = h);
 
-    const list = pakets.filter(pk => cbtKelasCocok(pk.kelas, siswa.kelas)).map(pk => {
+    // Tampilkan paket yang status='aktif' (sesuai kelas) ATAU yang sudah pernah dikerjakan siswa (agar nilai rilis tetap terlihat meski sesi ditutup)
+    const list = pakets.filter(pk => (pk.status === "aktif" && cbtKelasCocok(pk.kelas, siswa.kelas)) || !!hMap[pk.id]).map(pk => {
       let soalArr = []; try { soalArr = JSON.parse(pk.soal_json || "[]"); } catch {}
       const h = hMap[pk.id];
+      const dirilis = pk.nilai_dirilis === 1;
       return {
         id: pk.id, judul_ujian: pk.judul_ujian, mata_pelajaran: pk.mata_pelajaran,
         kategori: pk.kategori || "UH", kelas: pk.kelas, durasi_menit: pk.durasi_menit,
+        status_sesi: pk.status,
         jumlah_soal: soalArr.length, versi_paket: pk.versi_paket || 1,
-        mode_arab: pk.mode_arab === 1, sudah_kirim: !!h, wajib_apk: pk.wajib_apk !== 0, nilai_dirilis: pk.nilai_dirilis === 1,
-        skor: (h && pk.nilai_dirilis === 1) ? h.skor : null
+        mode_arab: pk.mode_arab === 1,
+        sudah_kirim: !!h,
+        nilai_dirilis: dirilis,
+        skor: (h && dirilis) ? h.skor : null,
+        jumlah_benar: (h && dirilis) ? h.jumlah_benar : null,
+        total_soal: (h && dirilis) ? h.total_soal : soalArr.length,
+        catatan_guru: (h && dirilis) ? (h.catatan_guru || "") : ""
       };
     });
 
     return {
       data: {
         ok: true,
-        siswa: { nisn: siswa.nisn, nama_siswa: siswa.nama_siswa, kelas: siswa.kelas, nama_sekolah: siswa.nama_sekolah, jenjang: siswa.jenjang, boleh_pwa: siswa.boleh_pwa === 1 },
+        siswa: { nisn: siswa.nisn, nama_siswa: siswa.nama_siswa, kelas: siswa.kelas, nama_sekolah: siswa.nama_sekolah, jenjang: siswa.jenjang, izinkan_pwa: bolehPwa },
         paket_list: list
       },
       error: null
@@ -908,18 +788,19 @@ async function handleRpc(env, user, name, p) {
   if (name === "cbt_unduh_paket_by_id") {
     const nisn = String(p.p_nisn || "").trim().toUpperCase();
     const pin = String(p.p_pin || "").trim();
+    const isApk = !!p.p_is_apk;
     const siswa = await env.DB.prepare("SELECT s.*, sk.nama_sekolah, sk.jenjang FROM siswa s JOIN sekolah sk ON sk.id = s.sekolah_id WHERE (UPPER(TRIM(s.nisn)) = ? OR UPPER(TRIM(s.nipd)) = ?) AND COALESCE(TRIM(s.pin_ortu), '123456') = ? AND s.status = 'AKTIF' LIMIT 1").bind(nisn, nisn, pin).first();
     if (!siswa) return { data: { ok: false, error: "Autentikasi siswa tidak valid." }, error: null };
     if (siswa.jenjang === "SD") return { data: { ok: false, error: "CBT khusus jenjang SMP / MTs." }, error: null };
+    if (!isApk && siswa.izinkan_pwa !== 1) return { data: { ok: false, error: "Akun Anda wajib menggunakan APK CBT SAPA SISWA." }, error: null };
 
     const pk = await env.DB.prepare("SELECT * FROM cbt_paket_ujian WHERE id = ? AND sekolah_id = ?").bind(p.p_paket_id, siswa.sekolah_id).first();
-    if (!pk || pk.status !== "aktif") return { data: { ok: false, error: "Paket ujian tidak ditemukan atau tidak aktif." }, error: null };
+    if (!pk || pk.status !== "aktif") return { data: { ok: false, error: "Paket ujian tidak ditemukan atau sudah ditutup." }, error: null };
     if (!cbtKelasCocok(pk.kelas, siswa.kelas)) return { data: { ok: false, error: `Ujian khusus kelas ${pk.kelas}.` }, error: null };
 
     const sudah = await env.DB.prepare("SELECT id, skor FROM cbt_hasil_ujian WHERE paket_id = ? AND UPPER(TRIM(nisn)) = ?").bind(pk.id, siswa.nisn.toUpperCase()).first();
-    if (sudah) return { data: { ok: false, error: `Anda sudah mengirim ujian ini (Skor: ${sudah.skor}).` }, error: null };
+    if (sudah) return { data: { ok: false, error: "Anda sudah mengirim ujian ini sebelumnya." }, error: null };
 
-    // Catat status "unduh" untuk Dashboard Pengawas CBT
     await env.DB.prepare(`
       INSERT INTO cbt_peserta_status (id, paket_id, sekolah_id, nisn, nama_siswa, kelas, status_peserta, waktu_unduh, perangkat_info)
       VALUES (?, ?, ?, ?, ?, ?, 'unduh', ?, ?)
@@ -944,8 +825,8 @@ async function handleRpc(env, user, name, p) {
           judul_ujian: pk.judul_ujian, mata_pelajaran: pk.mata_pelajaran, kategori: pk.kategori || "UH",
           kelas: pk.kelas, durasi_menit: pk.durasi_menit, pin_pengawas: pk.pin_pengawas,
           acak_soal: pk.acak_soal === 1, acak_opsi: pk.acak_opsi === 1,
-          tampilkan_nilai: pk.tampilkan_nilai === 1, wajib_apk: pk.wajib_apk !== 0, nilai_dirilis: pk.nilai_dirilis === 1, mode_arab: pk.mode_arab === 1,
-          versi_paket: pk.versi_paket || 1, soal: soalBersih
+          tampilkan_nilai: pk.tampilkan_nilai === 1, nilai_dirilis: pk.nilai_dirilis === 1,
+          mode_arab: pk.mode_arab === 1, versi_paket: pk.versi_paket || 1, soal: soalBersih
         }
       },
       error: null
@@ -977,12 +858,16 @@ async function handleRpc(env, user, name, p) {
     await env.DB.prepare("UPDATE cbt_peserta_status SET status_peserta = 'selesai' WHERE paket_id = ? AND UPPER(TRIM(nisn)) = ?")
       .bind(pk.id, siswa.nisn.toUpperCase()).run();
 
+    const dirilis = pk.nilai_dirilis === 1;
     return {
       data: {
-        ok: true, tampilkan_nilai: pk.tampilkan_nilai === 1, nilai_dirilis: pk.nilai_dirilis === 1,
-        skor: (pk.tampilkan_nilai === 1 && pk.nilai_dirilis === 1) ? calc.skor : null,
-        jumlah_benar: pk.tampilkan_nilai === 1 ? calc.benar : null,
-        total_soal: calc.total, pelanggaran: pel
+        ok: true,
+        nilai_dirilis: dirilis,
+        tampilkan_nilai: dirilis,
+        skor: dirilis ? calc.skor : null,
+        jumlah_benar: dirilis ? calc.benar : null,
+        total_soal: calc.total,
+        pelanggaran: pel
       },
       error: null
     };
@@ -1057,6 +942,27 @@ async function handleRpc(env, user, name, p) {
     }
     if (stmts.length) await env.DB.batch(stmts);
     return { data: { ok: true, updated: rows.length, pesan: `Berhasil menghitung ulang skor ${rows.length} siswa!` }, error: null };
+  }
+
+  
+  // 7B. Guru Rilis / Tarik Rilis Nilai CBT ke Siswa
+  if (name === "cbt_rilis_nilai_paket") {
+    const pk = await env.DB.prepare("SELECT * FROM cbt_paket_ujian WHERE id = ?").bind(p.p_paket_id).first();
+    if (!pk) return { data: { ok: false, error: "Paket ujian tidak ditemukan." }, error: null };
+    if (!["superadmin", "admin"].includes(user.role) && pk.guru_id !== user.id) return { data: { ok: false, error: "Tidak diizinkan." }, error: null };
+    const nextVal = p.p_rilis ? 1 : 0;
+    await env.DB.prepare("UPDATE cbt_paket_ujian SET nilai_dirilis = ?, updated_at = ? WHERE id = ?")
+      .bind(nextVal, nowWibDateTime().iso, pk.id).run();
+    return {
+      data: {
+        ok: true,
+        nilai_dirilis: nextVal === 1,
+        pesan: nextVal === 1
+          ? `Nilai ujian "${pk.judul_ujian}" BERHASIL DIRILIS! Siswa kini dapat melihat nilainya di aplikasi CBT.`
+          : `Rilis nilai "${pk.judul_ujian}" ditarik kembali (disembunyikan dari siswa).`
+      },
+      error: null
+    };
   }
 
   // 8. Kredensial Sendiri & Reset Akun oleh Admin/Superadmin (abc12345)
