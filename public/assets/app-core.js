@@ -2122,7 +2122,21 @@
     if (window.GDriveOAuth) window.GDriveOAuth.syncUi();
   };
 
+
+  // ============================================================================
+  // v3.6.2: MOBILE DRAWER CLOSE HEADER (ANTI TUMPANG TINDIH DI PWA HP)
+  // ============================================================================
+  function _ensureMobileSidebarHeader() {
+    const sb = document.querySelector(".sidebar");
+    if (!sb || sb.querySelector(".mobile-drawer-head")) return;
+    const hdr = document.createElement("div");
+    hdr.className = "mobile-drawer-head";
+    hdr.innerHTML = `<span style="font-weight:800;font-size:14px;color:#09090b;">Menu Navigasi</span><button type="button" class="mobile-drawer-close" aria-label="Tutup Menu" onclick="window.toggleMobileSidebar(true)">&times;</button>`;
+    sb.insertBefore(hdr, sb.firstChild);
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
+    _ensureMobileSidebarHeader();
     window.decorateMenuIcons();
     if (window.GDriveOAuth) window.GDriveOAuth.init();
   });

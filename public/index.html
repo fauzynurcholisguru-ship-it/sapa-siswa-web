@@ -7,10 +7,10 @@
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#ffffff" />
   <link rel="apple-touch-icon" href="assets/icon-192.png" />
-  <link rel="stylesheet" href="assets/style.css?v=3.6.1" />
-  <script src="assets/cf-client.js?v=3.6.1"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.6.2" />
+  <script src="assets/cf-client.js?v=3.6.2"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.6.1"></script>
+  <script src="assets/app-core.js?v=3.6.2"></script>
 </head>
 <body class="portal-page">
   <header class="portal-header-white">
@@ -42,7 +42,7 @@
             Sistem Administrasi, Presensi &amp; Asesmen Siswa
           </p>
           <p style="font-size:13.5px;color:#fef08a;line-height:1.65;">
-            Platform terpadu <strong>SD/MI &amp; SMP/MTs</strong> untuk pemantauan kehadiran peserta didik real-time via RFID, pengelolaan administrasi pembelajaran guru berbasis AI, pemantauan orang tua melalui PWA, serta ujian CBT Offline Anti-Curang., supervisi kepala sekolah, serta pemantauan perkembangan anak bagi orang tua di rumah.
+            Platform terpadu <strong>SD/MI &amp; SMP/MTs</strong> untuk pemantauan kehadiran peserta didik real-time via RFID, pengelolaan administrasi pembelajaran guru berbasis AI, pemantauan orang tua melalui PWA, supervisi kepala sekolah, serta ujian CBT Offline Anti-Curang khusus SMP/MTs.
           </p>
         </div>
 
@@ -222,7 +222,7 @@
       try {
         const { data: authData, error: authErr } = await window.sb.auth.signInWithPassword({ email: document.getElementById("guruEmail").value.trim(), password: document.getElementById("guruPass").value });
         if (authErr) throw authErr;
-        const { data: profil, error: profErr } = await window.sb.from("profil_pengguna").select("role, status").eq("id", authData.user.id).single();
+        const { data: profil, error: profErr } = await window.sb.from("profil_pengguna").select("role, peran_guru, status").eq("id", authData.user.id).single();
         if (profErr || !profil) throw new Error("Profil pengguna belum terdaftar.");
         if (profil.status !== "Aktif") { await window.sb.auth.signOut(); throw new Error("Akun berstatus NONAKTIF."); }
         window.location.href = window.getDefaultRouteByRole(profil.role);
@@ -247,7 +247,7 @@
         if (window.location.hash && window.location.hash.includes("type=recovery")) return;
         const { data: { session } } = await window.sb.auth.getSession();
         if (session && session.user) {
-          const { data: profil } = await window.sb.from("profil_pengguna").select("role, status").eq("id", session.user.id).maybeSingle();
+          const { data: profil } = await window.sb.from("profil_pengguna").select("role, peran_guru, status").eq("id", session.user.id).maybeSingle();
           if (profil && profil.status === "Aktif") {
             window.location.replace(window.getDefaultRouteByRole(profil.role));
             return;

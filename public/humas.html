@@ -6,16 +6,16 @@
   <title>Redaksi Berita &amp; Prestasi — SAPA SISWA</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#09090b" />
-  <link rel="stylesheet" href="assets/style.css?v=3.6.1" />
-  <script src="assets/cf-client.js?v=3.6.1"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.6.2" />
+  <script src="assets/cf-client.js?v=3.6.2"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.6.1"></script>
+  <script src="assets/app-core.js?v=3.6.2"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="brand-wrap">
-      <button class="hamburger-btn" onclick="toggleMobileSidebar()">&#9776;</button>
-      <div>
+      <button class="menu-toggle-btn" onclick="window.toggleMobileSidebar()" aria-label="Menu">&#9776;</button>
+      <div style="min-width:0;flex:1;">
         <div style="font-weight:800;font-size:15px;color:#facc15;">REDAKSI BERITA — SAPA SISWA</div>
         <div id="hmSub" style="font-size:11.5px;color:#e4e4e7;">Memuat profil pembuat berita...</div>
       </div>
@@ -29,7 +29,7 @@
 
   <div id="sidebarOverlay" class="sidebar-overlay" onclick="toggleMobileSidebar(true)"></div>
 
-  <div class="dashboard-layout">
+  <div class="app-layout">
     <aside class="sidebar">
       <div class="nav-title">Redaksi Publikasi</div>
       <button class="nav-item active" onclick="switchTab('hm-tulis', this)">Tulis Berita &amp; Prestasi</button>

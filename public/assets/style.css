@@ -36,7 +36,7 @@ body {
   background: var(--blue-50);
   color: var(--slate-900);
   line-height: 1.5;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .hidden { display: none !important; }
@@ -989,4 +989,297 @@ th { background: #18181b; color: #facc15; }
   padding: 3px 8px;
   border-radius: 999px;
   margin-bottom: 6px;
+}
+
+
+/* ==================== v3.6.2: OPTIMALISASI MOBILE & PWA ANTI TUMPANG TINDIH ==================== */
+html {
+  max-width: 100%;
+  overflow-x: clip;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-bottom: env(safe-area-inset-bottom);
+}
+img, svg, canvas, video { max-width: 100%; }
+input[type="file"] { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.badge { line-height: 1.3; max-width: 100%; }
+
+/* Alias aman untuk humas/pengawas */
+.dashboard-layout { display: flex; min-height: calc(100vh - 66px); position: relative; }
+.hamburger-btn {
+  display: none; background: rgba(255,255,255,0.16); color: #fff; border: 1px solid rgba(255,255,255,0.3);
+  border-radius: 9px; width: 40px; height: 40px; font-size: 20px; cursor: pointer; align-items: center; justify-content: center; flex-shrink: 0;
+}
+
+/* Header drawer mobile (hanya muncul di HP/tablet) */
+.mobile-drawer-head {
+  display: none;
+  justify-content: space-between;
+  align-items: center;
+  padding: 2px 4px 12px;
+  margin-bottom: 10px;
+  border-bottom: 2px solid #facc15;
+}
+.mobile-drawer-close {
+  width: 34px; height: 34px; border-radius: 9px;
+  border: 1.5px solid #cbd5e1; background: #f8fafc; color: #09090b;
+  font-size: 22px; line-height: 1; font-weight: 700; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+
+/* Pastikan teks judul di topbar tidak pernah menabrak tombol kanan */
+.topbar > .brand-wrap {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+.topbar > .brand-wrap > div {
+  min-width: 0;
+  flex: 1;
+}
+.topbar > .brand-wrap > div > div {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.topbar > .flex {
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+@media (max-width: 860px) {
+  .hamburger-btn, .menu-toggle-btn { display: inline-flex !important; }
+  .mobile-drawer-head { display: flex !important; }
+
+  /* 1. Topbar 2 baris rapi di HP & PWA -> ZERO tumpang tindih! */
+  .topbar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    padding: max(10px, env(safe-area-inset-top)) 12px 10px !important;
+  }
+  .topbar > .brand-wrap {
+    width: 100%;
+    flex: 0 0 auto;
+  }
+  .topbar > .flex {
+    width: 100% !important;
+    justify-content: flex-start !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+    padding-top: 7px;
+    border-top: 1px solid rgba(250, 204, 21, 0.22);
+    flex-shrink: 1 !important;
+  }
+  .topbar .btn-sm,
+  .topbar .oauth-pill-btn {
+    min-height: 34px !important;
+    padding: 4px 9px !important;
+    font-size: 11.5px !important;
+  }
+  .topbar .bell-btn {
+    width: 34px !important;
+    height: 34px !important;
+    font-size: 15px !important;
+  }
+  .topbar #globalKelas {
+    flex: 1 1 120px !important;
+    min-width: 110px !important;
+    max-width: 100% !important;
+    width: auto !important;
+    min-height: 34px !important;
+    font-size: 12.5px !important;
+    padding: 4px 8px !important;
+  }
+  /* Header CBT (hanya judul + badge koneksi) tetap ringkas sebaris */
+  .topbar:has(#netPill) {
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+  }
+
+  /* 2. Sidebar Drawer aman dari notch atas & gesture bar bawah PWA */
+  .sidebar-overlay { z-index: 75 !important; }
+  .sidebar {
+    z-index: 80 !important;
+    width: min(280px, 84vw) !important;
+    padding-top: max(16px, calc(10px + env(safe-area-inset-top))) !important;
+    padding-bottom: max(28px, calc(16px + env(safe-area-inset-bottom))) !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* 3. Cegah grid-column: span 2 memecah layout 1-kolom di HP */
+  .grid-2 > *,
+  .grid-3 > *,
+  .grid-4 > *,
+  .mode-grid > * {
+    grid-column: auto !important;
+    min-width: 0 !important;
+  }
+  .grid-2, .grid-3, .mode-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px !important;
+  }
+
+  /* 4. Main content & kartu lega di bawah (safe area) */
+  .main-content {
+    padding: 12px 10px max(24px, calc(16px + env(safe-area-inset-bottom))) !important;
+  }
+  .card {
+    padding: 14px 12px !important;
+    margin-bottom: 12px !important;
+  }
+  .card-title {
+    font-size: 15px !important;
+    line-height: 1.35;
+  }
+
+  /* 5. Modal aman dari status bar & home bar PWA */
+  .modal-backdrop {
+    padding: max(12px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom)) !important;
+  }
+  .modal-box {
+    max-width: 100% !important;
+    width: 100% !important;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)) !important;
+    padding: 16px 14px !important;
+  }
+}
+
+@media (max-width: 680px) {
+  /* Header Beranda Putih & Berita rapi di HP */
+  .portal-header-white {
+    padding: max(10px, env(safe-area-inset-top)) 14px 10px !important;
+    gap: 8px !important;
+  }
+  .portal-header-white > .brand-wrap {
+    width: 100%;
+  }
+  .portal-header-white > .flex {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .portal-logo-img {
+    height: 38px !important;
+  }
+
+  /* Form .grid-4 jadi 1 kolom di HP (stat-card .grid-4 tetap 2x2 rapi!) */
+  form.grid-4,
+  .grid-4:has(input),
+  .grid-4:has(select) {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 10px !important;
+  }
+  .stat-card {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  /* Card header & toolbar input tidak menabrak / meluber ke kanan */
+  .card-header > .flex,
+  .card-header > div.flex {
+    width: 100% !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+  .card-header .input,
+  .card-header select,
+  .card-header input[type="date"],
+  .card-header input[type="month"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+  .card .flex {
+    flex-wrap: wrap;
+  }
+  .card .flex > .input,
+  .card .flex > select {
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  /* CBT Subtabs grid 2 kolom rapi di HP */
+  .cbt-subtabs {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+    padding: 6px !important;
+  }
+  .cbt-subtab-btn {
+    min-width: 0 !important;
+    width: 100% !important;
+    font-size: 12px !important;
+    padding: 8px 6px !important;
+    min-height: 38px !important;
+  }
+  .cbt-subtab-btn:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  /* Baris file / paket ujian rapi tidak terhimpit */
+  .folder-file-row {
+    flex-direction: column;
+    align-items: flex-start !important;
+    padding: 11px 12px !important;
+  }
+  .folder-file-row > div {
+    width: 100%;
+    min-width: 0;
+  }
+
+  /* Chart height proporsional di HP */
+  .chart-box {
+    height: 220px !important;
+  }
+}
+
+@media (max-width: 520px) {
+  .portal-container {
+    padding: 14px 10px !important;
+    gap: 14px !important;
+  }
+  .login-hero {
+    padding: 18px 16px !important;
+  }
+  .login-hero h1 {
+    font-size: 22px !important;
+  }
+  .login-form-pane {
+    padding: 18px 14px !important;
+  }
+  .role-tab-btn {
+    font-size: 12.5px !important;
+    padding: 8px 6px !important;
+    min-height: 40px !important;
+  }
+  .pwa-card {
+    padding: 12px 14px !important;
+  }
+  .pwa-card #btnInstallPwa {
+    width: 100%;
+    margin-top: 4px;
+  }
+  .btn-sm {
+    padding: 6px 9px !important;
+    font-size: 12px !important;
+  }
+  .oauth-lock-notice {
+    flex-direction: column;
+    align-items: flex-start !important;
+  }
+  .oauth-lock-notice .btn {
+    width: 100%;
+  }
+  /* Filter input di toolbar presensi / pengawas jadi full width di HP kecil */
+  .card .flex > input.input,
+  .card .flex > select.input {
+    width: 100% !important;
+    flex: 1 1 100% !important;
+  }
 }

@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Panel Admin Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.6.1" />
-  <script src="assets/cf-client.js?v=3.6.1"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.6.2" />
+  <script src="assets/cf-client.js?v=3.6.2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.6.1"></script>
+  <script src="assets/app-core.js?v=3.6.2"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -1458,8 +1458,11 @@
 
     // ==================== HARI LIBUR & MATIKAN ABSENSI (ADMIN v7.8) ====================
     function renderLiburKelasChecks() {
-      const kelasSet = [...new Set((ADM.siswaAll || []).filter(s => s.status === "AKTIF").map(s => s.kelas).filter(Boolean))].sort();
-      const list = kelasSet.length ? kelasSet : ["7","8","9"];
+      const jmLib = window.getJenjangMeta(ADM.sekolah);
+      const fromRombel = typeof getRombelSekolahList === "function" ? getRombelSekolahList() : [];
+      const fromSiswa = (ADM.siswaAll || []).filter(s => s.status === "AKTIF").map(s => String(s.kelas || "").trim().toUpperCase()).filter(Boolean);
+      const kelasSet = [...new Set([...fromRombel, ...fromSiswa])].sort();
+      const list = kelasSet.length ? kelasSet : jmLib.grades;
       const wrap = document.getElementById("libKelasCheckWrap");
       if (!wrap) return;
       const isAll = document.getElementById("chkLibSemuaKelas").checked;
@@ -1552,7 +1555,7 @@
       document.getElementById("kalAdmSelesai").value = "";
       if (syncLib && /libur/i.test(kat)) alert(data.pesan);
       await loadAdminKalender();
-      if (typeof loadHariLiburAbsensi === "function") await loadHariLiburAbsensi();
+      if (typeof loadAdminLibur === "function") await loadAdminLibur();
     });
 
     async function hapusKalenderAdm(id) {
@@ -1582,7 +1585,7 @@
           document.getElementById("admKalBulan").value = rows[0].tanggal_mulai.slice(0, 7);
         }
         await loadAdminKalender();
-        if (typeof loadHariLiburAbsensi === "function") await loadHariLiburAbsensi();
+        if (typeof loadAdminLibur === "function") await loadAdminLibur();
       } catch (err) {
         alert("Gagal impor Excel Kalender: " + err.message);
       } finally {
@@ -1595,7 +1598,7 @@
       const { data, error } = await window.sb.rpc("kalender_sinkron_libur_existing", {});
       if (error || !data?.sukses) return alert(error?.message || data?.pesan || "Gagal sinkronisasi.");
       alert(data.pesan);
-      if (typeof loadHariLiburAbsensi === "function") await loadHariLiburAbsensi();
+      if (typeof loadAdminLibur === "function") await loadAdminLibur();
     }
 
     

@@ -201,7 +201,7 @@ function normalizeRecordForIndex(table, item) {
 }
 
 // --- v3.2: COLUMN PROJECTION UNTUK handleDb (HEMAT BANDWIDTH & MEMORI WORKER) ---
-function parseSelectColumns(selStr) {
+function parseSelectColumns(selStr, table = "") {
   const s = String(selStr || "*").trim();
   if (!s || s === "*") return "*";
   // Hapus relasi bersarang seperti "sekolah(nama_sekolah)" untuk ambil kolom tabel utama saja
@@ -216,6 +216,7 @@ function parseSelectColumns(selStr) {
   if (/\bsekolah\s*\(/.test(s)) cols.add("sekolah_id");
   if (/\bsiswa\s*\(/.test(s)) cols.add("siswa_id");
   if (/\bprofil_pengguna\s*\(/.test(s)) cols.add("guru_id");
+  if (table === "profil_pengguna" && cols.has("role")) cols.add("peran_guru");
   return cols.size ? Array.from(cols).join(", ") : "*";
 }
 
@@ -742,7 +743,7 @@ async function handleDb(env, user, q) {
       return { data: null, count: row ? row.cnt : 0, error: null };
     }
 
-    const selCols = parseSelectColumns(q.select);
+    const selCols = parseSelectColumns(q.select, table);
     let sql = `SELECT ${selCols} FROM ${table}`;
     if (whereParts.length) sql += " WHERE " + whereParts.join(" AND ");
     if (Array.isArray(q.orders) && q.orders.length) {
