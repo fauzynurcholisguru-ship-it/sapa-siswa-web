@@ -81,6 +81,8 @@
     if (role === "superadmin") return "superadmin.html";
     if (role === "admin") return "admin.html";
     if (role === "kepsek") return "kepsek.html";
+    if (role === "humas") return "humas.html";
+    if (role === "pengawas") return "pengawas.html";
     return "guru.html";
   };
 
@@ -1678,15 +1680,58 @@
     } catch { return null; }
   }
 
-  async function _driveFetch(url, opts = {}) {
+  let _persistentDriveState = { checked: false, connected: false, email: "", persistentReady: false };
+
+  async function _callGdriveApi(subPath, method = "POST") {
+    const tk = localStorage.getItem("sapa_siswa_jwt_v3") || "";
+    const headers = { "Content-Type": "application/json" };
+    if (tk) headers["Authorization"] = "Bearer " + tk;
+    const base = (window.APP_CONFIG?.API_BASE_URL && window.APP_CONFIG.API_BASE_URL !== "AUTO")
+      ? window.APP_CONFIG.API_BASE_URL.replace(/\/$/, "") : "";
+    const res = await fetch(`${base}/api/gdrive/${subPath}`, {
+      method, headers, body: method === "POST" ? "{}" : undefined
+    });
+    return await res.json().catch(() => ({ ok: false, error: "Respons server Drive tidak valid." }));
+  }
+
+  async function _ensureFreshAccessToken() {
     const st = _getStoredOAuth();
-    if (!st) throw new Error("Google Drive belum terhubung. Klik tombol 'Hubungkan Google Drive (OAuth)' terlebih dahulu.");
-    const headers = Object.assign({ "Authorization": "Bearer " + st.access_token }, opts.headers || {});
-    const res = await fetch(url, Object.assign({}, opts, { headers }));
-    if (res.status === 401) {
+    if (st && st.access_token) return st.access_token;
+    const r = await _callGdriveApi("token", "POST");
+    if (r && r.ok && r.access_token) {
+      const expiresAt = Date.now() + ((Number(r.expires_in) || 3500) - 90) * 1000;
+      sessionStorage.setItem(OAUTH_SS_KEY, JSON.stringify({
+        access_token: r.access_token, expires_at: expiresAt, email: r.email || "Drive Aktif"
+      }));
+      _persistentDriveState.connected = true;
+      _persistentDriveState.email = r.email || "Drive Aktif";
+      return r.access_token;
+    }
+    if (r && r.revoked) {
+      _persistentDriveState.connected = false;
+      _persistentDriveState.email = "";
       sessionStorage.removeItem(OAUTH_SS_KEY);
       window.GDriveOAuth.syncUi();
-      throw new Error("Sesi Google Drive kedaluwarsa. Klik 'Hubungkan Google Drive' kembali.");
+      throw new Error(r.error || "Izin Google Drive dicabut. Silakan hubungkan kembali.");
+    }
+    throw new Error("Google Drive belum terhubung. Klik tombol 'Hubungkan Drive' di kanan atas terlebih dahulu.");
+  }
+
+  async function _driveFetch(url, opts = {}) {
+    let token = await _ensureFreshAccessToken();
+    const doReq = (tk) => fetch(url, Object.assign({}, opts, {
+      headers: Object.assign({ "Authorization": "Bearer " + tk }, opts.headers || {})
+    }));
+    let res = await doReq(token);
+    if (res.status === 401) {
+      sessionStorage.removeItem(OAUTH_SS_KEY);
+      try {
+        token = await _ensureFreshAccessToken();
+        res = await doReq(token);
+      } catch {
+        window.GDriveOAuth.syncUi();
+        throw new Error("Sesi Google Drive kedaluwarsa. Klik 'Hubungkan Drive' kembali.");
+      }
     }
     if (!res.ok) {
       const txt = await res.text().catch(() => "");
@@ -1762,10 +1807,27 @@
   }
 
   window.GDriveOAuth = {
-    isConnected() { return !!_getStoredOAuth(); },
+    isConnected() { return !!(_persistentDriveState.connected || _getStoredOAuth()); },
     getAccountLabel() {
+      if (_persistentDriveState.connected && _persistentDriveState.email) return _persistentDriveState.email;
       const st = _getStoredOAuth();
-      return st ? (st.email || "Google Drive Aktif") : "";
+      return st ? (st.email || "Drive Aktif") : "";
+    },
+    async init() {
+      const tk = localStorage.getItem("sapa_siswa_jwt_v3");
+      if (!tk) { this.syncUi(); return; }
+      try {
+        const st = await _callGdriveApi("status", "POST");
+        if (st && typeof st.connected === "boolean") {
+          _persistentDriveState = {
+            checked: true,
+            connected: !!st.connected,
+            email: st.email || "",
+            persistentReady: !!st.persistent_ready
+          };
+        }
+      } catch {}
+      this.syncUi();
     },
     async connect() {
       const clientId = await _getOAuthClientId();
@@ -1773,6 +1835,43 @@
         alert("Google OAuth Client ID belum diatur oleh Super Admin.\nMinta Super Admin mengisinya di menu: Tampilan, Logo & Google Drive OAuth.");
         return false;
       }
+      try {
+        const startRes = await _callGdriveApi("start", "POST");
+        if (startRes && startRes.ok && startRes.auth_url) {
+          return await new Promise((resolve) => {
+            const w = 520, h = 640;
+            const left = Math.max(0, Math.round((screen.width - w) / 2));
+            const top = Math.max(0, Math.round((screen.height - h) / 2));
+            const pop = window.open(startRes.auth_url, "sapa_gdrive_oauth", `width=${w},height=${h},left=${left},top=${top}`);
+            if (!pop) {
+              alert("Pop-up diblokir oleh browser. Izinkan pop-up untuk situs ini lalu klik Hubungkan Drive kembali.");
+              return resolve(false);
+            }
+            const onMsg = (ev) => {
+              if (!ev.data || ev.data.type !== "SAPA_GDRIVE_OAUTH_RESULT") return;
+              window.removeEventListener("message", onMsg);
+              if (ev.data.ok) {
+                const expiresAt = Date.now() + ((Number(ev.data.expires_in) || 3500) - 90) * 1000;
+                if (ev.data.access_token) {
+                  sessionStorage.setItem(OAUTH_SS_KEY, JSON.stringify({
+                    access_token: ev.data.access_token, expires_at: expiresAt, email: ev.data.email || "Drive Aktif"
+                  }));
+                }
+                _persistentDriveState.connected = true;
+                _persistentDriveState.email = ev.data.email || "Drive Aktif";
+                window.GDriveOAuth.syncUi();
+                alert(`Google Drive (${_persistentDriveState.email}) tersambung PERMANEN ke akun Anda! Anda dapat berpindah HP/hari tanpa menghubungkan ulang.`);
+                resolve(true);
+              } else {
+                alert("Gagal menghubungkan Google Drive: " + (ev.data.message || "Dibatalkan."));
+                resolve(false);
+              }
+            };
+            window.addEventListener("message", onMsg);
+          });
+        }
+      } catch (e) { console.warn("Fallback GIS:", e); }
+
       await _loadGisScript();
       return await new Promise((resolve) => {
         const tokenClient = window.google.accounts.oauth2.initTokenClient({
@@ -1785,46 +1884,50 @@
             }
             const expiresAt = Date.now() + ((Number(resp.expires_in) || 3500) - 90) * 1000;
             sessionStorage.setItem(OAUTH_SS_KEY, JSON.stringify({
-              access_token: resp.access_token,
-              expires_at: expiresAt,
-              email: "Drive Pribadi Terhubung"
+              access_token: resp.access_token, expires_at: expiresAt, email: "Drive Sesi Ini"
             }));
             window.GDriveOAuth.syncUi();
-            alert("Google Drive Anda berhasil terhubung! Fitur pengarsipan, backup Drive, & upload gambar CBT kini aktif.");
+            alert("Google Drive terhubung untuk sesi ini.\n(Tip Admin: Pasang GOOGLE_OAUTH_CLIENT_SECRET di Cloudflare Pages Secrets agar sambungan bersifat PERMANEN lintas HP/hari.)");
             resolve(true);
           }
         });
         tokenClient.requestAccessToken({ prompt: "select_account" });
       });
     },
-    disconnect() {
+    async disconnect() {
+      try { await _callGdriveApi("disconnect", "POST"); } catch {}
       const st = _getStoredOAuth();
       if (st && window.google?.accounts?.oauth2?.revoke) {
         try { window.google.accounts.oauth2.revoke(st.access_token, () => {}); } catch {}
       }
       sessionStorage.removeItem(OAUTH_SS_KEY);
+      _persistentDriveState.connected = false;
+      _persistentDriveState.email = "";
       window.GDriveOAuth.syncUi();
     },
-    toggle() {
+    async toggle() {
       if (this.isConnected()) {
-        if (confirm("Putuskan sambungan Google Drive Anda dari sesi ini? (Fitur lain tetap berjalan, hanya pengarsipan ke Drive yang nonaktif)")) {
-          this.disconnect();
+        const lbl = this.getAccountLabel();
+        if (confirm(`Google Drive saat ini tersambung ke: ${lbl}\n\nKlik OK jika ingin MELEPAS sambungan (misalnya untuk berpindah ke akun Google Drive lain).`)) {
+          await this.disconnect();
+          alert("Sambungan Google Drive telah dilepas. Klik 'Hubungkan Drive' lagi jika ingin menyambungkan ke akun Drive lain.");
         }
       } else {
-        this.connect();
+        await this.connect();
       }
     },
     syncUi() {
       const connected = this.isConnected();
+      const lbl = this.getAccountLabel();
+      const shortLbl = lbl && lbl.includes("@") ? lbl.split("@")[0].slice(0, 14) : "Drive Aktif";
       document.querySelectorAll(".js-oauth-btn").forEach(btn => {
         btn.classList.toggle("connected", connected);
+        btn.title = connected ? `Tersambung: ${lbl} (Klik untuk lepas / ganti Drive)` : "Hubungkan Google Drive permanen ke akun Anda";
         btn.innerHTML = connected
-          ? `${_getIconSvg("cloud")} <span>Drive Aktif ✓</span>`
+          ? `${_getIconSvg("cloud")} <span>${shortLbl} ✓</span>`
           : `${_getIconSvg("cloud")} <span>Hubungkan Drive</span>`;
       });
-      document.querySelectorAll(".js-oauth-notice").forEach(el => {
-        el.classList.toggle("hidden", connected);
-      });
+      document.querySelectorAll(".js-oauth-notice").forEach(el => el.classList.toggle("hidden", connected));
       document.querySelectorAll(".drive-oauth-only").forEach(el => {
         if (el.tagName === "LABEL") {
           el.style.opacity = connected ? "1" : "0.45";
@@ -1931,6 +2034,22 @@
     });
     return { url: up.directUrl, webUrl: up.webUrl, fileId: up.fileId, pakaiDrive: true };
   };
+  window.uploadFotoBeritaKeDrive = async function ({ sekolah, base64DataUrl, fileName }) {
+    if (!window.GDriveOAuth.isConnected()) {
+      throw new Error("Google Drive belum terhubung! Klik 'Hubungkan Drive' di kanan atas untuk mengunggah foto sampul berita ke Drive Anda.");
+    }
+    const resFetch = await fetch(base64DataUrl);
+    const imgBlob = await resFetch.blob();
+    const up = await _uploadMultipartToDrive({
+      folderPathArr: ["SAPA SISWA", sekolah?.nama_sekolah || "Global_Kecamatan", "BERITA_SEKOLAH"],
+      fileName: fileName || ("berita_" + Date.now() + ".jpg"),
+      sourceMime: imgBlob.type || "image/jpeg",
+      blob: imgBlob,
+      makePublic: true
+    });
+    return { url: up.directUrl, webUrl: up.webUrl, fileId: up.fileId };
+  };
+
 
   // ============================================================================
   // v3.1: INLINE SVG ICON SYSTEM (OFFLINE-READY, CRISP LINE ICONS UNTUK SEMUA MENU)
@@ -1958,6 +2077,7 @@
     cloud: '<path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>',
     eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
     edit: '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>',
+    news: '<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/>',
     chart: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>'
   };
 
@@ -1986,6 +2106,7 @@
     if (t.includes("sekolah") || t.includes("identitas")) return "school";
     if (t.includes("admin") || t.includes("guru") || t.includes("pendidik") || t.includes("kepsek")) return "shield";
     if (t.includes("nfc") || t.includes("kartu")) return "card";
+    if (t.includes("berita") || t.includes("prestasi") || t.includes("redaksi")) return "news";
     if (t.includes("pengumuman")) return "bell";
     if (t.includes("tampilan") || t.includes("logo") || t.includes("drive")) return "palette";
     if (t.includes("pengaturan")) return "settings";
@@ -2003,6 +2124,7 @@
 
   document.addEventListener("DOMContentLoaded", () => {
     window.decorateMenuIcons();
+    if (window.GDriveOAuth) window.GDriveOAuth.init();
   });
 
 

@@ -5,23 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Sistem Administrasi, Presensi &amp; Asesmen Siswa</title>
   <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#09090b" />
+  <meta name="theme-color" content="#ffffff" />
   <link rel="apple-touch-icon" href="assets/icon-192.png" />
-  <link rel="stylesheet" href="assets/style.css?v=3.4" />
-  <script src="assets/cf-client.js?v=3.4"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.5" />
+  <script src="assets/cf-client.js?v=3.5"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.4"></script>
+  <script src="assets/app-core.js?v=3.5"></script>
 </head>
 <body class="portal-page">
-  <header class="portal-header">
+  <header class="portal-header-white">
     <div class="brand-wrap">
-      <div style="width:42px;height:42px;border-radius:11px;background:#facc15;color:#09090b;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;">SS</div>
+      <img src="assets/logo-sapa-siswa.png" alt="Logo SAPA SISWA" class="portal-logo-img" />
       <div>
-        <div style="font-weight:800;font-size:17px;letter-spacing:.4px;">SAPA SISWA</div>
-        <div style="font-size:11.5px;color:#fef08a;">Sistem Administrasi, Presensi &amp; Asesmen Siswa</div>
+        <div style="font-weight:900;font-size:17px;letter-spacing:.3px;color:#09090b;line-height:1.15;">SAPA SISWA</div>
+        <div style="font-size:11.5px;color:#475569;font-weight:600;">Sistem Administrasi, Presensi &amp; Asesmen Siswa</div>
       </div>
     </div>
-    <span class="badge badge-yellow">SD/MI &amp; SMP/MTs</span>
+    <div class="flex" style="gap:8px;align-items:center;flex-wrap:wrap;">
+      <a href="berita.html" class="btn btn-yellow btn-sm" style="display:inline-flex;align-items:center;gap:6px;">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>
+        Berita &amp; Prestasi
+      </a>
+      <span class="badge" style="background:#09090b;color:#facc15;font-weight:800;">SD/MI &amp; SMP/MTs</span>
+    </div>
   </header>
 
   <main class="portal-container">
@@ -110,6 +116,19 @@
       </div>
     </div>
   
+    
+    <!-- 4-5 BERITA HOT & PRESTASI TERBARU (DI BAWAH LOGIN, RINGKAS & HEMAT D1) -->
+    <section id="secHotNews" class="hot-news-section hidden">
+      <div class="hot-news-head">
+        <div>
+          <div style="font-size:11.5px;font-weight:800;color:#facc15;letter-spacing:.6px;text-transform:uppercase;">&#9733; KABAR &amp; PRESTASI TERKINI</div>
+          <h2 style="font-size:18px;font-weight:900;color:#ffffff;margin:2px 0 0;">Berita Sorotan Sekolah</h2>
+        </div>
+        <a href="berita.html" class="btn btn-yellow btn-sm">Lihat Semua Berita &rarr;</a>
+      </div>
+      <div id="hotNewsStrip" class="hot-news-strip"></div>
+    </section>
+
     <!-- KARTU INSTAL PWA (HANYA TAMPIL DI BERANDA + PROGRES INSTALASI) -->
     <div id="pwaInstallCard" class="pwa-card hidden">
       <div class="flex-between">
@@ -246,6 +265,44 @@
     }
     cekSesiTersimpan();
     muatTampilanPublik();
+
+    // ==================== MUAT 5 BERITA HOT BERANDA ====================
+    async function muatBeritaHotBeranda() {
+      try {
+        const { data } = await window.sb.rpc("get_berita_beranda", { p_limit: 5 });
+        const list = data || [];
+        if (!list.length) return;
+        const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+        const wrap = document.getElementById("hotNewsStrip");
+        wrap.innerHTML = list.map(b => {
+          const cover = b.foto_url
+            ? `<img src="${esc(b.foto_url)}" class="news-card-img" alt="${esc(b.judul)}" loading="lazy" />`
+            : `<div class="news-card-placeholder"><strong style="font-size:13.5px;">${esc(b.kategori)}</strong><span style="font-size:11px;color:#e4e4e7;margin-top:4px;">${esc(b.nama_sekolah || "SAPA SISWA")}</span></div>`;
+          const pPill = b.nama_siswa_prestasi
+            ? `<div class="prestasi-pill">&#9733; ${esc(b.nama_siswa_prestasi)}${b.tingkat_prestasi ? " • " + esc(b.tingkat_prestasi) : ""}</div>`
+            : "";
+          return `<a href="berita.html?id=${encodeURIComponent(b.id)}" class="news-card">
+            ${cover}
+            <div class="news-card-body">
+              <div class="flex" style="gap:5px;flex-wrap:wrap;margin-bottom:3px;">
+                ${b.is_hot ? '<span class="badge badge-yellow">HOT</span>' : ''}
+                <span class="badge ${b.kategori==='Prestasi Siswa'?'badge-yellow':'badge-blue'}">${esc(b.kategori)}</span>
+              </div>
+              ${pPill}
+              <div class="news-card-title">${esc(b.judul)}</div>
+              <div class="news-card-excerpt">${esc(b.ringkasan || "")}</div>
+              <div style="font-size:11px;color:#64748b;display:flex;justify-content:space-between;gap:6px;border-top:1px solid #f1f5f9;padding-top:7px;">
+                <strong>${esc(b.nama_sekolah || "Berita Kecamatan")}</strong>
+                <span>${window.formatTanggalID(b.created_at)}</span>
+              </div>
+            </div>
+          </a>`;
+        }).join("");
+        document.getElementById("secHotNews")?.classList.remove("hidden");
+      } catch {}
+    }
+    muatBeritaHotBeranda();
+
     // ==================== PWA INSTALLER DENGAN PROGRES (KHUSUS BERANDA) ====================
     let deferredPwaPrompt = null;
     const isInAndroidWebView = !!(window.AndroidCBT);

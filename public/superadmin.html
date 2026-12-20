@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Dashboard Super Admin Pusat</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.4" />
-  <script src="assets/cf-client.js?v=3.4"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.5" />
+  <script src="assets/cf-client.js?v=3.5"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.4"></script>
+  <script src="assets/app-core.js?v=3.5"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -35,6 +35,8 @@
       <button class="nav-item active" onclick="switchTab('sa-overview', this)">Analitik &amp; Performa Sekolah</button>
       <button class="nav-item" onclick="switchTab('sa-sekolah', this)">Kelola Sekolah (NPSN &amp; Nama)</button>
       <button class="nav-item" onclick="switchTab('sa-admin', this)">Kelola Akun Admin Sekolah</button>
+      <button class="nav-item" onclick="switchTab('sa-pengawas', this); loadPengawasSa();">Kelola Pengawas Kecamatan</button>
+      <button class="nav-item" onclick="switchTab('sa-berita', this); loadBeritaSa();">Portal Berita &amp; Akun Humas</button>
       <button class="nav-item" onclick="switchTab('sa-guru', this); loadGuruPerSekolahSa();">Kelola Guru Per Sekolah</button>
       <button class="nav-item" onclick="switchTab('sa-nfc', this); loadNfcSiswaSuperAdmin();">Daftar Kartu NFC Siswa</button>
       <button class="nav-item" onclick="switchTab('sa-atp', this)">Master Materi Global (Bab &amp; Topik)</button>
@@ -157,6 +159,109 @@
       </section>
 
       <!-- 3A. KELOLA GURU PER SEKOLAH (DIBUAT ADMIN SEKOLAH / DAFTAR MANDIRI) -->
+      
+      <!-- 3B. KELOLA AKUN PENGAWAS KECAMATAN (GLOBAL READ-ONLY PER KECAMATAN) -->
+      <section id="sa-pengawas" class="tab-panel hidden">
+        <div class="card" style="border-left:5px solid #facc15;">
+          <div class="card-header">
+            <div class="card-title">Buat Akun Pengawas Kecamatan (Monitoring Global Read-Only)</div>
+            <span class="badge badge-yellow">Khusus per Kecamatan</span>
+          </div>
+          <p style="font-size:12.5px;color:#475569;margin-bottom:10px;">
+            Akun Pengawas hanya dapat memantau rekap global (jumlah siswa, % kehadiran, jurnal bulanan, &amp; Meja Supervisi Digital) untuk sekolah-sekolah pada <strong>Kecamatan</strong> yang ditentukan. Isi <code>Semua</code> jika ingin memantau seluruh kecamatan.
+          </p>
+          <form id="formAddPengawas" class="grid-3">
+            <div class="form-group"><label>Nama Pengawas *</label><input id="pgwNama" class="input" placeholder="Contoh: Drs. H. Ahmad, M.Pd." required /></div>
+            <div class="form-group"><label>NIP (Opsional)</label><input id="pgwNip" class="input" placeholder="1970..." /></div>
+            <div class="form-group"><label>Wilayah Kecamatan *</label>
+              <input id="pgwKec" class="input" list="listKecamatanSa" placeholder="Contoh: Kecamatan Greged" required />
+              <datalist id="listKecamatanSa"></datalist>
+            </div>
+            <div class="form-group"><label>Email Login Pengawas *</label><input id="pgwEmail" type="email" class="input" required /></div>
+            <div class="form-group"><label>Password Awal (min 6) *</label><input id="pgwPass" type="password" minlength="6" class="input" value="abc12345" required /></div>
+            <div style="display:flex;align-items:flex-end;margin-bottom:14px;"><button type="submit" id="btnAddPengawas" class="btn btn-yellow">Buat Akun Pengawas</button></div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title">Daftar Akun Pengawas Kecamatan</div><button type="button" class="btn btn-outline btn-sm" onclick="loadPengawasSa()">Refresh</button></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Nama Pengawas</th><th>Email</th><th>Wilayah Kecamatan</th><th>Status</th><th>Aksi</th></tr></thead>
+              <tbody id="tbSaPengawas"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3C. PORTAL BERITA & AKUN PEMBUAT BERITA (HUMAS) -->
+      <section id="sa-berita" class="tab-panel hidden">
+        <div class="card" style="border-left:5px solid #18181b;">
+          <div class="card-header">
+            <div class="card-title">Buat Akun Pembuat Berita (Humas Publik)</div>
+            <span class="badge badge-green">Langsung Tayang Publik</span>
+          </div>
+          <form id="formAddHumasSa" class="grid-3">
+            <div class="form-group"><label>Cakupan Sekolah (Kosongkan = Humas Global)</label><select id="hmSaSekolah" class="input"><option value="">Global / Kecamatan (Semua Sekolah)</option></select></div>
+            <div class="form-group"><label>Nama Pembuat Berita *</label><input id="hmSaNama" class="input" required /></div>
+            <div class="form-group"><label>Email Login *</label><input id="hmSaEmail" type="email" class="input" required /></div>
+            <div class="form-group"><label>Password Awal (min 6) *</label><input id="hmSaPass" type="password" minlength="6" class="input" value="abc12345" required /></div>
+            <div style="display:flex;align-items:flex-end;margin-bottom:14px;"><button type="submit" id="btnAddHumasSa" class="btn btn-yellow">Buat Akun Pembuat Berita</button></div>
+          </form>
+          <div class="table-wrap" style="margin-top:10px;">
+            <table>
+              <thead><tr><th>Nama</th><th>Email</th><th>Cakupan Sekolah</th><th>Status</th><th>Aksi</th></tr></thead>
+              <tbody id="tbSaHumas"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card" style="border-left:5px solid #facc15;">
+          <div class="card-header">
+            <div class="card-title">Publikasikan Berita Global / Prestasi Kecamatan</div>
+            <a href="berita.html" target="_blank" class="btn btn-outline btn-sm">Buka Portal Berita &rarr;</a>
+          </div>
+          <form id="formBeritaSa">
+            <input type="hidden" id="saBeritaEditId" />
+            <div class="grid-3">
+              <div class="form-group" style="grid-column:span 2;"><label>Judul Berita / Prestasi *</label><input id="saBeritaJudul" class="input" required /></div>
+              <div class="form-group"><label>Kategori *</label>
+                <select id="saBeritaKat" class="input">
+                  <option value="Prestasi Siswa">Prestasi Siswa</option>
+                  <option value="Kegiatan Sekolah">Kegiatan Sekolah</option>
+                  <option value="Pengumuman Umum">Pengumuman Umum</option>
+                  <option value="Artikel Edukasi">Artikel Edukasi</option>
+                </select>
+              </div>
+              <div class="form-group"><label>Nama Siswa / Tim (Opsional)</label><input id="saBeritaSiswa" class="input" /></div>
+              <div class="form-group"><label>Nama Lomba (Opsional)</label><input id="saBeritaLomba" class="input" /></div>
+              <div class="form-group"><label>Tingkat</label>
+                <select id="saBeritaTingkat" class="input"><option value="">-</option><option>Kecamatan</option><option>Kabupaten / Kota</option><option>Provinsi</option><option>Nasional</option></select>
+              </div>
+              <div class="form-group" style="grid-column:span 2;"><label>URL Foto Sampul (Opsional)</label><input id="saBeritaFoto" class="input" placeholder="https://..." /></div>
+              <div class="form-group"><label>Tandai Berita Hot?</label>
+                <select id="saBeritaHot" class="input"><option value="1" selected>Ya (Tampil di Beranda)</option><option value="0">Normal</option></select>
+              </div>
+            </div>
+            <div class="form-group"><label>Isi Berita *</label><textarea id="saBeritaIsi" class="input" rows="4" required></textarea></div>
+            <div class="flex" style="gap:8px;justify-content:flex-end;">
+              <button type="button" class="btn btn-outline" onclick="resetFormBeritaSa()">Reset</button>
+              <button type="submit" class="btn btn-yellow">Tayangkan Berita</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title">Moderasi Semua Berita (Publik &amp; Internal)</div><button type="button" class="btn btn-outline btn-sm" onclick="loadBeritaSa()">Refresh</button></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Tanggal</th><th>Judul</th><th>Sekolah</th><th>Visibilitas</th><th>Hot</th><th>Aksi</th></tr></thead>
+              <tbody id="tbSaBerita"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
       <section id="sa-guru" class="tab-panel hidden">
         <div class="card">
           <div class="card-header">
@@ -497,7 +602,7 @@
               <label>Google OAuth 2.0 Web Client ID (Integrasi Google Drive Per Guru / Admin / Super Admin)</label>
               <input id="sysOauthClientId" class="input" placeholder="Contoh: 1234567890-abcdefg.apps.googleusercontent.com" />
               <small style="color:#64748b;font-size:12px;display:block;margin-top:4px;">
-                Buat di Google Cloud Console &rarr; APIs &amp; Services &rarr; Credentials &rarr; OAuth Client ID (Web Application), aktifkan Google Drive API, lalu tambahkan domain Cloudflare Pages Anda pada <em>Authorized JavaScript origins</em>. Setiap Guru, Admin, dan Super Admin akan terhubung ke Google Drive pribadinya masing-masing.
+                Buat di Google Cloud Console &rarr; APIs &amp; Services &rarr; Credentials &rarr; OAuth Client ID (Web Application), aktifkan Google Drive API, lalu tambahkan domain Cloudflare Pages Anda pada <em>Authorized JavaScript origins</em>. Untuk <strong>OAuth Permanen lintas HP &amp; lintas hari</strong>: tambahkan <code>https://domain-anda.pages.dev/api/gdrive/callback</code> di <em>Authorized redirect URIs</em> Google Cloud, lalu simpan <code>GOOGLE_OAUTH_CLIENT_SECRET</code> pada <em>Cloudflare Pages &rarr; Settings &rarr; Variables and Secrets</em> (Publishing status: <strong>In Production</strong>).
               </small>
             </div>
             <p style="font-size:12.5px;color:#64748b;margin-bottom:12px;">
@@ -1769,6 +1874,159 @@
         btn.disabled = false; btn.textContent = "Simpan Email / Password Baru";
       }
     });
+
+    
+    // ==================== PENGAWAS KECAMATAN & BERITA (SUPER ADMIN v3.5) ====================
+    async function loadPengawasSa() {
+      const kecs = [...new Set((SA.sekolahList || []).map(x => x.kecamatan).filter(Boolean))].sort();
+      const dl = document.getElementById("listKecamatanSa");
+      if (dl) dl.innerHTML = `<option value="Semua">` + kecs.map(k => `<option value="${k}">`).join("");
+
+      const { data } = await window.sb.from("profil_pengguna").select("*").eq("role", "pengawas").order("created_at", { ascending: false });
+      document.getElementById("tbSaPengawas").innerHTML = (data || []).map(p => `<tr>
+        <td><strong>${p.nama_lengkap}</strong><div style="font-size:11px;color:#64748b;">NIP: ${p.nip || "-"}</div></td>
+        <td>${p.email}</td>
+        <td><span class="badge badge-yellow">${p.wilayah_kecamatan || "Semua"}</span></td>
+        <td><span class="badge ${p.status==='Aktif'?'badge-green':'badge-red'}">${p.status}</span></td>
+        <td>
+          <div class="flex" style="gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="bukaModalResetSa('${p.id}','${(p.nama_lengkap||'').replace(/'/g,'')}','${(p.email||'').replace(/'/g,'')}')">Email / Reset</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="hapusUserPengawasHumasSa('${p.id}','pengawas')">Hapus</button>
+          </div>
+        </td>
+      </tr>`).join("") || `<tr><td colspan="5" style="text-align:center;color:#64748b;">Belum ada akun Pengawas Kecamatan.</td></tr>`;
+    }
+
+    document.getElementById("formAddPengawas")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("btnAddPengawas");
+      btn.disabled = true; btn.textContent = "Membuat...";
+      try {
+        const tempSb = window.createTempAuthClient();
+        const { error } = await tempSb.auth.signUp({
+          email: document.getElementById("pgwEmail").value.trim(),
+          password: document.getElementById("pgwPass").value,
+          options: {
+            data: {
+              role: "pengawas",
+              peran_guru: "Pengawas Kecamatan",
+              nama_lengkap: document.getElementById("pgwNama").value.trim(),
+              nip: document.getElementById("pgwNip").value.trim(),
+              wilayah_kecamatan: document.getElementById("pgwKec").value.trim(),
+              sekolah_id: null
+            }
+          }
+        });
+        if (error) throw error;
+        alert("Akun Pengawas Kecamatan berhasil dibuat!");
+        e.target.reset();
+        document.getElementById("pgwPass").value = "abc12345";
+        await loadPengawasSa();
+      } catch (err) { alert("Gagal: " + err.message); }
+      finally { btn.disabled = false; btn.textContent = "Buat Akun Pengawas"; }
+    });
+
+    let SA_BERITA_LIST = [];
+    async function loadBeritaSa() {
+      const sel = document.getElementById("hmSaSekolah");
+      if (sel) {
+        sel.innerHTML = `<option value="">Global / Kecamatan (Semua Sekolah)</option>` +
+          (SA.sekolahList || []).map(sk => `<option value="${sk.id}">${sk.nama_sekolah}</option>`).join("");
+      }
+      const [{ data: humasRows }, { data: beritaRows }] = await Promise.all([
+        window.sb.from("profil_pengguna").select("*, sekolah(nama_sekolah)").eq("role", "humas").order("created_at", { ascending: false }),
+        window.sb.rpc("get_berita_kelola", {})
+      ]);
+      document.getElementById("tbSaHumas").innerHTML = (humasRows || []).map(h => `<tr>
+        <td><strong>${h.nama_lengkap}</strong></td>
+        <td>${h.email}</td>
+        <td>${h.sekolah?.nama_sekolah || '<span class="badge badge-yellow">Global Kecamatan</span>'}</td>
+        <td><span class="badge ${h.status==='Aktif'?'badge-green':'badge-red'}">${h.status}</span></td>
+        <td>
+          <div class="flex" style="gap:6px;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="bukaModalResetSa('${h.id}','${(h.nama_lengkap||'').replace(/'/g,'')}','${(h.email||'').replace(/'/g,'')}')">Email / Reset</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="hapusUserPengawasHumasSa('${h.id}','humas')">Hapus</button>
+          </div>
+        </td>
+      </tr>`).join("") || `<tr><td colspan="5" style="text-align:center;color:#64748b;">Belum ada akun Pembuat Berita (Humas).</td></tr>`;
+
+      SA_BERITA_LIST = beritaRows || [];
+      document.getElementById("tbSaBerita").innerHTML = SA_BERITA_LIST.map(b => `<tr>
+        <td>${window.formatTanggalID(b.created_at)}</td>
+        <td><strong>${b.judul}</strong><div style="font-size:11px;color:#64748b;">${b.kategori} • Oleh ${b.penulis_nama || "-"}</div></td>
+        <td>${b.nama_sekolah || "Global"}</td>
+        <td><span class="badge ${b.visibilitas==='publik'?'badge-green':'badge-blue'}">${b.visibilitas}</span></td>
+        <td>${b.is_hot ? '<span class="badge badge-yellow">HOT</span>' : '-'}</td>
+        <td>
+          <div class="flex" style="gap:6px;">
+            ${b.visibilitas==='publik' ? `<a href="berita.html?id=${encodeURIComponent(b.id)}" target="_blank" class="btn btn-outline btn-sm">Buka</a>` : ''}
+            <button type="button" class="btn btn-danger btn-sm" onclick="hapusBeritaSa('${b.id}')">Hapus</button>
+          </div>
+        </td>
+      </tr>`).join("") || `<tr><td colspan="6" style="text-align:center;color:#64748b;">Belum ada berita.</td></tr>`;
+    }
+
+    document.getElementById("formAddHumasSa")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("btnAddHumasSa");
+      btn.disabled = true; btn.textContent = "Membuat...";
+      try {
+        const tempSb = window.createTempAuthClient();
+        const { error } = await tempSb.auth.signUp({
+          email: document.getElementById("hmSaEmail").value.trim(),
+          password: document.getElementById("hmSaPass").value,
+          options: {
+            data: {
+              role: "humas",
+              peran_guru: "Pembuat Berita",
+              nama_lengkap: document.getElementById("hmSaNama").value.trim(),
+              sekolah_id: document.getElementById("hmSaSekolah").value || null
+            }
+          }
+        });
+        if (error) throw error;
+        alert("Akun Pembuat Berita berhasil dibuat!");
+        e.target.reset();
+        document.getElementById("hmSaPass").value = "abc12345";
+        await loadBeritaSa();
+      } catch (err) { alert("Gagal: " + err.message); }
+      finally { btn.disabled = false; btn.textContent = "Buat Akun Pembuat Berita"; }
+    });
+
+    function resetFormBeritaSa() {
+      document.getElementById("saBeritaEditId").value = "";
+      ["saBeritaJudul","saBeritaSiswa","saBeritaLomba","saBeritaFoto","saBeritaIsi"].forEach(id => document.getElementById(id).value = "");
+    }
+    document.getElementById("formBeritaSa")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const { data, error } = await window.sb.rpc("simpan_berita", {
+        p_id: document.getElementById("saBeritaEditId").value || null,
+        p_judul: document.getElementById("saBeritaJudul").value.trim(),
+        p_kategori: document.getElementById("saBeritaKat").value,
+        p_nama_siswa_prestasi: document.getElementById("saBeritaSiswa").value.trim(),
+        p_nama_lomba: document.getElementById("saBeritaLomba").value.trim(),
+        p_tingkat_prestasi: document.getElementById("saBeritaTingkat").value,
+        p_foto_url: document.getElementById("saBeritaFoto").value.trim(),
+        p_isi: document.getElementById("saBeritaIsi").value.trim(),
+        p_visibilitas: "publik",
+        p_is_hot: document.getElementById("saBeritaHot").value === "1"
+      });
+      if (error || !data?.sukses) return alert(error?.message || data?.pesan);
+      alert(data.pesan);
+      resetFormBeritaSa();
+      await loadBeritaSa();
+    });
+    async function hapusBeritaSa(id) {
+      if (!confirm("Hapus berita ini?")) return;
+      const { data, error } = await window.sb.rpc("hapus_berita", { p_id: id });
+      if (error || !data?.sukses) return alert(error?.message || data?.pesan);
+      await loadBeritaSa();
+    }
+    async function hapusUserPengawasHumasSa(id, tipe) {
+      if (!confirm("Hapus akun ini secara permanen?")) return;
+      await window.sb.from("profil_pengguna").delete().eq("id", id);
+      if (tipe === "pengawas") await loadPengawasSa(); else await loadBeritaSa();
+    }
 
     async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }
     initSuperAdmin();

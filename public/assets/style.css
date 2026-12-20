@@ -859,3 +859,134 @@ th { background: #18181b; color: #facc15; }
   opacity: 0.45 !important;
   cursor: not-allowed !important;
 }
+
+
+/* ==================== v3.5: HEADER BERANDA PUTIH + PORTAL BERITA & PRESTASI ==================== */
+.portal-header-white {
+  background: #ffffff !important;
+  color: #09090b !important;
+  border-bottom: 3px solid #facc15 !important;
+  box-shadow: 0 4px 18px rgba(9, 9, 11, 0.14);
+  padding: max(10px, env(safe-area-inset-top)) 20px 10px !important;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.portal-logo-img {
+  height: 46px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+}
+.hot-news-section {
+  width: 100%;
+  max-width: 940px;
+  margin-top: 6px;
+}
+.hot-news-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.hot-news-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+  gap: 14px;
+}
+@media (max-width: 680px) {
+  .hot-news-strip {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    gap: 12px;
+    padding-bottom: 8px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .hot-news-strip .news-card {
+    min-width: 265px;
+    max-width: 265px;
+    scroll-snap-align: start;
+    flex-shrink: 0;
+  }
+}
+.news-card {
+  background: #ffffff;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1.5px solid #e2e8f0;
+  box-shadow: 0 8px 22px rgba(9, 9, 11, 0.14);
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+  color: inherit;
+  transition: transform .18s ease, border-color .18s ease;
+}
+.news-card:hover {
+  transform: translateY(-3px);
+  border-color: #facc15;
+}
+.news-card-img {
+  width: 100%;
+  height: 142px;
+  object-fit: cover;
+  background: linear-gradient(135deg, #18181b 0%, #27272a 100%);
+  display: block;
+}
+.news-card-placeholder {
+  width: 100%;
+  height: 142px;
+  background: linear-gradient(135deg, #09090b 0%, #27272a 65%, #854d0e 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #facc15;
+  padding: 14px;
+  text-align: center;
+}
+.news-card-body {
+  padding: 13px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+.news-card-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: #09090b;
+  line-height: 1.38;
+  margin: 6px 0 6px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.news-card-excerpt {
+  font-size: 12.5px;
+  color: #475569;
+  line-height: 1.5;
+  margin-bottom: 10px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  flex: 1;
+}
+.prestasi-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: #fef9c3;
+  color: #854d0e;
+  border: 1px solid #facc15;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 999px;
+  margin-bottom: 6px;
+}

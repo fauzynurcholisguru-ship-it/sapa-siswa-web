@@ -10,7 +10,7 @@ const ALLOWED_TABLES = new Set([
   "catatan_siswa", "nilai_rapor", "konfigurasi_nilai",
   "master_eskul_kokurikuler", "nilai_eskul_kokurikuler",
   "arsip_administrasi_guru", "arsip_tahunan",
-  "cbt_bank_soal", "cbt_paket_ujian", "cbt_peserta_status", "cbt_hasil_ujian"
+  "cbt_bank_soal", "cbt_paket_ujian", "cbt_peserta_status", "cbt_hasil_ujian", "berita"
 ]);
 
 const JSON_COLS = new Set([
@@ -21,7 +21,7 @@ const JSON_COLS = new Set([
 const BOOL_COLS = new Set([
   "status_aktif", "kunci_absensi", "kunci_administrasi", "aktif",
   "semua_kelas", "tampil_ke_ortu", "mode_arab", "bagikan_ke_sekolah",
-  "acak_soal", "acak_opsi", "tampilkan_nilai", "nilai_dirilis", "mode_offline_valid", "izinkan_pwa"
+  "acak_soal", "acak_opsi", "tampilkan_nilai", "nilai_dirilis", "mode_offline_valid", "izinkan_pwa", "is_hot"
 ]);
 
 // --- UTILS ---
@@ -106,6 +106,41 @@ async function verifyJwt(token, secret) {
     if (payload.exp && payload.exp < Math.floor(Date.now() / 1000)) return null;
     return payload;
   } catch { return null; }
+}
+
+
+// --- v3.5: AES-GCM ENCRYPTION UNTUK GOOGLE DRIVE REFRESH TOKEN PERMANEN ---
+async function deriveAesKey(secret) {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(secret || "SAPA_SISWA_SECRET") + "|gdrive_aes_v35"));
+  return await crypto.subtle.importKey("raw", hash, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+async function encryptText(plain, secret) {
+  if (!plain) return "";
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveAesKey(secret);
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(String(plain)));
+  return "v1:" + toHex(iv) + ":" + toHex(ct);
+}
+async function decryptText(enc, secret) {
+  if (!enc || !String(enc).startsWith("v1:")) return "";
+  const parts = String(enc).split(":");
+  if (parts.length !== 3) return "";
+  const iv = fromHex(parts[1]);
+  const ct = fromHex(parts[2]);
+  const key = await deriveAesKey(secret);
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ct);
+  return new TextDecoder().decode(pt);
+}
+function getEffectiveRole(row) {
+  if (!row) return "pendidik";
+  const r = String(row.role || "pendidik").toLowerCase();
+  const p = String(row.peran_guru || "").toLowerCase();
+  if (r === "humas" || p === "pembuat berita" || p === "humas") return "humas";
+  if (r === "pengawas" || p === "pengawas kecamatan" || p === "pengawas") return "pengawas";
+  return r;
+}
+function normKecName(s) {
+  return String(s || "").trim().toLowerCase().replace(/^kec(\.|amatan)?\s+/i, "").replace(/\s+/g, " ");
 }
 
 function nowWibDateTime() {
@@ -205,6 +240,13 @@ function normRowOut(row, table) {
   if (!row) return row;
   const out = { ...row };
   delete out.password_hash;
+  if (table === "profil_pengguna" || "gdrive_refresh_token_enc" in out) {
+    out.gdrive_connected = !!(out.gdrive_refresh_token_enc && String(out.gdrive_refresh_token_enc).length > 5);
+    delete out.gdrive_refresh_token_enc;
+    if ("role" in out && "peran_guru" in out) {
+      out.role = getEffectiveRole(out);
+    }
+  }
   for (const k of Object.keys(out)) {
     if (JSON_COLS.has(k) && typeof out[k] === "string") {
       try { out[k] = JSON.parse(out[k]); } catch {}
@@ -368,29 +410,46 @@ export async function onRequest(context) {
       if (!caller || !["superadmin", "admin"].includes(caller.role)) {
         return jsonRes({ error: { message: "Pendaftaran mandiri dinonaktifkan. Pembuatan akun hanya dapat dilakukan oleh Admin Sekolah atau Super Admin." } }, 403);
       }
-      let role = String(meta.role || "pendidik");
+      let role = String(meta.role || "pendidik").toLowerCase();
       if (role === "superadmin") role = "pendidik";
-      if (role === "admin" && caller.role !== "superadmin") {
-        return jsonRes({ error: { message: "Hanya Super Admin yang dapat membuat akun Admin Sekolah." } }, 403);
+      if (["admin", "pengawas"].includes(role) && caller.role !== "superadmin") {
+        return jsonRes({ error: { message: "Hanya Super Admin yang dapat membuat akun Admin Sekolah atau Pengawas Kecamatan." } }, 403);
       }
-      const sekolahId = meta.sekolah_id || (caller ? caller.sekolah_id : null) || null;
+      const sekolahId = (role === "pengawas") ? null : (meta.sekolah_id !== undefined ? (meta.sekolah_id || null) : (caller ? caller.sekolah_id : null));
       const id = crypto.randomUUID();
       const hash = await hashPassword(password);
-      const isMgmt = ["admin", "kepsek", "superadmin"].includes(role);
+      const isNonGuru = ["admin", "kepsek", "superadmin", "humas", "pengawas"].includes(role);
+      const defaultPeran = role === "kepsek" ? "Kepala Sekolah"
+        : (role === "admin" ? "Operator Admin"
+        : (role === "humas" ? "Pembuat Berita"
+        : (role === "pengawas" ? "Pengawas Kecamatan" : "Guru Kelas")));
+      const peranVal = String(meta.peran_guru || defaultPeran);
+      const wilayahVal = role === "pengawas" ? String(meta.wilayah_kecamatan || "").trim() : "";
 
-      await env.DB.prepare(`
-        INSERT INTO profil_pengguna (id, sekolah_id, email, password_hash, nama_lengkap, nip, role, peran_guru, kelas_pengampu, mapel_pengampu, wali_kelas_rombel, status)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Aktif')
-      `).bind(
-        id, sekolahId, email, hash,
-        String(meta.nama_lengkap || "Pendidik").trim(),
-        String(meta.nip || "").trim(),
-        role,
-        String(meta.peran_guru || (role === "kepsek" ? "Kepala Sekolah" : (role === "admin" ? "Operator Admin" : "Guru Kelas"))),
-        isMgmt ? "" : String(meta.kelas_pengampu || ""),
-        isMgmt ? "" : String(meta.mapel_pengampu || ""),
-        isMgmt ? "" : String(meta.wali_kelas_rombel || "").trim().toUpperCase()
-      ).run();
+      const doInsertUser = async (dbRole) => {
+        await env.DB.prepare(`
+          INSERT INTO profil_pengguna (id, sekolah_id, email, password_hash, nama_lengkap, nip, role, peran_guru, kelas_pengampu, mapel_pengampu, wali_kelas_rombel, wilayah_kecamatan, status)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Aktif')
+        `).bind(
+          id, sekolahId, email, hash,
+          String(meta.nama_lengkap || "Pendidik").trim(),
+          String(meta.nip || "").trim(),
+          dbRole, peranVal,
+          isNonGuru ? "" : String(meta.kelas_pengampu || ""),
+          isNonGuru ? "" : String(meta.mapel_pengampu || ""),
+          isNonGuru ? "" : String(meta.wali_kelas_rombel || "").trim().toUpperCase(),
+          wilayahVal
+        ).run();
+      };
+      try {
+        await doInsertUser(role);
+      } catch (insErr) {
+        if (["humas", "pengawas"].includes(role) && /CHECK constraint/i.test(String(insErr?.message || insErr))) {
+          await doInsertUser("pendidik");
+        } else {
+          throw insErr;
+        }
+      }
 
       const token = await signJwt({ sub: id, role, email }, jwtSecret);
       const created = normRowOut(await env.DB.prepare("SELECT * FROM profil_pengguna WHERE id = ?").bind(id).first(), "profil_pengguna");
@@ -405,6 +464,172 @@ export async function onRequest(context) {
     }
 
     // ------------------------------------------------------------------------
+    
+    // ------------------------------------------------------------------------
+    // 1B. GOOGLE DRIVE OAUTH 2.0 PERMANEN PER AKUN (/api/gdrive/*)
+    // ------------------------------------------------------------------------
+    if (route === "gdrive/status") {
+      const user = await getAuthUser(request, env);
+      if (!user) return jsonRes({ connected: false, email: "", persistent_ready: false }, 401);
+      const row = await env.DB.prepare("SELECT gdrive_refresh_token_enc, gdrive_email, gdrive_connected_at FROM profil_pengguna WHERE id = ?").bind(user.id).first();
+      const sys = await env.DB.prepare("SELECT google_oauth_client_id FROM pengaturan_sistem WHERE id = 1").first();
+      const clientId = String(sys?.google_oauth_client_id || env.GOOGLE_OAUTH_CLIENT_ID || "").trim();
+      const hasSecret = !!String(env.GOOGLE_OAUTH_CLIENT_SECRET || "").trim();
+      const connected = !!(row && row.gdrive_refresh_token_enc && row.gdrive_refresh_token_enc.length > 5);
+      return jsonRes({
+        connected,
+        email: connected ? (row.gdrive_email || "Google Drive Terhubung") : "",
+        connected_at: connected ? (row.gdrive_connected_at || "") : "",
+        has_client_id: !!clientId,
+        persistent_ready: !!clientId && hasSecret
+      });
+    }
+
+    if (route === "gdrive/start") {
+      const user = await getAuthUser(request, env);
+      if (!user) return jsonRes({ ok: false, error: "Harus login terlebih dahulu." }, 401);
+      const sys = await env.DB.prepare("SELECT google_oauth_client_id FROM pengaturan_sistem WHERE id = 1").first();
+      const clientId = String(sys?.google_oauth_client_id || env.GOOGLE_OAUTH_CLIENT_ID || "").trim();
+      const clientSecret = String(env.GOOGLE_OAUTH_CLIENT_SECRET || "").trim();
+      if (!clientId) return jsonRes({ ok: false, error: "Google OAuth Client ID belum diatur oleh Super Admin." }, 400);
+      if (!clientSecret) {
+        return jsonRes({ ok: false, fallback_gis: true, error: "GOOGLE_OAUTH_CLIENT_SECRET belum diset di Cloudflare Pages Secrets." }, 200);
+      }
+      const reqUrl = new URL(request.url);
+      const origin = reqUrl.origin;
+      const redirectUri = `${origin}/api/gdrive/callback`;
+      const stateJwt = await signJwt({ sub: user.id, origin, purpose: "gdrive_oauth", nonce: crypto.randomUUID() }, jwtSecret);
+      const authUrl = "https://accounts.google.com/o/oauth2/v2/auth?" + new URLSearchParams({
+        client_id: clientId,
+        redirect_uri: redirectUri,
+        response_type: "code",
+        scope: "https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/userinfo.email",
+        access_type: "offline",
+        include_granted_scopes: "true",
+        prompt: "consent select_account",
+        state: stateJwt
+      }).toString();
+      return jsonRes({ ok: true, auth_url: authUrl, redirect_uri: redirectUri });
+    }
+
+    if (route === "gdrive/callback") {
+      const url = new URL(request.url);
+      const code = url.searchParams.get("code") || "";
+      const state = url.searchParams.get("state") || "";
+      const errParam = url.searchParams.get("error") || "";
+
+      const htmlResp = (ok, payload) => new Response(`<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"><title>Google Drive — SAPA SISWA</title><style>body{font-family:Segoe UI,Arial,sans-serif;background:#09090b;color:#fff;display:flex;align-items:center;justify-content:center;min-height:100vh;margin:0;padding:20px;text-align:center;}.card{background:#18181b;border:2px solid #facc15;border-radius:16px;padding:24px;max-width:420px;}h2{color:#facc15;margin-top:0;}</style></head><body><div class="card"><h2>${ok ? "Google Drive Terhubung!" : "Koneksi Dibatalkan"}</h2><p>${String(payload.message || "")}</p><p style="font-size:12px;color:#a1a1aa;">Jendela ini akan tertutup otomatis...</p></div><script>try{if(window.opener){window.opener.postMessage(${JSON.stringify({ type: "SAPA_GDRIVE_OAUTH_RESULT", ok, ...payload })}, "*");}setTimeout(function(){window.close();}, 900);}catch(e){}</script></body></html>`, {
+        headers: { "Content-Type": "text/html; charset=utf-8" }
+      });
+
+      if (errParam || !code || !state) {
+        return htmlResp(false, { message: "Otorisasi dibatalkan atau kode tidak valid: " + (errParam || "missing code") });
+      }
+      const stData = await verifyJwt(state, jwtSecret);
+      if (!stData || stData.purpose !== "gdrive_oauth" || !stData.sub) {
+        return htmlResp(false, { message: "State keamanan kedaluwarsa. Silakan ulangi klik Hubungkan Drive." });
+      }
+
+      const sys = await env.DB.prepare("SELECT google_oauth_client_id FROM pengaturan_sistem WHERE id = 1").first();
+      const clientId = String(sys?.google_oauth_client_id || env.GOOGLE_OAUTH_CLIENT_ID || "").trim();
+      const clientSecret = String(env.GOOGLE_OAUTH_CLIENT_SECRET || "").trim();
+      const redirectUri = `${url.origin}/api/gdrive/callback`;
+
+      const tkRes = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          code, client_id: clientId, client_secret: clientSecret,
+          redirect_uri: redirectUri, grant_type: "authorization_code"
+        }).toString()
+      });
+      const tkJson = await tkRes.json();
+      if (!tkRes.ok || !tkJson.access_token) {
+        return htmlResp(false, { message: "Gagal menukar kode OAuth Google: " + (tkJson.error_description || tkJson.error || tkRes.status) });
+      }
+
+      let gEmail = "Google Drive Terhubung";
+      try {
+        const uRes = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", {
+          headers: { Authorization: "Bearer " + tkJson.access_token }
+        });
+        if (uRes.ok) {
+          const uJson = await uRes.json();
+          if (uJson.email) gEmail = uJson.email;
+        }
+      } catch {}
+
+      if (tkJson.refresh_token) {
+        const encRt = await encryptText(tkJson.refresh_token, jwtSecret);
+        await env.DB.prepare("UPDATE profil_pengguna SET gdrive_refresh_token_enc = ?, gdrive_email = ?, gdrive_connected_at = ? WHERE id = ?")
+          .bind(encRt, gEmail, nowWibDateTime().iso, stData.sub).run();
+      } else {
+        await env.DB.prepare("UPDATE profil_pengguna SET gdrive_email = ?, gdrive_connected_at = ? WHERE id = ?")
+          .bind(gEmail, nowWibDateTime().iso, stData.sub).run();
+      }
+
+      return htmlResp(true, {
+        email: gEmail,
+        access_token: tkJson.access_token,
+        expires_in: tkJson.expires_in || 3500,
+        message: `Akun ${gEmail} tersambung permanen ke akun SAPA SISWA Anda.`
+      });
+    }
+
+    if (route === "gdrive/token") {
+      const user = await getAuthUser(request, env);
+      if (!user) return jsonRes({ ok: false, error: "Harus login." }, 401);
+      const row = await env.DB.prepare("SELECT gdrive_refresh_token_enc, gdrive_email FROM profil_pengguna WHERE id = ?").bind(user.id).first();
+      if (!row || !row.gdrive_refresh_token_enc) {
+        return jsonRes({ ok: false, connected: false, error: "Google Drive belum terhubung." });
+      }
+      const sys = await env.DB.prepare("SELECT google_oauth_client_id FROM pengaturan_sistem WHERE id = 1").first();
+      const clientId = String(sys?.google_oauth_client_id || env.GOOGLE_OAUTH_CLIENT_ID || "").trim();
+      const clientSecret = String(env.GOOGLE_OAUTH_CLIENT_SECRET || "").trim();
+      if (!clientId || !clientSecret) {
+        return jsonRes({ ok: false, error: "Konfigurasi OAuth server belum lengkap." }, 500);
+      }
+      const refreshToken = await decryptText(row.gdrive_refresh_token_enc, jwtSecret);
+      if (!refreshToken) return jsonRes({ ok: false, connected: false, error: "Token tersimpan tidak valid." });
+
+      const tkRes = await fetch("https://oauth2.googleapis.com/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          client_id: clientId, client_secret: clientSecret,
+          refresh_token: refreshToken, grant_type: "refresh_token"
+        }).toString()
+      });
+      const tkJson = await tkRes.json();
+      if (!tkRes.ok || !tkJson.access_token) {
+        if (tkJson.error === "invalid_grant") {
+          await env.DB.prepare("UPDATE profil_pengguna SET gdrive_refresh_token_enc = '', gdrive_email = '', gdrive_connected_at = '' WHERE id = ?").bind(user.id).run();
+          return jsonRes({ ok: false, connected: false, revoked: true, error: "Izin Google Drive dicabut atau kedaluwarsa. Silakan hubungkan kembali." });
+        }
+        return jsonRes({ ok: false, error: "Gagal menyegarkan token Drive: " + (tkJson.error_description || tkJson.error) }, 502);
+      }
+      return jsonRes({
+        ok: true, connected: true,
+        access_token: tkJson.access_token,
+        expires_in: tkJson.expires_in || 3500,
+        email: row.gdrive_email || "Google Drive Aktif"
+      });
+    }
+
+    if (route === "gdrive/disconnect") {
+      const user = await getAuthUser(request, env);
+      if (!user) return jsonRes({ ok: false, error: "Harus login." }, 401);
+      const row = await env.DB.prepare("SELECT gdrive_refresh_token_enc FROM profil_pengguna WHERE id = ?").bind(user.id).first();
+      if (row && row.gdrive_refresh_token_enc) {
+        try {
+          const rt = await decryptText(row.gdrive_refresh_token_enc, jwtSecret);
+          if (rt) await fetch("https://oauth2.googleapis.com/revoke?token=" + encodeURIComponent(rt), { method: "POST" });
+        } catch {}
+      }
+      await env.DB.prepare("UPDATE profil_pengguna SET gdrive_refresh_token_enc = '', gdrive_email = '', gdrive_connected_at = '' WHERE id = ?").bind(user.id).run();
+      return jsonRes({ ok: true, message: "Sambungan Google Drive telah dilepas dari akun Anda." });
+    }
+
     // 2. SHORTCUT ENDPOINT KHUSUS ESP8266 / ESP32 RFID OFFLINE
     //    POST /api/rfid/tap  { uid, tanggal?, waktu? }
     // ------------------------------------------------------------------------
@@ -642,7 +867,15 @@ function buildWhere(filters, whereParts, binds) {
       continue;
     }
     const col = sanitizeIdent(f.col);
-    if (f.op === "eq") { whereParts.push(`${col} = ?`); binds.push(normValIn(col, f.val)); }
+    if (f.op === "eq") {
+      if (col === "role" && f.val === "humas") {
+        whereParts.push("(role = 'humas' OR peran_guru = 'Pembuat Berita')");
+      } else if (col === "role" && f.val === "pengawas") {
+        whereParts.push("(role = 'pengawas' OR peran_guru = 'Pengawas Kecamatan')");
+      } else {
+        whereParts.push(`${col} = ?`); binds.push(normValIn(col, f.val));
+      }
+    }
     else if (f.op === "neq") { whereParts.push(`${col} != ?`); binds.push(normValIn(col, f.val)); }
     else if (f.op === "gte") { whereParts.push(`${col} >= ?`); binds.push(f.val); }
     else if (f.op === "lte") { whereParts.push(`${col} <= ?`); binds.push(f.val); }
@@ -759,7 +992,18 @@ async function handleRpc(env, user, name, p) {
         siswa: { nisn: siswa.nisn, nipd: siswa.nipd || "", nama_siswa: siswa.nama_siswa, kelas: siswa.kelas, fase: siswa.fase, jk: siswa.jk, uid_rfid: siswa.uid_rfid || "-" },
         presensi: pres, nilai, eskul, catatan: cat,
         pengumuman: pgRaw.map(x => normRowOut(x, "pengumuman")),
-        kalender: kal
+        kalender: kal,
+        berita: (await env.DB.prepare(`
+          SELECT b.id, b.sekolah_id, b.judul, b.ringkasan, b.isi, b.kategori, b.foto_url,
+                 b.nama_siswa_prestasi, b.nama_lomba, b.tingkat_prestasi, b.visibilitas, b.is_hot,
+                 b.penulis_nama, b.created_at, sk.nama_sekolah
+          FROM berita b
+          LEFT JOIN sekolah sk ON sk.id = b.sekolah_id
+          WHERE b.status = 'tayang'
+            AND (b.sekolah_id = ? OR (b.sekolah_id IS NULL AND b.visibilitas = 'publik'))
+          ORDER BY b.is_hot DESC, b.created_at DESC
+          LIMIT 8
+        `).bind(siswa.sekolah_id).all()).results || []
       },
       error: null
     };
@@ -952,6 +1196,62 @@ async function handleRpc(env, user, name, p) {
       },
       error: null
     };
+  }
+
+
+  // 5B. PUBLIK: BERITA HOT BERANDA (MAKS 5 RINGKAS — HEMAT D1) & HALAMAN BERITA PUBLIK
+  if (name === "get_berita_beranda") {
+    const limit = Math.min(8, Math.max(1, Number(p.p_limit) || 5));
+    const rows = (await env.DB.prepare(`
+      SELECT b.id, b.sekolah_id, b.judul, b.ringkasan, b.kategori, b.foto_url,
+             b.nama_siswa_prestasi, b.nama_lomba, b.tingkat_prestasi, b.is_hot,
+             b.penulis_nama, b.created_at, sk.nama_sekolah
+      FROM berita b
+      LEFT JOIN sekolah sk ON sk.id = b.sekolah_id
+      WHERE b.visibilitas = 'publik' AND b.status = 'tayang'
+      ORDER BY b.is_hot DESC, b.created_at DESC
+      LIMIT ?
+    `).bind(limit).all()).results || [];
+    return { data: rows.map(r => normRowOut(r, "berita")), error: null };
+  }
+
+  if (name === "get_berita_publik") {
+    if (p.p_id) {
+      const detail = await env.DB.prepare(`
+        SELECT b.*, sk.nama_sekolah, sk.kecamatan
+        FROM berita b
+        LEFT JOIN sekolah sk ON sk.id = b.sekolah_id
+        WHERE b.id = ? AND b.visibilitas = 'publik' AND b.status = 'tayang'
+        LIMIT 1
+      `).bind(String(p.p_id)).first();
+      if (!detail) return { data: null, error: { message: "Berita tidak ditemukan atau bersifat internal." } };
+      await env.DB.prepare("UPDATE berita SET views = COALESCE(views, 0) + 1 WHERE id = ?").bind(detail.id).run();
+      return { data: normRowOut(detail, "berita"), error: null };
+    }
+    const where = ["b.visibilitas = 'publik'", "b.status = 'tayang'"];
+    const binds = [];
+    if (p.p_sekolah_id) {
+      if (p.p_sekolah_id === "GLOBAL") where.push("b.sekolah_id IS NULL");
+      else { where.push("b.sekolah_id = ?"); binds.push(String(p.p_sekolah_id)); }
+    }
+    if (p.p_kategori) { where.push("b.kategori = ?"); binds.push(String(p.p_kategori)); }
+    if (p.p_q && String(p.p_q).trim()) {
+      const like = "%" + String(p.p_q).trim() + "%";
+      where.push("(b.judul LIKE ? OR b.ringkasan LIKE ? OR b.nama_siswa_prestasi LIKE ? OR b.nama_lomba LIKE ?)");
+      binds.push(like, like, like, like);
+    }
+    const lim = Math.min(60, Math.max(1, Number(p.p_limit) || 24));
+    const rows = (await env.DB.prepare(`
+      SELECT b.id, b.sekolah_id, b.judul, b.ringkasan, b.kategori, b.foto_url,
+             b.nama_siswa_prestasi, b.nama_lomba, b.tingkat_prestasi, b.is_hot,
+             b.penulis_nama, b.views, b.created_at, sk.nama_sekolah
+      FROM berita b
+      LEFT JOIN sekolah sk ON sk.id = b.sekolah_id
+      WHERE ${where.join(" AND ")}
+      ORDER BY b.is_hot DESC, b.created_at DESC
+      LIMIT ?
+    `).bind(...binds, lim).all()).results || [];
+    return { data: rows.map(r => normRowOut(r, "berita")), error: null };
   }
 
   // --- AUTH REQUIRED RPCs BELOW ---
@@ -1407,6 +1707,196 @@ async function handleRpc(env, user, name, p) {
         total_hari_libur: liburDatesMap.size,
         sekolah_tersinkron: targetSekIds.length,
         pesan: `Berhasil menyinkronkan ${liburDatesMap.size} tanggal Libur ke Hari Libur Absensi` + (isGlobal ? ` untuk ${targetSekIds.length} sekolah aktif!` : "!")
+      },
+      error: null
+    };
+  }
+
+
+  // 13. v3.5: KELOLA BERITA (HUMAS PUBLIK LANGSUNG TAYANG, ADMIN SEKOLAH INTERNAL, SUPERADMIN GLOBAL)
+  if (name === "get_berita_kelola") {
+    if (!["superadmin", "admin", "humas"].includes(user.role)) return { data: [], error: { message: "Akses ditolak." } };
+    let rows = [];
+    if (user.role === "superadmin") {
+      rows = (await env.DB.prepare("SELECT b.*, sk.nama_sekolah FROM berita b LEFT JOIN sekolah sk ON sk.id = b.sekolah_id ORDER BY b.created_at DESC LIMIT 100").all()).results || [];
+    } else if (user.role === "admin") {
+      rows = (await env.DB.prepare("SELECT b.*, sk.nama_sekolah FROM berita b LEFT JOIN sekolah sk ON sk.id = b.sekolah_id WHERE b.sekolah_id = ? AND b.visibilitas = 'internal' ORDER BY b.created_at DESC LIMIT 80").bind(user.sekolah_id).all()).results || [];
+    } else {
+      if (user.sekolah_id) {
+        rows = (await env.DB.prepare("SELECT b.*, sk.nama_sekolah FROM berita b LEFT JOIN sekolah sk ON sk.id = b.sekolah_id WHERE b.sekolah_id = ? ORDER BY b.created_at DESC LIMIT 80").bind(user.sekolah_id).all()).results || [];
+      } else {
+        rows = (await env.DB.prepare("SELECT b.*, sk.nama_sekolah FROM berita b LEFT JOIN sekolah sk ON sk.id = b.sekolah_id WHERE b.penulis_id = ? OR b.sekolah_id IS NULL ORDER BY b.created_at DESC LIMIT 80").bind(user.id).all()).results || [];
+      }
+    }
+    return { data: rows.map(r => normRowOut(r, "berita")), error: null };
+  }
+
+  if (name === "get_berita_warga_sekolah") {
+    const sekId = user.sekolah_id || "";
+    const rows = (await env.DB.prepare(`
+      SELECT b.id, b.sekolah_id, b.judul, b.ringkasan, b.isi, b.kategori, b.foto_url,
+             b.nama_siswa_prestasi, b.nama_lomba, b.tingkat_prestasi, b.visibilitas, b.is_hot,
+             b.penulis_nama, b.created_at, sk.nama_sekolah
+      FROM berita b
+      LEFT JOIN sekolah sk ON sk.id = b.sekolah_id
+      WHERE b.status = 'tayang'
+        AND (b.sekolah_id = ? OR (b.sekolah_id IS NULL AND b.visibilitas = 'publik'))
+      ORDER BY b.is_hot DESC, b.created_at DESC
+      LIMIT 20
+    `).bind(sekId).all()).results || [];
+    return { data: rows.map(r => normRowOut(r, "berita")), error: null };
+  }
+
+  if (name === "simpan_berita") {
+    if (!["superadmin", "admin", "humas"].includes(user.role)) return { data: { sukses: false, pesan: "Anda tidak memiliki izin membuat berita." }, error: null };
+    const judul = String(p.p_judul || "").trim();
+    const isi = String(p.p_isi || "").trim();
+    if (!judul || !isi) return { data: { sukses: false, pesan: "Judul dan isi berita wajib diisi." }, error: null };
+
+    const kategori = String(p.p_kategori || "Kegiatan Sekolah").trim();
+    const ringkasan = String(p.p_ringkasan || "").trim() || isi.replace(/\s+/g, " ").slice(0, 175);
+    const fotoUrl = String(p.p_foto_url || "").trim();
+    const namaSiswa = String(p.p_nama_siswa_prestasi || "").trim();
+    const namaLomba = String(p.p_nama_lomba || "").trim();
+    const tingkat = String(p.p_tingkat_prestasi || "").trim();
+    const statusVal = p.p_status === "arsip" ? "arsip" : "tayang";
+
+    let visibilitas = "publik";
+    let isHot = p.p_is_hot ? 1 : 0;
+    let sekolahId = user.sekolah_id || null;
+
+    if (user.role === "admin") {
+      visibilitas = "internal"; isHot = 0; sekolahId = user.sekolah_id;
+    } else if (user.role === "humas") {
+      visibilitas = "publik"; sekolahId = user.sekolah_id || null;
+    } else if (user.role === "superadmin") {
+      visibilitas = p.p_visibilitas === "internal" ? "internal" : "publik";
+      sekolahId = p.p_sekolah_id || null;
+    }
+
+    const nowIso = nowWibDateTime().iso;
+    if (p.p_id) {
+      const existing = await env.DB.prepare("SELECT * FROM berita WHERE id = ?").bind(p.p_id).first();
+      if (!existing) return { data: { sukses: false, pesan: "Berita tidak ditemukan." }, error: null };
+      if (user.role === "admin" && (existing.sekolah_id !== user.sekolah_id || existing.visibilitas !== "internal")) {
+        return { data: { sukses: false, pesan: "Admin Sekolah hanya dapat mengedit berita internal sekolah sendiri." }, error: null };
+      }
+      if (user.role === "humas" && user.sekolah_id && existing.sekolah_id !== user.sekolah_id) {
+        return { data: { sukses: false, pesan: "Tidak dapat mengedit berita sekolah lain." }, error: null };
+      }
+      await env.DB.prepare(`
+        UPDATE berita SET judul = ?, ringkasan = ?, isi = ?, kategori = ?, foto_url = ?,
+          nama_siswa_prestasi = ?, nama_lomba = ?, tingkat_prestasi = ?,
+          visibilitas = ?, is_hot = ?, status = ?, updated_at = ?
+        WHERE id = ?
+      `).bind(judul, ringkasan, isi, kategori, fotoUrl, namaSiswa, namaLomba, tingkat, visibilitas, isHot, statusVal, nowIso, p.p_id).run();
+      return { data: { sukses: true, id: p.p_id, pesan: "Berita berhasil diperbarui!" }, error: null };
+    }
+
+    const newId = crypto.randomUUID();
+    await env.DB.prepare(`
+      INSERT INTO berita (id, sekolah_id, penulis_id, penulis_nama, penulis_role, judul, ringkasan, isi, kategori, foto_url, nama_siswa_prestasi, nama_lomba, tingkat_prestasi, visibilitas, is_hot, status, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(
+      newId, sekolahId, user.id, user.nama_lengkap || "Redaksi", user.role,
+      judul, ringkasan, isi, kategori, fotoUrl, namaSiswa, namaLomba, tingkat,
+      visibilitas, isHot, statusVal, nowIso, nowIso
+    ).run();
+
+    const ketTayang = visibilitas === "internal"
+      ? "Berita Internal Sekolah berhasil ditayangkan (khusus Guru & Orang Tua sekolah Anda)!"
+      : "Berita berhasil langsung ditayangkan ke publik!";
+    return { data: { sukses: true, id: newId, pesan: ketTayang }, error: null };
+  }
+
+  if (name === "hapus_berita") {
+    if (!["superadmin", "admin", "humas"].includes(user.role)) return { data: { sukses: false, pesan: "Akses ditolak." }, error: null };
+    const existing = await env.DB.prepare("SELECT * FROM berita WHERE id = ?").bind(p.p_id).first();
+    if (!existing) return { data: { sukses: false, pesan: "Berita tidak ditemukan." }, error: null };
+    if (user.role === "admin" && existing.sekolah_id !== user.sekolah_id) return { data: { sukses: false, pesan: "Hanya dapat menghapus berita sekolah sendiri." }, error: null };
+    if (user.role === "humas" && user.sekolah_id && existing.sekolah_id !== user.sekolah_id) return { data: { sukses: false, pesan: "Hanya dapat menghapus berita sekolah sendiri." }, error: null };
+    await env.DB.prepare("DELETE FROM berita WHERE id = ?").bind(p.p_id).run();
+    return { data: { sukses: true, pesan: "Berita berhasil dihapus." }, error: null };
+  }
+
+  // 14. v3.5: DASHBOARD PENGAWAS KECAMATAN (MONITORING GLOBAL READ-ONLY PER KECAMATAN)
+  if (name === "pengawas_dashboard_kecamatan") {
+    if (!["pengawas", "superadmin"].includes(user.role)) return { data: { ok: false, error: "Hanya akun Pengawas Kecamatan atau Super Admin." }, error: null };
+    const tgl = (p.p_tanggal && /^\d{4}-\d{2}-\d{2}$/.test(p.p_tanggal)) ? p.p_tanggal : nowWibDateTime().tanggal;
+    const bulan = (p.p_bulan && /^\d{4}-\d{2}$/.test(p.p_bulan)) ? p.p_bulan : tgl.slice(0, 7);
+    const blnAwal = bulan + "-01";
+    const blnAkhir = bulan + "-31";
+
+    const kecUser = String(p.p_kecamatan || user.wilayah_kecamatan || "").trim();
+    const kecKey = normKecName(kecUser);
+    const allSek = (await env.DB.prepare("SELECT id, npsn, nama_sekolah, jenjang, kecamatan, kabupaten, nama_kepala_sekolah, tahun_ajaran, semester, status_aktif FROM sekolah WHERE status_aktif = 1 ORDER BY nama_sekolah ASC").all()).results || [];
+
+    const binaan = (!kecKey || kecKey === "semua" || kecKey === "all")
+      ? allSek
+      : allSek.filter(sk => {
+          const skK = normKecName(sk.kecamatan);
+          return skK === kecKey || (skK && kecKey && (skK.includes(kecKey) || kecKey.includes(skK)));
+        });
+
+    const sekIds = binaan.map(x => x.id);
+    let perSek = {};
+    let totSiswa = 0, totH = 0, totS = 0, totI = 0, totA = 0, totJur = 0;
+    let liburIds = new Set();
+    let pendidikList = [];
+
+    if (sekIds.length > 0) {
+      const ph = sekIds.map(() => "?").join(",");
+      const [sAgg, pAgg, jAgg, libRows, ptkRows] = await Promise.all([
+        env.DB.prepare(`SELECT sekolah_id, COUNT(*) AS total FROM siswa WHERE status = 'AKTIF' AND sekolah_id IN (${ph}) GROUP BY sekolah_id`).bind(...sekIds).all(),
+        env.DB.prepare(`SELECT sekolah_id, status, COUNT(*) AS total FROM presensi WHERE tanggal = ? AND mapel = 'Tematik' AND sekolah_id IN (${ph}) GROUP BY sekolah_id, status`).bind(tgl, ...sekIds).all(),
+        env.DB.prepare(`SELECT sekolah_id, COUNT(*) AS total FROM jurnal_mengajar WHERE tanggal >= ? AND tanggal <= ? AND sekolah_id IN (${ph}) GROUP BY sekolah_id`).bind(blnAwal, blnAkhir, ...sekIds).all(),
+        env.DB.prepare(`SELECT sekolah_id, semua_kelas FROM hari_libur_absensi WHERE tanggal = ? AND sekolah_id IN (${ph})`).bind(tgl, ...sekIds).all(),
+        env.DB.prepare(`SELECT p.id, p.sekolah_id, p.nama_lengkap, p.nip, p.peran_guru, p.kelas_pengampu, p.mapel_pengampu, p.wali_kelas_rombel, sk.nama_sekolah FROM profil_pengguna p JOIN sekolah sk ON sk.id = p.sekolah_id WHERE p.role = 'pendidik' AND p.status = 'Aktif' AND p.peran_guru NOT IN ('Pembuat Berita','Pengawas Kecamatan') AND p.sekolah_id IN (${ph}) ORDER BY sk.nama_sekolah, p.nama_lengkap`).bind(...sekIds).all()
+      ]);
+
+      (libRows.results || []).forEach(l => { if (l.semua_kelas === 1) liburIds.add(l.sekolah_id); });
+      const ensure = (sid) => {
+        if (!perSek[sid]) perSek[sid] = { siswa: 0, H: 0, S: 0, I: 0, A: 0, jurnal: 0 };
+        return perSek[sid];
+      };
+      (sAgg.results || []).forEach(r => { const c = Number(r.total) || 0; ensure(r.sekolah_id).siswa = c; totSiswa += c; });
+      (pAgg.results || []).forEach(r => {
+        const c = Number(r.total) || 0;
+        const o = ensure(r.sekolah_id);
+        if (["H", "S", "I", "A"].includes(r.status)) o[r.status] += c;
+        if (r.status === "H") totH += c;
+        if (r.status === "S") totS += c;
+        if (r.status === "I") totI += c;
+        if (r.status === "A") totA += c;
+      });
+      (jAgg.results || []).forEach(r => { const c = Number(r.total) || 0; ensure(r.sekolah_id).jurnal = c; totJur += c; });
+      pendidikList = ptkRows.results || [];
+    }
+
+    const kal = (await env.DB.prepare("SELECT * FROM kalender_pendidikan WHERE sekolah_id IS NULL ORDER BY tanggal_mulai ASC LIMIT 80").all()).results || [];
+    const sekolahRows = binaan.map(sk => {
+      const a = perSek[sk.id] || { siswa: 0, H: 0, S: 0, I: 0, A: 0, jurnal: 0 };
+      const pct = a.siswa ? Math.round((a.H / a.siswa) * 100) : 0;
+      return { ...sk, ...a, pct_hadir: pct, libur_hari_ini: liburIds.has(sk.id) };
+    });
+
+    return {
+      data: {
+        ok: true,
+        wilayah_kecamatan: kecUser || "Semua Kecamatan",
+        tanggal: tgl, bulan,
+        ringkasan: {
+          total_sekolah: binaan.length,
+          total_sd: binaan.filter(x => x.jenjang === "SD").length,
+          total_smp: binaan.filter(x => x.jenjang === "SMP").length,
+          total_siswa: totSiswa,
+          hadir: totH, sakit: totS, izin: totI, alpa: totA,
+          pct_hadir: totSiswa ? Math.round((totH / totSiswa) * 100) : 0,
+          total_jurnal_bulan: totJur
+        },
+        sekolah_list: sekolahRows,
+        pendidik_list: pendidikList,
+        kalender_global: kal
       },
       error: null
     };

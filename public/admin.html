@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Panel Admin Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.4" />
-  <script src="assets/cf-client.js?v=3.4"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.5" />
+  <script src="assets/cf-client.js?v=3.5"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.4"></script>
+  <script src="assets/app-core.js?v=3.5"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -41,6 +41,7 @@
       <button class="nav-item" onclick="switchTab('adm-libur', this); loadAdminLibur();">Hari Libur &amp; Matikan Absen</button>
       <button class="nav-item" onclick="switchTab('adm-kalender', this); loadAdminKalender();">Kalender Pendidikan</button>
       <button class="nav-item" onclick="switchTab('adm-pengumuman', this)">Pengumuman Sekolah</button>
+      <button class="nav-item" onclick="switchTab('adm-berita', this); loadBeritaInternalAdm();">Berita Internal Sekolah</button>
       <button class="nav-item" onclick="switchTab('adm-arsip', this)">Arsip &amp; Backup Tahunan</button>
       <button class="nav-item" onclick="switchTab('adm-pengaturan', this)">Pengaturan Akun</button>
           <div style="margin-top:14px;padding-top:10px;border-top:1px dashed #cbd5e1;display:flex;flex-direction:column;gap:4px;">
@@ -188,7 +189,7 @@
               <select id="ngRole" class="input" onchange="onNgRoleChange()"><option value="pendidik">Pendidik (Guru)</option><option value="kepsek">Kepala Sekolah (Semua Kelas)</option></select>
             </div>
             <div class="form-group"><label>Peran Jabatan *</label>
-              <select id="ngPeran" class="input" onchange="onNgPeranChange()"><option value="Guru Kelas">Wali Kelas (MTs/SMP)</option><option value="Guru Mapel">Guru Mapel</option><option value="Kepala Sekolah">Kepala Sekolah</option></select>
+              <select id="ngPeran" class="input" onchange="onNgPeranChange()"><option value="Guru Kelas">Wali Kelas (MTs/SMP)</option><option value="Guru Mapel">Guru Mapel</option><option value="Kepala Sekolah">Kepala Sekolah</option><option value="Pembuat Berita">Pembuat Berita (Humas • Langsung Tayang Publik)</option></select>
             </div>
             <div class="form-group"><label>Filter Mapel Jenjang (Master TP)</label>
               <select id="ngJenjangFilter" class="input" onchange="initAdmMultiMapelChecks()">
@@ -416,6 +417,59 @@
       </section>
 
       <!-- 5. ARSIP & BACKUP SEKOLAH -->
+      
+      <!-- 4B. BERITA INTERNAL SEKOLAH (KHUSUS WARGA SEKOLAH: GURU, KEPSEK & ORANG TUA) -->
+      <section id="adm-berita" class="tab-panel hidden">
+        <div class="card" style="border-left:5px solid #facc15;">
+          <div class="card-header">
+            <div class="card-title">Buat Berita Internal Sekolah</div>
+            <span class="badge badge-blue">Internal • Hanya Guru &amp; Orang Tua Sekolah Ini</span>
+          </div>
+          <p style="font-size:12.5px;color:#475569;margin-bottom:10px;">
+            Berita yang dibuat oleh Admin Sekolah bersifat <strong>Internal Sekolah</strong> (tidak tampil di Beranda publik, khusus dilihat warga sekolah &amp; Portal Orang Tua). Untuk berita publik di Beranda &amp; Portal Berita, buat akun <strong>Pembuat Berita (Humas)</strong> di menu <em>Kelola Guru &amp; Kepsek</em>.
+          </p>
+          <form id="formBeritaAdm">
+            <input type="hidden" id="admBeritaEditId" />
+            <div class="grid-2">
+              <div class="form-group"><label>Judul Berita Internal *</label><input id="admBeritaJudul" class="input" placeholder="Contoh: Informasi Daftar Ulang &amp; Jadwal Rapat Wali Murid" required /></div>
+              <div class="form-group"><label>Kategori *</label>
+                <select id="admBeritaKat" class="input">
+                  <option value="Kegiatan Sekolah">Kegiatan Sekolah</option>
+                  <option value="Prestasi Siswa">Prestasi Siswa</option>
+                  <option value="Pengumuman Umum">Pengumuman Umum</option>
+                  <option value="Artikel Edukasi">Artikel Edukasi</option>
+                </select>
+              </div>
+            </div>
+            <div class="grid-2" style="align-items:end;">
+              <div class="form-group"><label>URL Foto Sampul (Opsional)</label><input id="admBeritaFoto" class="input" placeholder="https://..." /></div>
+              <div class="form-group">
+                <label>Upload Foto ke Google Drive Saya (OAuth)</label>
+                <div class="flex" style="gap:8px;">
+                  <input type="file" id="admBeritaFile" class="input" accept="image/*" style="padding:7px;flex:1;" />
+                  <button type="button" id="btnUpFotoAdm" class="btn btn-yellow btn-sm drive-oauth-only" onclick="uploadFotoBeritaAdm()">Upload Drive</button>
+                </div>
+              </div>
+            </div>
+            <div class="form-group"><label>Isi Berita Internal *</label><textarea id="admBeritaIsi" class="input" rows="5" placeholder="Tulis berita internal untuk guru &amp; orang tua sekolah ini..." required></textarea></div>
+            <div class="flex" style="gap:8px;justify-content:flex-end;">
+              <button type="button" class="btn btn-outline" onclick="resetFormBeritaAdm()">Reset</button>
+              <button type="submit" id="btnSaveBeritaAdm" class="btn btn-yellow">Tayangkan Berita Internal</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><div class="card-title">Daftar Berita Internal Sekolah</div><button type="button" class="btn btn-outline btn-sm" onclick="loadBeritaInternalAdm()">Refresh</button></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Tanggal</th><th>Judul</th><th>Kategori</th><th>Penulis</th><th>Aksi</th></tr></thead>
+              <tbody id="tbBeritaAdm"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
       <section id="adm-arsip" class="tab-panel hidden">
         <div class="card">
           <div class="card-header"><div class="card-title">Arsipkan Data Sekolah Sebelum Reset Tahun Ajaran</div></div>
@@ -694,8 +748,8 @@
     function onNgPeranChange() {
       const peran = document.getElementById("ngPeran").value;
       const selRole = document.getElementById("ngRole");
-      if (peran === "Kepala Sekolah") {
-        selRole.value = "kepsek";
+      if (peran === "Kepala Sekolah" || peran === "Pembuat Berita") {
+        selRole.value = peran === "Kepala Sekolah" ? "kepsek" : "humas";
         document.getElementById("wrapNgKelas").classList.add("hidden");
         document.getElementById("wrapNgMapel").classList.add("hidden");
         document.getElementById("ngKelas").value = "";
@@ -712,9 +766,9 @@
       const btn = document.getElementById("btnAddGuru"); btn.disabled = true; btn.textContent = "Membuat...";
       try {
         const roleVal = document.getElementById("ngRole").value;
-        const peranVal = roleVal === "kepsek" ? "Kepala Sekolah" : document.getElementById("ngPeran").value;
-        const kelasVal = roleVal === "kepsek" ? "" : document.getElementById("ngKelas").value.trim();
-        const mapelVal = (roleVal === "kepsek" || peranVal !== "Guru Mapel") ? "" : document.getElementById("ngMapel").value.trim();
+        const peranVal = roleVal === "kepsek" ? "Kepala Sekolah" : (roleVal === "humas" ? "Pembuat Berita" : document.getElementById("ngPeran").value);
+        const kelasVal = ["kepsek","humas"].includes(roleVal) ? "" : document.getElementById("ngKelas").value.trim();
+        const mapelVal = (["kepsek","humas"].includes(roleVal) || peranVal !== "Guru Mapel") ? "" : document.getElementById("ngMapel").value.trim();
         const tempSb = window.createTempAuthClient();
         const { error } = await tempSb.auth.signUp({ email: document.getElementById("ngEmail").value.trim(), password: document.getElementById("ngPass").value, options: { data: { sekolah_id: ADM.sekolah.id, nama_lengkap: document.getElementById("ngNama").value.trim(), nip: document.getElementById("ngNip").value.trim(), role: roleVal, peran_guru: peranVal, kelas_pengampu: kelasVal, mapel_pengampu: mapelVal, wali_kelas_rombel: (roleVal === "kepsek" ? "" : (document.getElementById("ngWaliRombel")?.value.trim().toUpperCase() || "")) } } });
         if (error) throw error;
@@ -766,16 +820,18 @@
       }
     }
     async function loadAdminGuru() {
-      const { data } = await window.sb.from("profil_pengguna").select("*").eq("sekolah_id", ADM.sekolah.id).in("role", ["pendidik", "kepsek"]).order("nama_lengkap");
+      const { data } = await window.sb.from("profil_pengguna").select("*").eq("sekolah_id", ADM.sekolah.id).in("role", ["pendidik", "kepsek", "humas"]).order("nama_lengkap");
       document.getElementById("tbAdmGuru").innerHTML = (data || []).map(g => {
         const safeNama = String(g.nama_lengkap || "").replace(/'/g, "");
         const safeEmail = String(g.email || "").replace(/'/g, "");
         const peranCell = g.role === "kepsek"
           ? `<span class="badge badge-blue">kepsek</span><br><small>Kepala Sekolah</small>`
+          : (g.role === "humas"
+            ? `<span class="badge badge-yellow">humas</span><br><small>Pembuat Berita Publik</small>`
           : `<select class="input" style="width:130px;min-height:36px;padding:4px;font-weight:600;" onchange="ubahPeranGuruAdm('${g.id}', this.value)">
                <option value="Guru Kelas" ${g.peran_guru !== 'Guru Mapel' ? 'selected' : ''}>Guru Kelas</option>
                <option value="Guru Mapel" ${g.peran_guru === 'Guru Mapel' ? 'selected' : ''}>Guru Mapel</option>
-             </select>`;
+             </select>`);
         return `
         <tr><td><strong>${g.nama_lengkap}</strong></td><td>${g.email}</td><td>${peranCell}</td>
         <td>${g.role === 'kepsek' ? '<span class="badge badge-yellow">Semua Kelas (Dashboard)</span>' : `<input class="input" style="width:90px;min-height:36px;padding:4px;" value="${g.kelas_pengampu || ''}" onchange="updateAkunGuru('${g.id}', {kelas_pengampu: this.value.trim()})" />`}</td>
@@ -1202,6 +1258,97 @@
       } catch (err) { alert("Gagal backup ke Drive: " + err.message); }
       finally { btn.textContent = "Backup ke Google Drive Saya (OAuth)"; window.GDriveOAuth.syncUi(); }
     }
+
+    
+    // ==================== BERITA INTERNAL SEKOLAH (ADMIN SEKOLAH v3.5) ====================
+    let ADM_BERITA_LIST = [];
+    async function loadBeritaInternalAdm() {
+      const { data } = await window.sb.rpc("get_berita_kelola", {});
+      ADM_BERITA_LIST = data || [];
+      document.getElementById("tbBeritaAdm").innerHTML = ADM_BERITA_LIST.map(b => `<tr>
+        <td>${window.formatTanggalID(b.created_at)}</td>
+        <td><strong>${b.judul}</strong><div style="font-size:11.5px;color:#64748b;">${(b.ringkasan||"").slice(0,90)}</div></td>
+        <td><span class="badge badge-blue">${b.kategori}</span></td>
+        <td>${b.penulis_nama || "-"}</td>
+        <td>
+          <div class="flex" style="gap:6px;">
+            <button type="button" class="btn btn-yellow btn-sm" onclick="editBeritaAdm('${b.id}')">Edit</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="hapusBeritaAdm('${b.id}')">Hapus</button>
+          </div>
+        </td>
+      </tr>`).join("") || `<tr><td colspan="5" style="text-align:center;color:#64748b;">Belum ada berita internal sekolah.</td></tr>`;
+    }
+    function resetFormBeritaAdm() {
+      document.getElementById("admBeritaEditId").value = "";
+      document.getElementById("admBeritaJudul").value = "";
+      document.getElementById("admBeritaKat").value = "Kegiatan Sekolah";
+      document.getElementById("admBeritaFoto").value = "";
+      document.getElementById("admBeritaIsi").value = "";
+    }
+    function editBeritaAdm(id) {
+      const b = ADM_BERITA_LIST.find(x => x.id === id); if (!b) return;
+      document.getElementById("admBeritaEditId").value = b.id;
+      document.getElementById("admBeritaJudul").value = b.judul || "";
+      document.getElementById("admBeritaKat").value = b.kategori || "Kegiatan Sekolah";
+      document.getElementById("admBeritaFoto").value = b.foto_url || "";
+      document.getElementById("admBeritaIsi").value = b.isi || "";
+    }
+    async function hapusBeritaAdm(id) {
+      if (!confirm("Hapus berita internal ini?")) return;
+      const { data, error } = await window.sb.rpc("hapus_berita", { p_id: id });
+      if (error || !data?.sukses) return alert(error?.message || data?.pesan);
+      await loadBeritaInternalAdm();
+    }
+    async function uploadFotoBeritaAdm() {
+      const inp = document.getElementById("admBeritaFile");
+      const file = inp?.files?.[0]; if (!file) return alert("Pilih file gambar terlebih dahulu.");
+      const btn = document.getElementById("btnUpFotoAdm");
+      btn.disabled = true; btn.textContent = "Mengunggah...";
+      try {
+        const b64 = await new Promise((res, rej) => {
+          const r = new FileReader();
+          r.onload = (ev) => {
+            const im = new Image();
+            im.onload = () => {
+              const s = im.width > 1080 ? (1080 / im.width) : 1;
+              const c = document.createElement("canvas");
+              c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
+              c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+              res(c.toDataURL("image/jpeg", 0.8));
+            };
+            im.onerror = () => rej(new Error("Gambar tidak valid."));
+            im.src = ev.target.result;
+          };
+          r.readAsDataURL(file);
+        });
+        const up = await window.uploadFotoBeritaKeDrive({ sekolah: ADM.sekolah, base64DataUrl: b64, fileName: `internal_${Date.now()}.jpg` });
+        document.getElementById("admBeritaFoto").value = up.url;
+        inp.value = "";
+        alert("Foto berhasil diunggah ke Google Drive Anda!");
+      } catch (e) { alert("Gagal upload foto: " + e.message); }
+      finally { btn.textContent = "Upload Drive"; if (window.GDriveOAuth) window.GDriveOAuth.syncUi(); }
+    }
+    document.getElementById("formBeritaAdm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("btnSaveBeritaAdm");
+      btn.disabled = true; btn.textContent = "Menyimpan...";
+      try {
+        const { data, error } = await window.sb.rpc("simpan_berita", {
+          p_id: document.getElementById("admBeritaEditId").value || null,
+          p_judul: document.getElementById("admBeritaJudul").value.trim(),
+          p_kategori: document.getElementById("admBeritaKat").value,
+          p_foto_url: document.getElementById("admBeritaFoto").value.trim(),
+          p_isi: document.getElementById("admBeritaIsi").value.trim(),
+          p_visibilitas: "internal",
+          p_is_hot: false
+        });
+        if (error || !data?.sukses) throw new Error(error?.message || data?.pesan);
+        alert(data.pesan);
+        resetFormBeritaAdm();
+        await loadBeritaInternalAdm();
+      } catch (err) { alert(err.message); }
+      finally { btn.disabled = false; btn.textContent = "Tayangkan Berita Internal"; }
+    });
 
     async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }
     initAdmin();

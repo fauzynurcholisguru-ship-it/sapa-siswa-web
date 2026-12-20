@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Monitoring Pengawas Kecamatan — SAPA SISWA</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#09090b" />
+  <link rel="stylesheet" href="assets/style.css?v=3.5" />
+  <script src="assets/cf-client.js?v=3.5"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="config.js"></script>
+  <script src="assets/app-core.js?v=3.5"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-wrap">
+      <button class="hamburger-btn" onclick="toggleMobileSidebar()">&#9776;</button>
+      <div>
+        <div style="font-weight:800;font-size:15px;color:#facc15;">PENGAWAS KECAMATAN — SAPA SISWA</div>
+        <div id="pgwSub" style="font-size:11.5px;color:#e4e4e7;">Memuat wilayah binaan...</div>
+      </div>
+    </div>
+    <div class="flex" style="gap:8px;flex-wrap:wrap;">
+      <button class="btn btn-yellow btn-sm" onclick="loadMonitoringPengawas()">Refresh</button>
+      <button class="btn btn-danger btn-sm" onclick="logoutPengawas()">Keluar</button>
+    </div>
+  </header>
+
+  <div id="sidebarOverlay" class="sidebar-overlay" onclick="closeMobileSidebar()"></div>
+
+  <div class="dashboard-layout">
+    <aside class="sidebar">
+      <div class="nav-title">Pengawasan Global</div>
+      <button class="nav-item active" onclick="switchTab('pgw-mon', this)">Dashboard Monitoring Kecamatan</button>
+      <button class="nav-item" onclick="switchTab('pgw-supervisi', this)">Meja Supervisi Digital Guru</button>
+      <button class="nav-item" onclick="switchTab('pgw-kalender', this); renderKalenderPgw();">Kalender Pendidikan</button>
+      <button class="nav-item" onclick="switchTab('pgw-pengaturan', this)">Pengaturan Akun</button>
+      <div style="margin-top:14px;padding-top:10px;border-top:1px dashed #cbd5e1;display:flex;flex-direction:column;gap:4px;">
+        <a href="berita.html" target="_blank" style="font-size:12px;color:#09090b;text-decoration:none;padding:5px 10px;border-radius:8px;font-weight:700;">Portal Berita &amp; Prestasi</a>
+        <a href="terms.html" target="_blank" style="font-size:12px;color:#475569;text-decoration:none;padding:5px 10px;border-radius:8px;font-weight:600;">Syarat &amp; Ketentuan</a>
+        <a href="privacy.html" target="_blank" style="font-size:12px;color:#475569;text-decoration:none;padding:5px 10px;border-radius:8px;font-weight:600;">Kebijakan Privasi</a>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <section id="pgw-mon" class="tab-panel">
+        <div class="card" style="border-left:5px solid #facc15;">
+          <div class="flex-between" style="flex-wrap:wrap;gap:10px;">
+            <div>
+              <div style="font-size:12px;color:#64748b;font-weight:700;">WILAYAH PENGAWASAN (READ-ONLY GLOBAL)</div>
+              <h2 id="pgwWilayahTitle" style="font-size:20px;color:#09090b;margin:2px 0 0;">-</h2>
+            </div>
+            <div class="flex" style="gap:8px;flex-wrap:wrap;align-items:center;">
+              <input type="date" id="pgwTgl" class="input" style="width:auto;min-height:36px;padding:4px 8px;" onchange="loadMonitoringPengawas()" />
+              <input type="month" id="pgwBln" class="input" style="width:auto;min-height:36px;padding:4px 8px;" onchange="loadMonitoringPengawas()" />
+              <button type="button" class="btn btn-outline btn-sm" onclick="exportExcelPengawas()">Unduh Excel</button>
+              <button type="button" class="btn btn-yellow btn-sm" onclick="cetakLaporanPengawas()">Cetak PDF</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid-4" style="margin-bottom:16px;">
+          <div class="stat-card"><div class="stat-label">Sekolah Binaan</div><div class="stat-val" id="pgwSekCnt">0</div><div id="pgwSekSub" style="font-size:11.5px;color:#64748b;">-</div></div>
+          <div class="stat-card yellow"><div class="stat-label">Total Siswa Aktif</div><div class="stat-val" id="pgwSiswaCnt">0</div></div>
+          <div class="stat-card"><div class="stat-label">Kehadiran Hari Ini</div><div class="stat-val" id="pgwPctHadir">0%</div><div id="pgwHadirSub" style="font-size:11.5px;color:#64748b;">0 hadir</div></div>
+          <div class="stat-card yellow"><div class="stat-label">Jurnal Bulan Ini</div><div class="stat-val" id="pgwJurCnt">0</div></div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom:16px;">
+          <div class="card"><div class="card-title" style="margin-bottom:10px;">Persentase Kehadiran per Sekolah (%)</div><div style="height:240px;"><canvas id="chartPgwHadir"></canvas></div></div>
+          <div class="card"><div class="card-title" style="margin-bottom:10px;">Aktivitas Jurnal Mengajar Bulan Ini</div><div style="height:240px;"><canvas id="chartPgwJurnal"></canvas></div></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Rekap Global Sekolah per Kecamatan</div>
+            <span class="badge badge-blue">Mode Pengawas (Read-Only)</span>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>NPSN</th><th>Nama Sekolah</th><th>Jenjang</th><th>Kepala Sekolah</th><th>Siswa Aktif</th><th>Hadir</th><th>S / I / A</th><th>% Hadir</th><th>Jurnal Bln</th><th>Kategori</th></tr>
+              </thead>
+              <tbody id="tbPgwSekolah"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="pgw-supervisi" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Akses Cepat Meja Supervisi Digital Pendidik</div>
+            <input id="pgwCariGuru" class="input" style="max-width:260px;min-height:36px;padding:4px 10px;" placeholder="Cari nama guru / sekolah..." oninput="renderTabelSupervisiPgw()" />
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Sekolah</th><th>Nama Pendidik</th><th>NIP</th><th>Peran &amp; Mapel</th><th>Kelas</th><th>Meja Supervisi</th></tr></thead>
+              <tbody id="tbPgwSupervisi"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="pgw-kalender" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Kalender Pendidikan Global</div>
+            <input type="month" id="pgwKalBulan" class="input" style="width:auto;min-height:36px;padding:4px 8px;" onchange="renderKalenderPgw()" />
+          </div>
+          <div id="pgwKalWrap"></div>
+        </div>
+      </section>
+
+      <section id="pgw-pengaturan" class="tab-panel hidden">
+        <div class="card" style="max-width:560px;border-left:5px solid #18181b;">
+          <div class="card-header"><div class="card-title">Pengaturan Akun Pengawas</div></div>
+          <div class="alert-box" style="margin-bottom:12px;">Email saat ini: <strong id="pgwEmailNow">-</strong></div>
+          <form id="formAkunPgw" autocomplete="off">
+            <div class="form-group"><label>Email Baru (Opsional)</label><input id="pgwNewEmail" type="email" class="input" autocomplete="off" /></div>
+            <div class="form-group"><label>Password Baru (min. 6 karakter)</label><input id="pgwNewPass" type="password" minlength="6" class="input" autocomplete="new-password" /></div>
+            <button type="submit" class="btn btn-yellow" style="width:100%;">Simpan Perubahan Akun</button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="print-area"></div>
+
+  <script>
+    let PGW = { profil: null, data: null, charts: {} };
+
+    function switchTab(id, btn) {
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+      document.getElementById(id)?.classList.remove("hidden");
+      document.querySelectorAll(".sidebar .nav-item").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      window.closeMobileSidebar();
+    }
+
+    function renderChartPgw(key, canvasId, cfg) {
+      if (PGW.charts[key]) PGW.charts[key].destroy();
+      const ctx = document.getElementById(canvasId);
+      if (ctx) PGW.charts[key] = new Chart(ctx, cfg);
+    }
+
+    async function loadMonitoringPengawas() {
+      const tgl = document.getElementById("pgwTgl").value || window.todayISO();
+      const bln = document.getElementById("pgwBln").value || tgl.slice(0, 7);
+      const { data, error } = await window.sb.rpc("pengawas_dashboard_kecamatan", { p_tanggal: tgl, p_bulan: bln });
+      if (error || !data?.ok) return alert("Gagal memuat data monitoring: " + (error?.message || data?.error));
+      PGW.data = data;
+
+      const r = data.ringkasan || {};
+      document.getElementById("pgwWilayahTitle").textContent = data.wilayah_kecamatan || "Semua Kecamatan";
+      document.getElementById("pgwSekCnt").textContent = r.total_sekolah || 0;
+      document.getElementById("pgwSekSub").textContent = `SD/MI: ${r.total_sd || 0} • SMP/MTs: ${r.total_smp || 0}`;
+      document.getElementById("pgwSiswaCnt").textContent = r.total_siswa || 0;
+      document.getElementById("pgwPctHadir").textContent = (r.pct_hadir || 0) + "%";
+      document.getElementById("pgwHadirSub").textContent = `${r.hadir || 0} hadir • S:${r.sakit||0} I:${r.izin||0} A:${r.alpa||0}`;
+      document.getElementById("pgwJurCnt").textContent = r.total_jurnal_bulan || 0;
+
+      const list = data.sekolah_list || [];
+      const isMin = window.isHariMingguISO(tgl);
+      const labels = [], vHadir = [], cHadir = [], vJur = [];
+
+      document.getElementById("tbPgwSekolah").innerHTML = list.map(sk => {
+        const libur = isMin || !!sk.libur_hari_ini;
+        const okPerf = sk.siswa > 0 && (libur || sk.pct_hadir >= 80) && sk.jurnal > 0;
+        labels.push(sk.nama_sekolah.slice(0, 20));
+        vHadir.push(sk.pct_hadir);
+        cHadir.push(libur ? "#94a3b8" : (sk.pct_hadir >= 85 ? "#18181b" : (sk.pct_hadir >= 70 ? "#facc15" : "#dc2626")));
+        vJur.push(sk.jurnal);
+        return `<tr>
+          <td>${sk.npsn}</td>
+          <td><strong>${sk.nama_sekolah}</strong><div style="font-size:11px;color:#64748b;">${sk.kecamatan || "-"}</div></td>
+          <td><span class="badge ${sk.jenjang==='SD'?'badge-blue':'badge-yellow'}">${sk.jenjang || "SMP"}</span></td>
+          <td>${sk.nama_kepala_sekolah || "-"}</td>
+          <td>${sk.siswa}</td>
+          <td>${sk.H}</td>
+          <td>${sk.S} / ${sk.I} / ${sk.A}</td>
+          <td>${libur ? '<span class="badge badge-yellow">Libur</span>' : `<strong>${sk.pct_hadir}%</strong>`}</td>
+          <td>${sk.jurnal}</td>
+          <td><span class="badge ${okPerf?'badge-green':'badge-yellow'}">${okPerf ? 'Optimal' : 'Pantau'}</span></td>
+        </tr>`;
+      }).join("") || `<tr><td colspan="10" style="text-align:center;color:#64748b;">Belum ada sekolah terdaftar pada kecamatan "${data.wilayah_kecamatan}". Pastikan kolom Kecamatan pada profil sekolah sudah diisi.</td></tr>`;
+
+      renderChartPgw("hadir", "chartPgwHadir", {
+        type: "bar",
+        data: { labels, datasets: [{ label: "% Hadir", data: vHadir, backgroundColor: cHadir, borderRadius: 6 }] },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100 } }, plugins: { legend: { display: false } } }
+      });
+      renderChartPgw("jurnal", "chartPgwJurnal", {
+        type: "bar",
+        data: { labels, datasets: [{ label: "Jurnal Bulan Ini", data: vJur, backgroundColor: "#facc15", borderColor: "#09090b", borderWidth: 1, borderRadius: 6 }] },
+        options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } }, plugins: { legend: { display: false } } }
+      });
+
+      renderTabelSupervisiPgw();
+    }
+
+    function renderTabelSupervisiPgw() {
+      const q = (document.getElementById("pgwCariGuru")?.value || "").trim().toLowerCase();
+      const list = (PGW.data?.pendidik_list || []).filter(g => !q || `${g.nama_sekolah} ${g.nama_lengkap} ${g.mapel_pengampu}`.toLowerCase().includes(q));
+      document.getElementById("tbPgwSupervisi").innerHTML = list.map(g => `<tr>
+        <td><strong>${g.nama_sekolah}</strong></td>
+        <td>${g.nama_lengkap}</td>
+        <td>${g.nip || "-"}</td>
+        <td>${g.peran_guru || "Guru"} ${g.mapel_pengampu ? "• " + g.mapel_pengampu : ""}</td>
+        <td>${g.kelas_pengampu || "-"}</td>
+        <td><a href="supervisi.html?guru=${encodeURIComponent(g.id)}" target="_blank" class="btn btn-yellow btn-sm">Buka Meja Supervisi &rarr;</a></td>
+      </tr>`).join("") || `<tr><td colspan="6" style="text-align:center;color:#64748b;">Belum ada data pendidik pada wilayah ini.</td></tr>`;
+    }
+
+    function renderKalenderPgw() {
+      const ym = document.getElementById("pgwKalBulan")?.value || window.todayISO().slice(0, 7);
+      window.renderKalenderPendidikan("pgwKalWrap", PGW.data?.kalender_global || [], ym, {});
+    }
+
+    function exportExcelPengawas() {
+      if (!PGW.data?.sekolah_list?.length) return alert("Tidak ada data untuk diekspor.");
+      const rows = PGW.data.sekolah_list.map(sk => ({
+        NPSN: sk.npsn, Sekolah: sk.nama_sekolah, Jenjang: sk.jenjang, Kecamatan: sk.kecamatan,
+        Kepala_Sekolah: sk.nama_kepala_sekolah || "-", Siswa_Aktif: sk.siswa,
+        Hadir: sk.H, Sakit: sk.S, Izin: sk.I, Alpa: sk.A, Persen_Hadir: sk.pct_hadir + "%", Jurnal_Bulan: sk.jurnal
+      }));
+      window.exportToXlsx(`Monitoring_Pengawas_${(PGW.data.wilayah_kecamatan||"Kecamatan").replace(/\s+/g,"_")}_${PGW.data.tanggal}.xlsx`, { Rekap_Kecamatan: rows });
+    }
+
+    function cetakLaporanPengawas() {
+      if (!PGW.data) return;
+      const rows = (PGW.data.sekolah_list || []).map((sk, i) => `<tr>
+        <td style="text-align:center;">${i+1}</td><td>${sk.npsn}</td><td>${sk.nama_sekolah}</td>
+        <td style="text-align:center;">${sk.jenjang}</td><td style="text-align:center;">${sk.siswa}</td>
+        <td style="text-align:center;">${sk.H}</td><td style="text-align:center;">${sk.pct_hadir}%</td>
+        <td style="text-align:center;">${sk.jurnal}</td></tr>`).join("");
+      window.cetakDokumenResmi({
+        sekolah: { nama_sekolah: "PENGAWASAN SATUAN PENDIDIKAN — " + (PGW.data.wilayah_kecamatan || ""), kabupaten: "SAPA SISWA", kecamatan: PGW.data.wilayah_kecamatan || "" },
+        profil: PGW.profil,
+        judul: "LAPORAN MONITORING GLOBAL SEKOLAH PER KECAMATAN",
+        subJudul: `Tanggal Presensi: ${window.formatTanggalID(PGW.data.tanggal)} • Bulan Jurnal: ${PGW.data.bulan}`,
+        kontenHTML: `<table><thead><tr><th>No</th><th>NPSN</th><th>Nama Sekolah</th><th>Jenjang</th><th>Siswa</th><th>Hadir</th><th>% Hadir</th><th>Jurnal Bln</th></tr></thead><tbody>${rows}</tbody></table>`
+      });
+    }
+
+    document.getElementById("formAkunPgw").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const { data, error } = await window.sb.rpc("ubah_kredensial_sendiri", {
+        p_email_baru: document.getElementById("pgwNewEmail").value.trim(),
+        p_password_baru: document.getElementById("pgwNewPass").value
+      });
+      if (error || !data?.sukses) return alert(error?.message || data?.pesan || "Gagal memperbarui akun.");
+      alert(data.pesan);
+      document.getElementById("pgwNewEmail").value = "";
+      document.getElementById("pgwNewPass").value = "";
+    });
+
+    async function logoutPengawas() { await window.sb.auth.signOut(); window.location.href = "index.html"; }
+
+    async function initPengawas() {
+      const auth = await window.requireAuth(["pengawas", "superadmin"]);
+      if (!auth) return;
+      PGW.profil = auth.profil;
+      document.getElementById("pgwSub").textContent = `${PGW.profil.nama_lengkap} • Wilayah: ${PGW.profil.wilayah_kecamatan || "Semua Kecamatan"}`;
+      document.getElementById("pgwEmailNow").textContent = PGW.profil.email || "-";
+      document.getElementById("pgwTgl").value = window.todayISO();
+      document.getElementById("pgwBln").value = window.todayISO().slice(0, 7);
+      document.getElementById("pgwKalBulan").value = window.todayISO().slice(0, 7);
+      await loadMonitoringPengawas();
+    }
+    initPengawas();
+  </script>
+</body>
+</html>

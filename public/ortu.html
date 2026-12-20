@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Portal Orang Tua</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.4" />
-  <script src="assets/cf-client.js?v=3.4"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.5" />
+  <script src="assets/cf-client.js?v=3.5"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.4"></script>
+  <script src="assets/app-core.js?v=3.5"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -129,6 +129,13 @@
         </table>
       </div>
     </div>
+        <div class="card">
+      <div class="card-header">
+        <div class="card-title">Kabar &amp; Berita Sekolah (Publik &amp; Internal)</div>
+        <a href="berita.html" target="_blank" class="btn btn-yellow btn-sm">Semua Berita &rarr;</a>
+      </div>
+      <div id="ortuBeritaWrap" class="hot-news-strip"></div>
+    </div>
     <div class="card">
       <div class="card-header">
         <div class="card-title">Kalender Pendidikan &amp; Agenda Sekolah</div>
@@ -143,6 +150,20 @@
     <a href="terms.html" style="color:#09090b;font-weight:700;text-decoration:none;margin:0 6px;">Syarat &amp; Ketentuan</a> &bull;
     <a href="privacy.html" style="color:#09090b;font-weight:700;text-decoration:none;margin:0 6px;">Kebijakan Privasi</a>
   </footer>
+
+  
+  <div id="modalBacaBeritaOrtu" class="modal-backdrop hidden" onclick="if(event.target===this) this.classList.add('hidden')">
+    <div class="modal-box" style="max-width:680px;max-height:85vh;overflow-y:auto;">
+      <div class="flex-between" style="margin-bottom:10px;">
+        <span id="mboBadge" class="badge badge-yellow">Berita</span>
+        <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('modalBacaBeritaOrtu').classList.add('hidden')">Tutup</button>
+      </div>
+      <div id="mboImgWrap" style="margin-bottom:10px;"></div>
+      <h3 id="mboJudul" style="margin:0 0 6px;color:#09090b;"></h3>
+      <div id="mboMeta" style="font-size:12px;color:#64748b;margin-bottom:12px;"></div>
+      <div id="mboIsi" style="font-size:14px;line-height:1.75;color:#1e293b;white-space:pre-line;"></div>
+    </div>
+  </div>
 
   <!-- MODAL GANTI PIN WALI SISWA (v8.1) -->
   <div id="modalGantiPin" class="modal-backdrop hidden">
@@ -281,6 +302,7 @@
       const kalBln = document.getElementById("ortuKalBulan");
       if (kalBln && !kalBln.value) kalBln.value = window.todayISO().slice(0, 7);
       renderKalenderOrtu();
+        renderBeritaOrtu(data.berita || []);
 
       const pres = Array.isArray(d.presensi) ? d.presensi : [];
       const todayIso = window.todayISO();
@@ -394,6 +416,41 @@
         <td><strong>${p.waktu_masuk || "-"}</strong></td><td>${p.keterangan || p.sumber_input || "-"}</td></tr>`).join("") : `<tr><td colspan="5" style="text-align:center;color:#64748b;">Tidak ada data presensi pada periode ini.</td></tr>`;
 
       window.renderPaginationBar("ortuPresensiPagination", filtered.length, window.ORTU_PRES_PAGE, ORTU_PAGE_SIZE, "renderOrtuPresensiPaginated");
+    }
+
+    
+    let ORTU_BERITA = [];
+    function renderBeritaOrtu(list) {
+      ORTU_BERITA = Array.isArray(list) ? list : [];
+      const wrap = document.getElementById("ortuBeritaWrap");
+      if (!wrap) return;
+      if (!ORTU_BERITA.length) {
+        wrap.innerHTML = `<p style="color:#64748b;font-size:13px;">Belum ada kabar atau berita sekolah terbaru.</p>`;
+        return;
+      }
+      const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+      wrap.innerHTML = ORTU_BERITA.slice(0, 6).map((b, i) => `
+        <a href="javascript:void(0)" class="news-card" onclick="bukaBeritaOrtu(${i})">
+          ${b.foto_url ? `<img src="${esc(b.foto_url)}" class="news-card-img" alt="${esc(b.judul)}" />` : `<div class="news-card-placeholder"><strong>${esc(b.kategori)}</strong></div>`}
+          <div class="news-card-body">
+            <div class="flex" style="gap:5px;flex-wrap:wrap;margin-bottom:3px;">
+              <span class="badge ${b.visibilitas==='internal'?'badge-blue':'badge-yellow'}">${b.visibilitas==='internal'?'Internal Sekolah':esc(b.kategori)}</span>
+            </div>
+            ${b.nama_siswa_prestasi ? `<div class="prestasi-pill">&#9733; ${esc(b.nama_siswa_prestasi)}</div>` : ''}
+            <div class="news-card-title">${esc(b.judul)}</div>
+            <div class="news-card-excerpt">${esc(b.ringkasan || "")}</div>
+            <div style="font-size:11px;color:#64748b;">${window.formatTanggalID(b.created_at)}</div>
+          </div>
+        </a>`).join("");
+    }
+    function bukaBeritaOrtu(idx) {
+      const b = ORTU_BERITA[idx]; if (!b) return;
+      document.getElementById("mboBadge").textContent = (b.visibilitas === "internal" ? "Internal Sekolah • " : "") + (b.kategori || "Berita");
+      document.getElementById("mboJudul").textContent = b.judul || "";
+      document.getElementById("mboMeta").textContent = `${b.nama_sekolah || "Sekolah"} • ${window.formatTanggalID(b.created_at)} • Oleh ${b.penulis_nama || "Redaksi"}`;
+      document.getElementById("mboImgWrap").innerHTML = b.foto_url ? `<img src="${b.foto_url}" style="width:100%;max-height:260px;object-fit:cover;border-radius:12px;" />` : "";
+      document.getElementById("mboIsi").textContent = b.isi || "";
+      document.getElementById("modalBacaBeritaOrtu").classList.remove("hidden");
     }
 
     function renderKalenderOrtu() {
