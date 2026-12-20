@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Dashboard Super Admin Pusat</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.1" />
-  <script src="assets/cf-client.js?v=3.1"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.2" />
+  <script src="assets/cf-client.js?v=3.2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.1"></script>
+  <script src="assets/app-core.js?v=3.2"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -617,11 +617,9 @@
 
     async function loadSemuaDataSuperAdmin() {
       const today = window.todayISO(), bulan = today.slice(0, 7);
-      const [{ data: sekolahs }, { data: siswas }, { data: presToday }, { data: jurBulan }, { data: admins }, { data: atps }, { data: arsips }, { data: pengumumans }, { data: sys }, { data: liburTodayAll }] = await Promise.all([
+      const [{ data: sekolahs }, { data: ringkasDash }, { data: admins }, { data: atps }, { data: arsips }, { data: pengumumans }, { data: sys }, { data: liburTodayAll }] = await Promise.all([
         window.sb.from("sekolah").select("*").order("nama_sekolah"),
-        window.sb.from("siswa").select("id, sekolah_id, status").eq("status", "AKTIF"),
-        window.sb.from("presensi").select("id, sekolah_id, status").eq("tanggal", today).eq("mapel", "Tematik"),
-        window.sb.from("jurnal_mengajar").select("id, sekolah_id").gte("tanggal", bulan+"-01"),
+        window.sb.rpc("superadmin_dashboard_ringkas", { p_tanggal: today, p_bulan: bulan }),
         window.sb.from("profil_pengguna").select("*, sekolah(nama_sekolah)").eq("role", "admin").order("created_at", { ascending: false }),
         window.fetchAllRows(() => window.sb.from("master_atp").select("*").is("guru_id", null).eq("sumber_mode", "global").order("urutan", { ascending: true }).order("created_at", { ascending: true }).order("id", { ascending: true })).then(data => ({ data: window.sortMasterMateri(data) })),
         window.sb.from("arsip_tahunan").select("id, created_at, tahun_ajaran, tipe_arsip, ringkasan, sekolah(nama_sekolah)").order("created_at", { ascending: false }),
@@ -644,23 +642,26 @@
       }
 
       SA.sekolahList = sekolahs || [];
-      const sList = siswas || [], pList = presToday || [], jList = jurBulan || [];
-      const totHadirAll = pList.filter(p => p.status === "H").length;
-      const totSakitAll = pList.filter(p => p.status === "S").length;
-      const totIzinAll = pList.filter(p => p.status === "I").length;
-      const totAlpaAll = pList.filter(p => p.status === "A").length;
-      const belumAbsen = Math.max(0, sList.length - pList.length);
+      const dashTotals = ringkasDash?.totals || { siswa: 0, H: 0, S: 0, I: 0, A: 0, pres_total: 0 };
+      const dashPerSek = ringkasDash?.per_sekolah || {};
+      const totSiswaAll = Number(dashTotals.siswa) || 0;
+      const totHadirAll = Number(dashTotals.H) || 0;
+      const totSakitAll = Number(dashTotals.S) || 0;
+      const totIzinAll = Number(dashTotals.I) || 0;
+      const totAlpaAll = Number(dashTotals.A) || 0;
+      const belumAbsen = Math.max(0, totSiswaAll - (Number(dashTotals.pres_total) || 0));
 
       document.getElementById("saTotSekolah").textContent = SA.sekolahList.filter(x => x.status_aktif).length;
-      document.getElementById("saTotSiswa").textContent = sList.length;
-      document.getElementById("saPctHadir").textContent = (sList.length ? Math.round((totHadirAll / sList.length) * 100) : 0) + "%";
-      document.getElementById("saTotHadirSub").textContent = `${totHadirAll}/${sList.length} hadir`;
+      document.getElementById("saTotSiswa").textContent = totSiswaAll;
+      document.getElementById("saPctHadir").textContent = (totSiswaAll ? Math.round((totHadirAll / totSiswaAll) * 100) : 0) + "%";
+      document.getElementById("saTotHadirSub").textContent = `${totHadirAll}/${totSiswaAll} hadir`;
 
       const labelsS = [], valsHadir = [], colsHadir = [], valsJur = [], alerts = []; let lowPerfCount = 0;
       document.getElementById("tbSaMonitoring").innerHTML = SA.sekolahList.map(sk => {
-        const tot = sList.filter(x => x.sekolah_id === sk.id).length;
-        const h = pList.filter(x => x.sekolah_id === sk.id && x.status === "H").length;
-        const j = jList.filter(x => x.sekolah_id === sk.id).length;
+        const agg = dashPerSek[sk.id] || { siswa: 0, H: 0, jurnal: 0 };
+        const tot = Number(agg.siswa) || 0;
+        const h = Number(agg.H) || 0;
+        const j = Number(agg.jurnal) || 0;
         const pct = tot ? Math.round((h / tot) * 100) : 0;
         const isMingguToday = window.isHariMingguISO(today);
         const libSek = liburTodayList.find(l => l.sekolah_id === sk.id);

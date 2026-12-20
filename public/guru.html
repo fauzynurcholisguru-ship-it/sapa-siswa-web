@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Dashboard Pendidik</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.1" />
-  <script src="assets/cf-client.js?v=3.1"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.2" />
+  <script src="assets/cf-client.js?v=3.2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.1"></script>
+  <script src="assets/app-core.js?v=3.2"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -745,7 +745,7 @@
               <div class="flex" style="gap:6px;flex-wrap:wrap;align-items:center;">
                 <select id="cbtPilihSesiPengawas" class="input" style="width:230px;min-height:36px;padding:4px 8px;" onchange="loadDashboardPengawasCbt()"></select>
                 <label style="display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;cursor:pointer;">
-                  <input type="checkbox" id="chkAutoRefreshPengawas" style="width:auto;min-height:auto;" onchange="toggleAutoRefreshPengawas()" /> Auto 15dtk
+                  <input type="checkbox" id="chkAutoRefreshPengawas" style="width:auto;min-height:auto;" onchange="toggleAutoRefreshPengawas()" /> Auto 60dtk
                 </label>
                 <button type="button" class="btn btn-yellow btn-sm" onclick="loadDashboardPengawasCbt()">Refresh</button>
               </div>
@@ -3355,7 +3355,7 @@ Kembalikan JSON valid:
     }
 
     async function loadBankSoalCbt() {
-      const { data, error } = await window.sb.from("cbt_bank_soal").select("*").order("updated_at", { ascending: false });
+      const { data, error } = await window.sb.from("cbt_bank_soal").select("id, sekolah_id, guru_id, nama_paket, mata_pelajaran, kelas, kategori, tahun_ajaran_asal, mode_arab, bagikan_ke_sekolah, jumlah_soal, updated_at").order("updated_at", { ascending: false });
       if (error) return;
       CBT_BANK_LIST = data || [];
       renderBankSoalCbt();
@@ -3381,7 +3381,7 @@ Kembalikan JSON valid:
           <div>
             <strong>${b.nama_paket}</strong>
             <span class="badge badge-yellow" style="margin-left:5px;">${b.kategori || "UH"}</span>
-            <span class="badge badge-blue" style="margin-left:4px;">${(b.soal_json||[]).length} Soal</span>
+            <span class="badge badge-blue" style="margin-left:4px;">${b.jumlah_soal ?? (b.soal_json||[]).length} Soal</span>
             ${b.mode_arab ? '<span class="badge badge-green" style="margin-left:4px;">Arab</span>' : ''}
             <div style="font-size:12px;color:#64748b;margin-top:2px;">${b.mata_pelajaran} • Kelas ${b.kelas} • TA Asal: ${b.tahun_ajaran_asal || "-"}</div>
           </div>
@@ -3395,9 +3395,16 @@ Kembalikan JSON valid:
       }).join("") || `<p style="color:#64748b;font-size:13px;">Belum ada paket di Bank Soal sesuai filter.</p>`;
     }
 
-    function muatBankSoalKeEditor(bankId, modeEditBank) {
+    async function muatBankSoalKeEditor(bankId, modeEditBank) {
       const b = CBT_BANK_LIST.find(x => x.id === bankId);
       if (!b) return;
+      let soalData = b.soal_json;
+      if (!Array.isArray(soalData)) {
+        const { data, error } = await window.sb.from("cbt_bank_soal").select("soal_json").eq("id", bankId).single();
+        if (error) return alert("Gagal memuat butir soal dari Bank Soal: " + error.message);
+        soalData = data?.soal_json || [];
+        b.soal_json = soalData;
+      }
       CBT_EDIT_ID = null;
       CBT_BANK_EDIT_ID = modeEditBank ? b.id : null;
       document.getElementById("cbtJudul").value = b.nama_paket;
@@ -3407,7 +3414,7 @@ Kembalikan JSON valid:
       document.getElementById("cbtKelas").value = b.kelas || STATE.kelasAktif || "7A";
       document.getElementById("cbtModeArab").checked = !!b.mode_arab;
       document.getElementById("cbtBagikanBank").checked = !!b.bagikan_ke_sekolah;
-      CBT_SOAL = Array.isArray(b.soal_json) ? JSON.parse(JSON.stringify(b.soal_json)) : [];
+      CBT_SOAL = Array.isArray(soalData) ? JSON.parse(JSON.stringify(soalData)) : [];
       renderSoalCbtEditor(); if (window.GDriveOAuth) window.GDriveOAuth.syncUi();
       switchCbtSub("editor");
     }
@@ -3418,8 +3425,13 @@ Kembalikan JSON valid:
       await loadBankSoalCbt();
     }
 
-    function eksporBankSoalJson(bankId) {
+    async function eksporBankSoalJson(bankId) {
       const b = CBT_BANK_LIST.find(x => x.id === bankId); if (!b) return;
+      if (!Array.isArray(b.soal_json)) {
+        const { data, error } = await window.sb.from("cbt_bank_soal").select("soal_json").eq("id", bankId).single();
+        if (error) return alert("Gagal memuat isi Bank Soal: " + error.message);
+        b.soal_json = data?.soal_json || [];
+      }
       const blob = new Blob([JSON.stringify(b, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a"); a.href = url; a.download = `BankSoal_${b.nama_paket.replace(/[^a-zA-Z0-9]+/g, "_")}.json`; a.click();
@@ -3490,7 +3502,7 @@ Kembalikan JSON valid:
     }
 
     async function loadCbtPaketGuru(populateHasilDropdown = false, populatePengawasDropdown = false) {
-      const { data } = await window.sb.from("cbt_paket_ujian").select("*").eq("guru_id", STATE.profil.id).order("created_at", { ascending: false });
+      const { data } = await window.sb.from("cbt_paket_ujian").select("id, sekolah_id, guru_id, kode_ujian, judul_ujian, mata_pelajaran, kategori, kelas, durasi_menit, pin_pengawas, acak_soal, acak_opsi, tampilkan_nilai, nilai_dirilis, mode_arab, versi_paket, tahun_ajaran, status, jumlah_soal, created_at").eq("guru_id", STATE.profil.id).order("created_at", { ascending: false });
       const list = data || [];
       window._CBT_PAKETS = list;
 
@@ -3502,7 +3514,7 @@ Kembalikan JSON valid:
               <strong>${p.judul_ujian}</strong>
               <span class="badge badge-yellow" style="margin-left:5px;">Kode: ${p.kode_ujian}</span>
               <span class="badge ${p.status==='aktif'?'badge-green':'badge-blue'}" style="margin-left:4px;">${p.status.toUpperCase()} • v${p.versi_paket || 1}</span>
-              <div style="font-size:12px;color:#64748b;margin-top:2px;">${p.mata_pelajaran} (${p.kategori || "UH"}) • Kelas ${p.kelas} • ${(p.soal_json||[]).length} Soal • ${p.durasi_menit} Mnt • PIN: ${p.pin_pengawas}</div>
+              <div style="font-size:12px;color:#64748b;margin-top:2px;">${p.mata_pelajaran} (${p.kategori || "UH"}) • Kelas ${p.kelas} • ${p.jumlah_soal ?? (p.soal_json||[]).length} Soal • ${p.durasi_menit} Mnt • PIN: ${p.pin_pengawas}</div>
             </div>
             <div class="flex" style="gap:6px;flex-wrap:wrap;">
               <button type="button" class="btn btn-blue btn-sm" onclick="bukaHasilCbt('${p.id}')">Hasil &amp; Reset</button>
@@ -3546,8 +3558,15 @@ Kembalikan JSON valid:
       if (CBT_HASIL_PAKET && CBT_HASIL_PAKET.id === paketId) await lihatHasilCbt(paketId);
     }
 
-    function editPaketCbt(id) {
+    async function editPaketCbt(id) {
       const p = (window._CBT_PAKETS || []).find(x => x.id === id); if (!p) return;
+      let soalData = p.soal_json;
+      if (!Array.isArray(soalData)) {
+        const { data, error } = await window.sb.from("cbt_paket_ujian").select("soal_json").eq("id", id).single();
+        if (error) return alert("Gagal memuat isi soal paket: " + error.message);
+        soalData = data?.soal_json || [];
+        p.soal_json = soalData;
+      }
       CBT_EDIT_ID = p.id; CBT_BANK_EDIT_ID = null;
       document.getElementById("cbtJudul").value = p.judul_ujian;
       document.getElementById("cbtKode").value = p.kode_ujian;
@@ -3560,7 +3579,7 @@ Kembalikan JSON valid:
       document.getElementById("cbtAcakSoal").checked = !!p.acak_soal;
       if (document.getElementById("cbtAcakOpsi")) document.getElementById("cbtAcakOpsi").checked = !!p.acak_opsi;
       document.getElementById("cbtTampilNilai").checked = !!p.tampilkan_nilai;
-      CBT_SOAL = Array.isArray(p.soal_json) ? JSON.parse(JSON.stringify(p.soal_json)) : [];
+      CBT_SOAL = Array.isArray(soalData) ? JSON.parse(JSON.stringify(soalData)) : [];
       renderSoalCbtEditor(); if (window.GDriveOAuth) window.GDriveOAuth.syncUi();
       switchCbtSub("editor");
     }
@@ -3592,7 +3611,7 @@ Kembalikan JSON valid:
     async function lihatHasilCbt(paketId) {
       const paket = (window._CBT_PAKETS || []).find(x => x.id === paketId) || { id: paketId, judul_ujian: "Ujian", mata_pelajaran: "" };
       CBT_HASIL_PAKET = paket;
-      const { data } = await window.sb.from("cbt_hasil_ujian").select("*").eq("paket_id", paketId).order("skor", { ascending: false });
+      const { data } = await window.sb.from("cbt_hasil_ujian").select("id, paket_id, nisn, nama_siswa, kelas, skor, jumlah_benar, jumlah_salah, total_soal, pelanggaran_keluar, mode_offline_valid, catatan_guru, waktu_selesai").eq("paket_id", paketId).order("skor", { ascending: false });
       CBT_HASIL_CURRENT = data || [];
       document.getElementById("cbtHasilTitle").textContent = `Hasil: ${paket.judul_ujian} (${CBT_HASIL_CURRENT.length} Siswa)`;
       document.getElementById("cbtPushLegerBar").classList.toggle("hidden", CBT_HASIL_CURRENT.length === 0);
@@ -3794,9 +3813,14 @@ Kembalikan JSON valid:
       });
     }
 
-    function cetakPaketCbtById(paketId, withKunci) {
+    async function cetakPaketCbtById(paketId, withKunci) {
       const p = (window._CBT_PAKETS || []).find(x => x.id === paketId);
       if (!p) return alert("Paket tidak ditemukan.");
+      if (!Array.isArray(p.soal_json)) {
+        const { data, error } = await window.sb.from("cbt_paket_ujian").select("soal_json").eq("id", paketId).single();
+        if (error) return alert("Gagal memuat soal untuk dicetak: " + error.message);
+        p.soal_json = data?.soal_json || [];
+      }
       const meta = {
         judul: p.judul_ujian, mapel: p.mata_pelajaran, kelas: p.kelas,
         kategori: p.kategori || "UH", durasi: p.durasi_menit, mode_arab: !!p.mode_arab
@@ -3923,10 +3947,12 @@ WAJIB kembalikan HANYA JSON valid:
       clearInterval(PENGAWAS_TIMER); PENGAWAS_TIMER = null;
       if (document.getElementById("chkAutoRefreshPengawas")?.checked) {
         PENGAWAS_TIMER = setInterval(() => {
-          if (!document.getElementById("cbtSub-pengawas")?.classList.contains("hidden")) {
+          const isMainOpen = !document.getElementById("tab-cbt")?.classList.contains("hidden");
+          const isSubOpen = !document.getElementById("cbtSub-pengawas")?.classList.contains("hidden");
+          if (!document.hidden && isMainOpen && isSubOpen) {
             loadDashboardPengawasCbt();
           }
-        }, 15000);
+        }, 60000);
       }
     }
 

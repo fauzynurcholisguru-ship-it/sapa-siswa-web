@@ -117,6 +117,85 @@ function nowWibDateTime() {
   };
 }
 
+
+// --- v3.2: NORMALISASI DATA WRITE AGAR INDEX D1 TERPAKAI 100% (ZERO FULL TABLE SCAN) ---
+function normalizeRecordForIndex(table, item) {
+  if (!item || typeof item !== "object") return item;
+  const out = { ...item };
+  if (table === "siswa") {
+    if (out.nisn !== undefined && out.nisn !== null) out.nisn = String(out.nisn).trim().toUpperCase();
+    if (out.nipd !== undefined && out.nipd !== null) out.nipd = String(out.nipd).trim().toUpperCase();
+    if (out.uid_rfid !== undefined) {
+      const u = String(out.uid_rfid || "").trim().toUpperCase();
+      out.uid_rfid = u || null;
+    }
+    if (out.pin_ortu !== undefined) {
+      const p = String(out.pin_ortu || "").trim();
+      out.pin_ortu = p || "123456";
+    }
+    if (out.kelas !== undefined && out.kelas !== null) out.kelas = String(out.kelas).trim().toUpperCase();
+  } else if (table === "profil_pengguna") {
+    if (out.email !== undefined && out.email !== null) out.email = String(out.email).trim().toLowerCase();
+    if (out.wali_kelas_rombel !== undefined && out.wali_kelas_rombel !== null) {
+      out.wali_kelas_rombel = String(out.wali_kelas_rombel).trim().toUpperCase();
+    }
+  } else if (table === "sekolah") {
+    if (out.npsn !== undefined && out.npsn !== null) out.npsn = String(out.npsn).trim();
+  } else if (table === "cbt_paket_ujian") {
+    if (out.kode_ujian !== undefined && out.kode_ujian !== null) out.kode_ujian = String(out.kode_ujian).trim().toUpperCase();
+    if (out.soal_json !== undefined) {
+      const arr = Array.isArray(out.soal_json) ? out.soal_json : (() => { try { return JSON.parse(out.soal_json || "[]"); } catch { return []; } })();
+      out.jumlah_soal = Array.isArray(arr) ? arr.length : 0;
+    }
+  } else if (table === "cbt_bank_soal") {
+    if (out.soal_json !== undefined) {
+      const arr = Array.isArray(out.soal_json) ? out.soal_json : (() => { try { return JSON.parse(out.soal_json || "[]"); } catch { return []; } })();
+      out.jumlah_soal = Array.isArray(arr) ? arr.length : 0;
+    }
+  } else if (table === "cbt_hasil_ujian" || table === "cbt_peserta_status") {
+    if (out.nisn !== undefined && out.nisn !== null) out.nisn = String(out.nisn).trim().toUpperCase();
+  }
+  return out;
+}
+
+// --- v3.2: COLUMN PROJECTION UNTUK handleDb (HEMAT BANDWIDTH & MEMORI WORKER) ---
+function parseSelectColumns(selStr) {
+  const s = String(selStr || "*").trim();
+  if (!s || s === "*") return "*";
+  // Hapus relasi bersarang seperti "sekolah(nama_sekolah)" untuk ambil kolom tabel utama saja
+  const stripped = s.replace(/[a-zA-Z0-9_]+\s*\([^)]*\)/g, "");
+  const parts = stripped.split(",").map(x => x.trim()).filter(Boolean);
+  if (!parts.length || parts.includes("*")) return "*";
+  const cols = new Set();
+  for (const p of parts) {
+    if (/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(p)) cols.add(p);
+  }
+  // Pastikan FK untuk hydrateRelations ikut terambil jika diminta relasinya
+  if (/\bsekolah\s*\(/.test(s)) cols.add("sekolah_id");
+  if (/\bsiswa\s*\(/.test(s)) cols.add("siswa_id");
+  if (/\bprofil_pengguna\s*\(/.test(s)) cols.add("guru_id");
+  return cols.size ? Array.from(cols).join(", ") : "*";
+}
+
+// --- v3.2: INDEXED LOOKUP SISWA (CEK NISN DULU VIA idx_siswa_nisn, FALLBACK NIPD VIA idx_siswa_nipd) ---
+async function findActiveSiswaByKey(env, keyUpper, pinTrim, withSekolah = false) {
+  const k = String(keyUpper || "").trim().toUpperCase();
+  if (!k) return null;
+  const selectSql = withSekolah
+    ? "SELECT s.*, sk.nama_sekolah, sk.jenjang FROM siswa s JOIN sekolah sk ON sk.id = s.sekolah_id"
+    : "SELECT * FROM siswa s";
+  let row = await env.DB.prepare(`${selectSql} WHERE s.nisn = ? AND s.status = 'AKTIF' LIMIT 1`).bind(k).first();
+  if (!row) {
+    row = await env.DB.prepare(`${selectSql} WHERE s.nipd = ? AND s.status = 'AKTIF' LIMIT 1`).bind(k).first();
+  }
+  if (!row) return null;
+  if (pinTrim !== null && pinTrim !== undefined) {
+    const storedPin = String(row.pin_ortu || "123456").trim();
+    if (storedPin !== String(pinTrim).trim()) return null;
+  }
+  return row;
+}
+
 function sanitizeIdent(name) {
   if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(name)) throw new Error("Identifier tidak valid: " + name);
   return name;
@@ -264,7 +343,8 @@ export async function onRequest(context) {
     // ------------------------------------------------------------------------
     if (route === "auth/signin") {
       const { email, password } = await request.json();
-      const row = await env.DB.prepare("SELECT * FROM profil_pengguna WHERE LOWER(email) = LOWER(?)").bind(String(email || "").trim()).first();
+      const emailClean = String(email || "").trim().toLowerCase();
+      const row = await env.DB.prepare("SELECT * FROM profil_pengguna WHERE email = ? LIMIT 1").bind(emailClean).first();
       if (!row) return jsonRes({ error: { message: "Email atau password salah." } }, 401);
       const valid = await verifyPassword(String(password || ""), row.password_hash);
       if (!valid) return jsonRes({ error: { message: "Email atau password salah." } }, 401);
@@ -281,7 +361,7 @@ export async function onRequest(context) {
       const meta = body.options?.data || {};
       if (!email || password.length < 6) return jsonRes({ error: { message: "Email wajib diisi & password minimal 6 karakter." } }, 400);
 
-      const exists = await env.DB.prepare("SELECT id FROM profil_pengguna WHERE LOWER(email) = ?").bind(email).first();
+      const exists = await env.DB.prepare("SELECT id FROM profil_pengguna WHERE email = ? LIMIT 1").bind(email).first();
       if (exists) return jsonRes({ error: { message: "Email sudah terdaftar." } }, 400);
 
       const caller = await getAuthUser(request, env);
@@ -430,7 +510,8 @@ async function handleDb(env, user, q) {
       return { data: null, count: row ? row.cnt : 0, error: null };
     }
 
-    let sql = `SELECT * FROM ${table}`;
+    const selCols = parseSelectColumns(q.select);
+    let sql = `SELECT ${selCols} FROM ${table}`;
     if (whereParts.length) sql += " WHERE " + whereParts.join(" AND ");
     if (Array.isArray(q.orders) && q.orders.length) {
       sql += " ORDER BY " + q.orders.map(o => `${sanitizeIdent(o.col)} ${o.ascending === false ? "DESC" : "ASC"}`).join(", ");
@@ -467,7 +548,7 @@ async function handleDb(env, user, q) {
 
     const stmts = [];
     for (const rawItem of items) {
-      const item = { ...rawItem };
+      const item = normalizeRecordForIndex(table, rawItem);
       if (!item.id && table !== "pengaturan_sistem" && table !== "scan_rfid_terakhir") {
         item.id = crypto.randomUUID();
       }
@@ -497,7 +578,7 @@ async function handleDb(env, user, q) {
   }
 
   if (action === "update") {
-    const item = { ...(q.payload || {}) };
+    const item = normalizeRecordForIndex(table, q.payload || {});
     // Kunci peran & role guru jika yg update bukan admin/superadmin
     if (table === "profil_pengguna" && !["admin", "superadmin"].includes(user.role)) {
       delete item.peran_guru;
@@ -625,7 +706,7 @@ async function handleRpc(env, user, name, p) {
     await env.DB.prepare("INSERT INTO scan_rfid_terakhir (id, uid, scanned_at) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET uid = excluded.uid, scanned_at = excluded.scanned_at")
       .bind(uid, nowWib.iso).run();
 
-    const siswa = await env.DB.prepare("SELECT * FROM siswa WHERE UPPER(TRIM(uid_rfid)) = ? AND status = 'AKTIF' LIMIT 1").bind(uid).first();
+    const siswa = await env.DB.prepare("SELECT id, sekolah_id, nama_siswa, kelas FROM siswa WHERE uid_rfid = ? AND status = 'AKTIF' LIMIT 1").bind(uid).first();
     if (!siswa) return { data: { sukses: false, judul: "Kartu Tidak Dikenal", pesan: "Kartu belum terdaftar", uid }, error: null };
 
     const sek = await env.DB.prepare("SELECT * FROM sekolah WHERE id = ?").bind(siswa.sekolah_id).first();
@@ -659,7 +740,7 @@ async function handleRpc(env, user, name, p) {
   if (name === "cek_data_anak") {
     const key = String(p.p_nisn || p.p_nipd || "").trim().toUpperCase();
     const pin = String(p.p_pin || "").trim();
-    const siswa = await env.DB.prepare("SELECT * FROM siswa WHERE (UPPER(TRIM(nisn)) = ? OR (TRIM(nipd) != '' AND UPPER(TRIM(nipd)) = ?)) AND TRIM(pin_ortu) = ? AND status = 'AKTIF' LIMIT 1").bind(key, key, pin).first();
+    const siswa = await findActiveSiswaByKey(env, key, pin, false);
     if (!siswa) return { data: { sukses: false, pesan: "NISN atau PIN tidak cocok. Silakan hubungi wali kelas." }, error: null };
 
     const sek = normRowOut(await env.DB.prepare("SELECT * FROM sekolah WHERE id = ?").bind(siswa.sekolah_id).first(), "sekolah");
@@ -689,7 +770,7 @@ async function handleRpc(env, user, name, p) {
     const pin = String(p.p_pin || "").trim();
     const st = String(p.p_status || "").trim().toUpperCase();
     if (!["S", "I"].includes(st)) return { data: { sukses: false, pesan: "Status hanya boleh S atau I." }, error: null };
-    const siswa = await env.DB.prepare("SELECT * FROM siswa WHERE (UPPER(TRIM(nisn)) = ? OR (TRIM(nipd) != '' AND UPPER(TRIM(nipd)) = ?)) AND TRIM(pin_ortu) = ? AND status = 'AKTIF' LIMIT 1").bind(key, key, pin).first();
+    const siswa = await findActiveSiswaByKey(env, key, pin, false);
     if (!siswa) return { data: { sukses: false, pesan: "Autentikasi orang tua tidak valid." }, error: null };
     const sek = await env.DB.prepare("SELECT kunci_absensi FROM sekolah WHERE id = ?").bind(siswa.sekolah_id).first();
     if (sek && sek.kunci_absensi === 1) return { data: { sukses: false, pesan: "Fitur absensi sekolah sedang dikunci Super Admin." }, error: null };
@@ -709,7 +790,7 @@ async function handleRpc(env, user, name, p) {
     const pinLama = String(p.p_pin_lama || "").trim();
     const pinBaru = String(p.p_pin_baru || "").trim();
     if (pinBaru.length < 4 || pinBaru.length > 10 || /\s/.test(pinBaru)) return { data: { sukses: false, pesan: "PIN baru harus 4–10 karakter tanpa spasi." }, error: null };
-    const siswa = await env.DB.prepare("SELECT id FROM siswa WHERE (UPPER(TRIM(nisn)) = ? OR UPPER(TRIM(nipd)) = ?) AND TRIM(pin_ortu) = ? AND status = 'AKTIF' LIMIT 1").bind(key, key, pinLama).first();
+    const siswa = await findActiveSiswaByKey(env, key, pinLama, false);
     if (!siswa) return { data: { sukses: false, pesan: "PIN lama tidak sesuai." }, error: null };
     await env.DB.prepare("UPDATE siswa SET pin_ortu = ? WHERE id = ?").bind(pinBaru, siswa.id).run();
     return { data: { sukses: true, pesan: "PIN Portal Wali Siswa berhasil diperbarui!", pin_baru: pinBaru }, error: null };
@@ -734,7 +815,7 @@ async function handleRpc(env, user, name, p) {
     const nisn = String(p.p_nisn || "").trim().toUpperCase();
     const pin = String(p.p_pin || "").trim();
     const isApk = !!p.p_is_apk;
-    const siswa = await env.DB.prepare("SELECT s.*, sk.nama_sekolah, sk.jenjang FROM siswa s JOIN sekolah sk ON sk.id = s.sekolah_id WHERE (UPPER(TRIM(s.nisn)) = ? OR (TRIM(s.nipd) != '' AND UPPER(TRIM(s.nipd)) = ?)) AND COALESCE(TRIM(s.pin_ortu), '123456') = ? AND s.status = 'AKTIF' LIMIT 1").bind(nisn, nisn, pin).first();
+    const siswa = await findActiveSiswaByKey(env, nisn, pin, true);
     if (!siswa) return { data: { ok: false, error: "NISN atau PIN tidak cocok." }, error: null };
     if (siswa.jenjang === "SD") return { data: { ok: false, error: "Fitur CBT Offline hanya diaktifkan untuk jenjang SMP / MTs." }, error: null };
 
@@ -751,26 +832,26 @@ async function handleRpc(env, user, name, p) {
       };
     }
 
-    const pakets = (await env.DB.prepare("SELECT * FROM cbt_paket_ujian WHERE sekolah_id = ? AND status IN ('aktif', 'selesai') ORDER BY created_at DESC").bind(siswa.sekolah_id).all()).results || [];
-    const hasils = (await env.DB.prepare("SELECT paket_id, skor, jumlah_benar, total_soal, catatan_guru, waktu_selesai FROM cbt_hasil_ujian WHERE UPPER(TRIM(nisn)) = ?").bind(siswa.nisn.toUpperCase()).all()).results || [];
+    // v3.2: Ambil metadata ringan TANPA soal_json + direct index pada nisn!
+    const pakets = (await env.DB.prepare("SELECT id, judul_ujian, mata_pelajaran, kategori, kelas, durasi_menit, status, versi_paket, mode_arab, tampilkan_nilai, nilai_dirilis, jumlah_soal FROM cbt_paket_ujian WHERE sekolah_id = ? AND status IN ('aktif', 'selesai') ORDER BY created_at DESC").bind(siswa.sekolah_id).all()).results || [];
+    const hasils = (await env.DB.prepare("SELECT paket_id, skor, jumlah_benar, total_soal, catatan_guru, waktu_selesai FROM cbt_hasil_ujian WHERE nisn = ?").bind(siswa.nisn).all()).results || [];
     const hMap = {}; hasils.forEach(h => hMap[h.paket_id] = h);
 
-    // Tampilkan paket yang status='aktif' (sesuai kelas) ATAU yang sudah pernah dikerjakan siswa (agar nilai rilis tetap terlihat meski sesi ditutup)
     const list = pakets.filter(pk => (pk.status === "aktif" && cbtKelasCocok(pk.kelas, siswa.kelas)) || !!hMap[pk.id]).map(pk => {
-      let soalArr = []; try { soalArr = JSON.parse(pk.soal_json || "[]"); } catch {}
       const h = hMap[pk.id];
       const dirilis = pk.nilai_dirilis === 1;
+      const jml = Number(pk.jumlah_soal) || 0;
       return {
         id: pk.id, judul_ujian: pk.judul_ujian, mata_pelajaran: pk.mata_pelajaran,
         kategori: pk.kategori || "UH", kelas: pk.kelas, durasi_menit: pk.durasi_menit,
         status_sesi: pk.status,
-        jumlah_soal: soalArr.length, versi_paket: pk.versi_paket || 1,
+        jumlah_soal: jml, versi_paket: pk.versi_paket || 1,
         mode_arab: pk.mode_arab === 1,
         sudah_kirim: !!h,
         nilai_dirilis: dirilis,
         skor: (h && dirilis) ? h.skor : null,
         jumlah_benar: (h && dirilis) ? h.jumlah_benar : null,
-        total_soal: (h && dirilis) ? h.total_soal : soalArr.length,
+        total_soal: (h && dirilis) ? h.total_soal : jml,
         catatan_guru: (h && dirilis) ? (h.catatan_guru || "") : ""
       };
     });
@@ -789,7 +870,7 @@ async function handleRpc(env, user, name, p) {
     const nisn = String(p.p_nisn || "").trim().toUpperCase();
     const pin = String(p.p_pin || "").trim();
     const isApk = !!p.p_is_apk;
-    const siswa = await env.DB.prepare("SELECT s.*, sk.nama_sekolah, sk.jenjang FROM siswa s JOIN sekolah sk ON sk.id = s.sekolah_id WHERE (UPPER(TRIM(s.nisn)) = ? OR UPPER(TRIM(s.nipd)) = ?) AND COALESCE(TRIM(s.pin_ortu), '123456') = ? AND s.status = 'AKTIF' LIMIT 1").bind(nisn, nisn, pin).first();
+    const siswa = await findActiveSiswaByKey(env, nisn, pin, true);
     if (!siswa) return { data: { ok: false, error: "Autentikasi siswa tidak valid." }, error: null };
     if (siswa.jenjang === "SD") return { data: { ok: false, error: "CBT khusus jenjang SMP / MTs." }, error: null };
     if (!isApk && siswa.izinkan_pwa !== 1) return { data: { ok: false, error: "Akun Anda wajib menggunakan APK CBT SAPA SISWA." }, error: null };
@@ -798,7 +879,7 @@ async function handleRpc(env, user, name, p) {
     if (!pk || pk.status !== "aktif") return { data: { ok: false, error: "Paket ujian tidak ditemukan atau sudah ditutup." }, error: null };
     if (!cbtKelasCocok(pk.kelas, siswa.kelas)) return { data: { ok: false, error: `Ujian khusus kelas ${pk.kelas}.` }, error: null };
 
-    const sudah = await env.DB.prepare("SELECT id, skor FROM cbt_hasil_ujian WHERE paket_id = ? AND UPPER(TRIM(nisn)) = ?").bind(pk.id, siswa.nisn.toUpperCase()).first();
+    const sudah = await env.DB.prepare("SELECT id, skor FROM cbt_hasil_ujian WHERE paket_id = ? AND nisn = ? LIMIT 1").bind(pk.id, siswa.nisn).first();
     if (sudah) return { data: { ok: false, error: "Anda sudah mengirim ujian ini sebelumnya." }, error: null };
 
     await env.DB.prepare(`
@@ -835,9 +916,9 @@ async function handleRpc(env, user, name, p) {
 
   if (name === "cbt_kirim_hasil_siswa") {
     const nisn = String(p.p_nisn || "").trim().toUpperCase();
-    const siswa = await env.DB.prepare("SELECT * FROM siswa WHERE UPPER(TRIM(nisn)) = ? LIMIT 1").bind(nisn).first();
+    const siswa = await env.DB.prepare("SELECT id, sekolah_id, nisn, nama_siswa, kelas FROM siswa WHERE nisn = ? LIMIT 1").bind(nisn).first();
     if (!siswa) return { data: { ok: false, error: "NISN tidak valid." }, error: null };
-    const pk = await env.DB.prepare("SELECT * FROM cbt_paket_ujian WHERE sekolah_id = ? AND UPPER(TRIM(kode_ujian)) = ? LIMIT 1").bind(siswa.sekolah_id, String(p.p_kode_ujian || "").trim().toUpperCase()).first();
+    const pk = await env.DB.prepare("SELECT id, soal_json, nilai_dirilis FROM cbt_paket_ujian WHERE sekolah_id = ? AND kode_ujian = ? LIMIT 1").bind(siswa.sekolah_id, String(p.p_kode_ujian || "").trim().toUpperCase()).first();
     if (!pk) return { data: { ok: false, error: "Paket ujian tidak ditemukan." }, error: null };
 
     let soalArr = []; try { soalArr = JSON.parse(pk.soal_json || "[]"); } catch {}
@@ -855,8 +936,8 @@ async function handleRpc(env, user, name, p) {
       p.p_waktu_mulai || nowWibDateTime().iso, p.p_waktu_selesai || nowWibDateTime().iso
     ).run();
 
-    await env.DB.prepare("UPDATE cbt_peserta_status SET status_peserta = 'selesai' WHERE paket_id = ? AND UPPER(TRIM(nisn)) = ?")
-      .bind(pk.id, siswa.nisn.toUpperCase()).run();
+    await env.DB.prepare("UPDATE cbt_peserta_status SET status_peserta = 'selesai' WHERE paket_id = ? AND nisn = ?")
+      .bind(pk.id, siswa.nisn).run();
 
     const dirilis = pk.nilai_dirilis === 1;
     return {
@@ -878,14 +959,23 @@ async function handleRpc(env, user, name, p) {
 
   // 6. CBT DASHBOARD PENGAWAS (Pantau progres per sesi: Belum Unduh, Sedang Ujian/Unduh, Selesai, Pelanggaran)
   if (name === "cbt_pengawas_monitor") {
-    const pk = await env.DB.prepare("SELECT * FROM cbt_paket_ujian WHERE id = ?").bind(p.p_paket_id).first();
+    // v3.2: Ambil metadata ringan tanpa soal_json & jawaban_json + filter kelas langsung di SQL
+    const pk = await env.DB.prepare("SELECT id, sekolah_id, judul_ujian, kode_ujian, pin_pengawas, mata_pelajaran, kelas, durasi_menit, status FROM cbt_paket_ujian WHERE id = ?").bind(p.p_paket_id).first();
     if (!pk) return { data: { ok: false, error: "Sesi ujian tidak ditemukan." }, error: null };
     if (user.role !== "superadmin" && pk.sekolah_id !== user.sekolah_id) return { data: { ok: false, error: "Akses ditolak." }, error: null };
 
-    const allSiswa = (await env.DB.prepare("SELECT id, nisn, nama_siswa, kelas FROM siswa WHERE sekolah_id = ? AND status = 'AKTIF' ORDER BY kelas, nama_siswa").bind(pk.sekolah_id).all()).results || [];
-    const targetSiswa = allSiswa.filter(s => cbtKelasCocok(pk.kelas, s.kelas));
-    const statuses = (await env.DB.prepare("SELECT * FROM cbt_peserta_status WHERE paket_id = ?").bind(pk.id).all()).results || [];
-    const hasils = (await env.DB.prepare("SELECT * FROM cbt_hasil_ujian WHERE paket_id = ?").bind(pk.id).all()).results || [];
+    const kelasTokens = String(pk.kelas || "").trim().toUpperCase().split(/[,;]+/).map(x => x.trim()).filter(Boolean);
+    const isExactRombelList = kelasTokens.length > 0 && kelasTokens.every(t => t !== "SEMUA" && t !== "ALL" && !/^\d+$/.test(t));
+    let targetSiswa = [];
+    if (isExactRombelList) {
+      const ph = kelasTokens.map(() => "?").join(",");
+      targetSiswa = (await env.DB.prepare(`SELECT id, nisn, nama_siswa, kelas FROM siswa WHERE sekolah_id = ? AND status = 'AKTIF' AND kelas IN (${ph}) ORDER BY kelas, nama_siswa`).bind(pk.sekolah_id, ...kelasTokens).all()).results || [];
+    } else {
+      const allSiswa = (await env.DB.prepare("SELECT id, nisn, nama_siswa, kelas FROM siswa WHERE sekolah_id = ? AND status = 'AKTIF' ORDER BY kelas, nama_siswa").bind(pk.sekolah_id).all()).results || [];
+      targetSiswa = allSiswa.filter(s => cbtKelasCocok(pk.kelas, s.kelas));
+    }
+    const statuses = (await env.DB.prepare("SELECT nisn, status_peserta, waktu_unduh FROM cbt_peserta_status WHERE paket_id = ?").bind(pk.id).all()).results || [];
+    const hasils = (await env.DB.prepare("SELECT id, nisn, skor, pelanggaran_keluar, mode_offline_valid, waktu_selesai FROM cbt_hasil_ujian WHERE paket_id = ?").bind(pk.id).all()).results || [];
 
     const stMap = {}; statuses.forEach(x => stMap[x.nisn.toUpperCase()] = x);
     const hMap = {}; hasils.forEach(x => hMap[x.nisn.toUpperCase()] = x);
@@ -928,7 +1018,7 @@ async function handleRpc(env, user, name, p) {
 
   // 7. Re-grade Paket CBT
   if (name === "cbt_regrade_paket") {
-    const pk = await env.DB.prepare("SELECT * FROM cbt_paket_ujian WHERE id = ?").bind(p.p_paket_id).first();
+    const pk = await env.DB.prepare("SELECT id, guru_id, judul_ujian, soal_json FROM cbt_paket_ujian WHERE id = ?").bind(p.p_paket_id).first();
     if (!pk) return { data: { ok: false, error: "Paket tidak ditemukan." }, error: null };
     if (!["superadmin", "admin"].includes(user.role) && pk.guru_id !== user.id) return { data: { ok: false, error: "Tidak diizinkan." }, error: null };
 
@@ -971,7 +1061,7 @@ async function handleRpc(env, user, name, p) {
     const passBaru = String(p.p_password_baru || "");
     if (!emailBaru && !passBaru) return { data: { sukses: false, pesan: "Isi email baru atau password baru." }, error: null };
     if (emailBaru) {
-      const dup = await env.DB.prepare("SELECT id FROM profil_pengguna WHERE LOWER(email) = ? AND id != ?").bind(emailBaru, user.id).first();
+      const dup = await env.DB.prepare("SELECT id FROM profil_pengguna WHERE email = ? AND id != ? LIMIT 1").bind(emailBaru, user.id).first();
       if (dup) return { data: { sukses: false, pesan: "Email sudah digunakan akun lain." }, error: null };
       await env.DB.prepare("UPDATE profil_pengguna SET email = ? WHERE id = ?").bind(emailBaru, user.id).run();
     }
@@ -991,7 +1081,7 @@ async function handleRpc(env, user, name, p) {
 
     const emailBaru = String(p.p_email_baru || "").trim().toLowerCase();
     if (emailBaru && emailBaru !== target.email.toLowerCase()) {
-      const dup = await env.DB.prepare("SELECT id FROM profil_pengguna WHERE LOWER(email) = ? AND id != ?").bind(emailBaru, target.id).first();
+      const dup = await env.DB.prepare("SELECT id FROM profil_pengguna WHERE email = ? AND id != ? LIMIT 1").bind(emailBaru, target.id).first();
       if (dup) return { data: { sukses: false, pesan: "Email sudah digunakan akun lain." }, error: null };
       await env.DB.prepare("UPDATE profil_pengguna SET email = ? WHERE id = ?").bind(emailBaru, target.id).run();
     }
@@ -1014,7 +1104,7 @@ async function handleRpc(env, user, name, p) {
       const pass = String(r.password || "").trim() || "abc12345";
       const rawRole = String(r.role || "").toLowerCase();
       if (!nama || !email) { gagal++; detail.push({ baris: i + 1, email, alasan: "Nama/email kosong" }); continue; }
-      const dup = await env.DB.prepare("SELECT id FROM profil_pengguna WHERE LOWER(email) = ?").bind(email).first();
+      const dup = await env.DB.prepare("SELECT id FROM profil_pengguna WHERE email = ? LIMIT 1").bind(email).first();
       if (dup) { gagal++; detail.push({ baris: i + 1, email, alasan: "Email sudah ada" }); continue; }
       const role = rawRole.includes("kepsek") || rawRole.includes("kepala") ? "kepsek" : "pendidik";
       const peran = role === "kepsek" ? "Kepala Sekolah" : (rawRole.includes("mapel") ? "Guru Mapel" : "Guru Kelas");
@@ -1029,7 +1119,7 @@ async function handleRpc(env, user, name, p) {
   // 9. Master Materi Hibrid, Mapel Guru Mapel, Mutasi, Arsip & Reset TA
   if (name === "get_mapel_guru_mapel_sekolah") {
     const klsClean = String(p.p_kelas || "").trim().toUpperCase();
-    const gList = (await env.DB.prepare("SELECT kelas_pengampu, mapel_pengampu FROM profil_pengguna WHERE sekolah_id = ? AND role = 'pendidik' AND peran_guru = 'Guru Mapel' AND status = 'Aktif' AND TRIM(mapel_pengampu) != ''").bind(user.sekolah_id).all()).results || [];
+    const gList = (await env.DB.prepare("SELECT kelas_pengampu, mapel_pengampu FROM profil_pengguna WHERE role = 'pendidik' AND sekolah_id = ? AND peran_guru = 'Guru Mapel' AND status = 'Aktif' AND mapel_pengampu != ''").bind(user.sekolah_id).all()).results || [];
     const res = [];
     for (const g of gList) {
       if (!klsClean || cbtKelasCocok(g.kelas_pengampu, klsClean)) {
@@ -1065,7 +1155,7 @@ async function handleRpc(env, user, name, p) {
       await env.DB.prepare("UPDATE siswa SET status = 'PINDAH', keterangan_mutasi = ? WHERE id = ?").bind(p.p_keterangan || "Pindah keluar", p.p_siswa_id).run();
       return { data: { sukses: true, pesan: "Siswa ditandai PINDAH (Mutasi Keluar)." }, error: null };
     }
-    const targetSek = await env.DB.prepare("SELECT id, nama_sekolah FROM sekolah WHERE TRIM(npsn) = ?").bind(npsn).first();
+    const targetSek = await env.DB.prepare("SELECT id, nama_sekolah FROM sekolah WHERE npsn = ? LIMIT 1").bind(npsn).first();
     if (!targetSek) return { data: { sukses: false, pesan: "NPSN tujuan tidak ditemukan." }, error: null };
     await env.DB.prepare("UPDATE siswa SET sekolah_id = ?, kelas = COALESCE(NULLIF(?, ''), kelas), status = 'AKTIF', keterangan_mutasi = ? WHERE id = ?")
       .bind(targetSek.id, String(p.p_kelas_tujuan || "").trim().toUpperCase(), "Pindah masuk. " + (p.p_keterangan || ""), p.p_siswa_id).run();
@@ -1107,6 +1197,58 @@ async function handleRpc(env, user, name, p) {
       return { data: { sukses: true, pesan: `Berhasil arsipkan ${sekolahs.length} sekolah & reset ke TA ${p.p_tahun_baru} (Bank Soal CBT tetap aman!).` }, error: null };
     }
     return { data: { sukses: true, pesan: "Arsip sekolah berhasil disimpan!" }, error: null };
+  }
+
+  
+  // 10. v3.2: AGREGASI RINGKAS DASHBOARD SUPER ADMIN (SQL GROUP BY — HEMAT QUOTA D1 UNTUK 5.000+ SISWA)
+  if (name === "superadmin_dashboard_ringkas") {
+    if (user.role !== "superadmin") return { data: null, error: { message: "Hanya Super Admin." } };
+    const tgl = (p.p_tanggal && /^\d{4}-\d{2}-\d{2}$/.test(p.p_tanggal)) ? p.p_tanggal : nowWibDateTime().tanggal;
+    const bulan = (p.p_bulan && /^\d{4}-\d{2}$/.test(p.p_bulan)) ? p.p_bulan : tgl.slice(0, 7);
+    const blnAwal = bulan + "-01";
+    const blnAkhir = bulan + "-31";
+
+    const [siswaAgg, presAgg, jurAgg] = await Promise.all([
+      env.DB.prepare("SELECT sekolah_id, COUNT(*) AS total FROM siswa WHERE status = 'AKTIF' GROUP BY sekolah_id").all(),
+      env.DB.prepare("SELECT sekolah_id, status, COUNT(*) AS total FROM presensi WHERE tanggal = ? AND mapel = 'Tematik' GROUP BY sekolah_id, status").bind(tgl).all(),
+      env.DB.prepare("SELECT sekolah_id, COUNT(*) AS total FROM jurnal_mengajar WHERE tanggal >= ? AND tanggal <= ? GROUP BY sekolah_id").bind(blnAwal, blnAkhir).all()
+    ]);
+
+    const perSekolah = {};
+    const ensure = (sid) => {
+      if (!perSekolah[sid]) perSekolah[sid] = { siswa: 0, H: 0, S: 0, I: 0, A: 0, pres_total: 0, jurnal: 0 };
+      return perSekolah[sid];
+    };
+    let totSiswa = 0, totH = 0, totS = 0, totI = 0, totA = 0, totPres = 0;
+
+    (siswaAgg.results || []).forEach(r => {
+      const c = Number(r.total) || 0;
+      ensure(r.sekolah_id).siswa = c;
+      totSiswa += c;
+    });
+    (presAgg.results || []).forEach(r => {
+      const c = Number(r.total) || 0;
+      const obj = ensure(r.sekolah_id);
+      if (["H", "S", "I", "A"].includes(r.status)) obj[r.status] += c;
+      obj.pres_total += c;
+      totPres += c;
+      if (r.status === "H") totH += c;
+      if (r.status === "S") totS += c;
+      if (r.status === "I") totI += c;
+      if (r.status === "A") totA += c;
+    });
+    (jurAgg.results || []).forEach(r => {
+      ensure(r.sekolah_id).jurnal = Number(r.total) || 0;
+    });
+
+    return {
+      data: {
+        ok: true, tanggal: tgl, bulan,
+        totals: { siswa: totSiswa, H: totH, S: totS, I: totI, A: totA, pres_total: totPres },
+        per_sekolah: perSekolah
+      },
+      error: null
+    };
   }
 
   return { data: null, error: { message: "RPC tidak ditemukan: " + name } };

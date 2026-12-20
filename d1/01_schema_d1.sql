@@ -308,6 +308,7 @@ CREATE TABLE IF NOT EXISTS cbt_bank_soal (
     deskripsi TEXT DEFAULT '',
     mode_arab INTEGER NOT NULL DEFAULT 0,
     bagikan_ke_sekolah INTEGER NOT NULL DEFAULT 0,
+    jumlah_soal INTEGER NOT NULL DEFAULT 0,
     soal_json TEXT NOT NULL DEFAULT '[]',
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -333,6 +334,7 @@ CREATE TABLE IF NOT EXISTS cbt_paket_ujian (
     versi_paket INTEGER NOT NULL DEFAULT 1,
     tahun_ajaran TEXT NOT NULL DEFAULT '2026/2027',
     status TEXT NOT NULL DEFAULT 'aktif' CHECK (status IN ('draft', 'aktif', 'selesai')),
+    jumlah_soal INTEGER NOT NULL DEFAULT 0,
     soal_json TEXT NOT NULL DEFAULT '[]',
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -375,3 +377,14 @@ CREATE TABLE IF NOT EXISTS cbt_hasil_ujian (
 );
 
 CREATE INDEX IF NOT EXISTS idx_cbt_hasil_paket ON cbt_hasil_ujian(paket_id, skor DESC);
+
+CREATE INDEX IF NOT EXISTS idx_siswa_nipd ON siswa(nipd);
+CREATE INDEX IF NOT EXISTS idx_siswa_status_sek ON siswa(status, sekolah_id);
+CREATE INDEX IF NOT EXISTS idx_profil_role_sek ON profil_pengguna(role, sekolah_id);
+CREATE INDEX IF NOT EXISTS idx_presensi_tgl_mapel_sek ON presensi(tanggal, mapel, sekolah_id);
+CREATE INDEX IF NOT EXISTS idx_jurnal_sek_tgl ON jurnal_mengajar(sekolah_id, tanggal);
+CREATE INDEX IF NOT EXISTS idx_cbt_paket_sek_status ON cbt_paket_ujian(sekolah_id, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_cbt_paket_guru ON cbt_paket_ujian(guru_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_cbt_bank_guru ON cbt_bank_soal(guru_id, updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_cbt_hasil_nisn ON cbt_hasil_ujian(nisn);
+CREATE INDEX IF NOT EXISTS idx_cbt_peserta_paket ON cbt_peserta_status(paket_id, nisn);
