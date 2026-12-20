@@ -595,7 +595,7 @@ async function handleDb(env, user, q) {
     const binds = cols.map(c => normValIn(c, item[c]));
 
     const whereParts = [];
-    if (user.role !== "superadmin" && scopedTables.has(table) && user.sekolah_id) {
+    if (user.role !== "superadmin" && (scopedTables.has(table) || table === "kalender_pendidikan") && user.sekolah_id) {
       whereParts.push("sekolah_id = ?");
       binds.push(user.sekolah_id);
     }
@@ -610,7 +610,7 @@ async function handleDb(env, user, q) {
   if (action === "delete") {
     const whereParts = [];
     const binds = [];
-    if (user.role !== "superadmin" && scopedTables.has(table) && user.sekolah_id) {
+    if (user.role !== "superadmin" && (scopedTables.has(table) || table === "kalender_pendidikan") && user.sekolah_id) {
       whereParts.push("sekolah_id = ?");
       binds.push(user.sekolah_id);
     }
@@ -1246,6 +1246,167 @@ async function handleRpc(env, user, name, p) {
         ok: true, tanggal: tgl, bulan,
         totals: { siswa: totSiswa, H: totH, S: totS, I: totI, A: totA, pres_total: totPres },
         per_sekolah: perSekolah
+      },
+      error: null
+    };
+  }
+
+
+  // 11. v3.3: IMPOR EXCEL KALENDER PENDIDIKAN + SINKRON OTOMATIS HARI LIBUR ABSENSI
+  if (name === "kalender_impor_excel") {
+    if (!["superadmin", "admin", "kepsek"].includes(user.role)) {
+      return { data: { sukses: false, pesan: "Hanya Super Admin, Admin Sekolah, atau Kepala Sekolah yang dapat mengimpor kalender." }, error: null };
+    }
+    const rawRows = Array.isArray(p.p_rows) ? p.p_rows : [];
+    const sinkronLibur = p.p_sinkron_libur !== false;
+    const gantiLama = !!p.p_ganti_lama;
+    const isGlobal = user.role === "superadmin";
+    const sekId = isGlobal ? null : user.sekolah_id;
+
+    if (!isGlobal && !sekId) {
+      return { data: { sukses: false, pesan: "Akun tidak terhubung ke sekolah." }, error: null };
+    }
+
+    const isoRe = /^\d{4}-\d{2}-\d{2}$/;
+    const validRows = [];
+    for (const r of rawRows) {
+      const mulai = String(r?.tanggal_mulai || "").trim().slice(0, 10);
+      let selesai = String(r?.tanggal_selesai || mulai).trim().slice(0, 10);
+      const judul = String(r?.judul || "").trim();
+      const kategori = String(r?.kategori || "Kegiatan Sekolah").trim() || "Kegiatan Sekolah";
+      const keterangan = String(r?.keterangan || "").trim();
+      if (!isoRe.test(mulai) || !judul) continue;
+      if (!isoRe.test(selesai) || selesai < mulai) selesai = mulai;
+      validRows.push({ tanggal_mulai: mulai, tanggal_selesai: selesai, kategori, judul, keterangan });
+    }
+    if (!validRows.length) {
+      return { data: { sukses: false, pesan: "Tidak ada baris agenda kalender valid pada file Excel." }, error: null };
+    }
+
+    if (gantiLama) {
+      if (isGlobal) {
+        await env.DB.prepare("DELETE FROM kalender_pendidikan WHERE sekolah_id IS NULL").run();
+      } else {
+        await env.DB.prepare("DELETE FROM kalender_pendidikan WHERE sekolah_id = ?").bind(sekId).run();
+      }
+    }
+
+    const stmts = validRows.map(r =>
+      env.DB.prepare("INSERT INTO kalender_pendidikan (id, sekolah_id, tanggal_mulai, tanggal_selesai, judul, kategori, keterangan, dibuat_oleh, pembuat_role) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+        .bind(crypto.randomUUID(), sekId, r.tanggal_mulai, r.tanggal_selesai, r.judul, r.kategori, r.keterangan, user.id, user.role)
+    );
+    for (let bi = 0; bi < stmts.length; bi += 50) {
+      await env.DB.batch(stmts.slice(bi, bi + 50));
+    }
+
+    let syncedDays = 0;
+    let syncedSchools = 0;
+    if (sinkronLibur) {
+      const liburDatesMap = new Map();
+      for (const r of validRows) {
+        if (!/libur/i.test(r.kategori)) continue;
+        const dStart = new Date(r.tanggal_mulai + "T00:00:00Z");
+        const dEnd = new Date(r.tanggal_selesai + "T00:00:00Z");
+        let guard = 0;
+        for (let cur = new Date(dStart); cur <= dEnd && guard < 62; cur.setUTCDate(cur.getUTCDate() + 1), guard++) {
+          const iso = cur.toISOString().slice(0, 10);
+          const ket = r.judul + (r.keterangan ? " (" + r.keterangan + ")" : "");
+          liburDatesMap.set(iso, ket.slice(0, 180));
+        }
+      }
+
+      if (liburDatesMap.size > 0) {
+        const targetSekIds = isGlobal
+          ? ((await env.DB.prepare("SELECT id FROM sekolah WHERE status_aktif = 1").all()).results || []).map(x => x.id)
+          : [sekId];
+        syncedSchools = targetSekIds.length;
+        syncedDays = liburDatesMap.size;
+
+        const libStmts = [];
+        for (const sid of targetSekIds) {
+          for (const [tglIso, ket] of liburDatesMap.entries()) {
+            libStmts.push(
+              env.DB.prepare("INSERT INTO hari_libur_absensi (id, sekolah_id, tanggal, keterangan, semua_kelas, kelas_list, dibuat_oleh) VALUES (?, ?, ?, ?, 1, '[]', ?) ON CONFLICT(sekolah_id, tanggal) DO UPDATE SET keterangan = excluded.keterangan, semua_kelas = 1, kelas_list = '[]'")
+                .bind(crypto.randomUUID(), sid, tglIso, ket, user.id)
+            );
+          }
+        }
+        for (let bi = 0; bi < libStmts.length; bi += 50) {
+          await env.DB.batch(libStmts.slice(bi, bi + 50));
+        }
+      }
+    }
+
+    const msgSinkron = sinkronLibur
+      ? (syncedDays > 0
+        ? ` & ${syncedDays} tanggal Libur otomatis disinkronkan ke Hari Libur Absensi` + (isGlobal ? ` (${syncedSchools} sekolah aktif)` : "") + "!"
+        : " (Tidak ada agenda berkategori Libur untuk disinkronkan).")
+      : ".";
+
+    return {
+      data: {
+        sukses: true,
+        total_agenda: validRows.length,
+        total_hari_libur: syncedDays,
+        sekolah_tersinkron: syncedSchools,
+        pesan: `Berhasil mengimpor ${validRows.length} agenda ke Kalender Pendidikan${msgSinkron}`
+      },
+      error: null
+    };
+  }
+
+  // 12. v3.3: SINKRONISASI AGENDA LIBUR YANG SUDAH ADA DI KALENDER -> HARI LIBUR ABSENSI
+  if (name === "kalender_sinkron_libur_existing") {
+    if (!["superadmin", "admin", "kepsek"].includes(user.role)) {
+      return { data: { sukses: false, pesan: "Akses ditolak." }, error: null };
+    }
+    const isGlobal = user.role === "superadmin";
+    const events = isGlobal
+      ? ((await env.DB.prepare("SELECT tanggal_mulai, tanggal_selesai, kategori, judul, keterangan FROM kalender_pendidikan WHERE sekolah_id IS NULL").all()).results || [])
+      : ((await env.DB.prepare("SELECT tanggal_mulai, tanggal_selesai, kategori, judul, keterangan FROM kalender_pendidikan WHERE sekolah_id IS NULL OR sekolah_id = ?").bind(user.sekolah_id).all()).results || []);
+
+    const liburDatesMap = new Map();
+    for (const r of events) {
+      if (!/libur/i.test(String(r.kategori || ""))) continue;
+      const mulai = String(r.tanggal_mulai || "").slice(0, 10);
+      const selesai = String(r.tanggal_selesai || mulai).slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(mulai)) continue;
+      const dStart = new Date(mulai + "T00:00:00Z");
+      const dEnd = new Date((/^\d{4}-\d{2}-\d{2}$/.test(selesai) && selesai >= mulai ? selesai : mulai) + "T00:00:00Z");
+      let guard = 0;
+      for (let cur = new Date(dStart); cur <= dEnd && guard < 62; cur.setUTCDate(cur.getUTCDate() + 1), guard++) {
+        const iso = cur.toISOString().slice(0, 10);
+        const ket = String(r.judul || "Libur") + (r.keterangan ? " (" + r.keterangan + ")" : "");
+        liburDatesMap.set(iso, ket.slice(0, 180));
+      }
+    }
+
+    if (liburDatesMap.size === 0) {
+      return { data: { sukses: true, total_hari_libur: 0, pesan: "Belum ada agenda berkategori Libur di Kalender Pendidikan." }, error: null };
+    }
+
+    const targetSekIds = isGlobal
+      ? ((await env.DB.prepare("SELECT id FROM sekolah WHERE status_aktif = 1").all()).results || []).map(x => x.id)
+      : [user.sekolah_id];
+
+    const libStmts = [];
+    for (const sid of targetSekIds) {
+      for (const [tglIso, ket] of liburDatesMap.entries()) {
+        libStmts.push(
+          env.DB.prepare("INSERT INTO hari_libur_absensi (id, sekolah_id, tanggal, keterangan, semua_kelas, kelas_list, dibuat_oleh) VALUES (?, ?, ?, ?, 1, '[]', ?) ON CONFLICT(sekolah_id, tanggal) DO UPDATE SET keterangan = excluded.keterangan, semua_kelas = 1, kelas_list = '[]'")
+            .bind(crypto.randomUUID(), sid, tglIso, ket, user.id)
+        );
+      }
+    }
+    for (let bi = 0; bi < libStmts.length; bi += 50) {
+      await env.DB.batch(libStmts.slice(bi, bi + 50));
+    }
+    return {
+      data: {
+        sukses: true,
+        total_hari_libur: liburDatesMap.size,
+        sekolah_tersinkron: targetSekIds.length,
+        pesan: `Berhasil menyinkronkan ${liburDatesMap.size} tanggal Libur ke Hari Libur Absensi` + (isGlobal ? ` untuk ${targetSekIds.length} sekolah aktif!` : "!")
       },
       error: null
     };

@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Dashboard Super Admin Pusat</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.2" />
-  <script src="assets/cf-client.js?v=3.2"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.3" />
+  <script src="assets/cf-client.js?v=3.3"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.2"></script>
+  <script src="assets/app-core.js?v=3.3"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -383,6 +383,7 @@
               <select id="kalSaKat" class="input">
                 <option>Hari Efektif</option>
                 <option>Libur Nasional</option>
+                <option>Libur Semester</option>
                 <option>Asesmen / Ujian</option>
                 <option>Pembagian Rapor</option>
                 <option>Kegiatan Sekolah</option>
@@ -391,9 +392,45 @@
             </div>
             <div class="form-group" style="grid-column:span 2;"><label>Judul Agenda *</label><input id="kalSaJudul" class="input" placeholder="Contoh: Libur Awal Ramadhan / Asesmen Akhir Semester" required /></div>
             <div class="form-group"><label>Keterangan</label><input id="kalSaKet" class="input" placeholder="Catatan singkat (opsional)" /></div>
-            <div style="grid-column:1/-1;"><button type="submit" class="btn btn-blue">Simpan ke Kalender Pendidikan Global</button></div>
+            <div style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;cursor:pointer;">
+                <input type="checkbox" id="kalSaSyncLiburManual" checked style="width:auto;min-height:auto;" /> Sinkron otomatis kategori Libur ke Hari Libur Absensi seluruh sekolah
+              </label>
+              <button type="submit" class="btn btn-blue">Simpan ke Kalender Pendidikan Global</button>
+            </div>
           </form>
         </div>
+        
+        <div class="card" style="border-left:5px solid #18181b;">
+          <div class="card-header">
+            <div class="card-title">Impor Kalender Pendidikan Global dari Excel (.xlsx)</div>
+            <div class="flex" style="gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="window.downloadTemplateKalenderXlsx()">Download Template Excel</button>
+              <button type="button" class="btn btn-yellow btn-sm" onclick="sinkronLiburKalenderSaExisting()">Sinkronkan Libur ke Semua Sekolah</button>
+            </div>
+          </div>
+          <p style="font-size:12.5px;color:#475569;margin-bottom:10px;">
+            Upload 1 file Excel berisi agenda 1 tahun ajaran (kolom: <code>tanggal_mulai</code>, <code>tanggal_selesai</code>, <code>kategori</code>, <code>judul</code>, <code>keterangan</code>). Tanggal otomatis tertandai warna di seluruh sekolah dan agenda berkategori <strong>Libur</strong> otomatis menonaktifkan absensi (tidak dihitung Alpa).
+          </p>
+          <div class="grid-2" style="align-items:end;margin-bottom:10px;">
+            <div class="form-group" style="margin:0;">
+              <label>Pilih File Excel Kalender (.xlsx / .xls / .csv) *</label>
+              <input type="file" id="kalSaExcelFile" class="input" accept=".xlsx,.xls,.csv" style="padding:7px;" />
+            </div>
+            <div class="flex" style="gap:8px;flex-wrap:wrap;">
+              <button type="button" id="btnUploadKalSa" class="btn btn-yellow" style="flex:1;" onclick="uploadExcelKalenderSa()">Upload &amp; Tandai Kalender Global</button>
+            </div>
+          </div>
+          <div class="flex" style="gap:16px;flex-wrap:wrap;">
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;cursor:pointer;">
+              <input type="checkbox" id="kalSaExcelSync" checked style="width:auto;min-height:auto;" /> Sinkron otomatis kategori Libur ke Hari Libur Absensi semua sekolah aktif
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:#b91c1c;cursor:pointer;">
+              <input type="checkbox" id="kalSaExcelReplace" style="width:auto;min-height:auto;" /> Ganti (hapus) agenda Kalender Global lama sebelum impor
+            </label>
+          </div>
+        </div>
+
         <div class="card">
           <div class="card-header">
             <div class="card-title">Tampilan Kalender Pendidikan Global</div>
@@ -1584,19 +1621,58 @@
       e.preventDefault();
       const mulai = document.getElementById("kalSaMulai").value;
       const selesai = document.getElementById("kalSaSelesai").value || mulai;
-      const { error } = await window.sb.from("kalender_pendidikan").insert({
-        sekolah_id: null, tanggal_mulai: mulai, tanggal_selesai: selesai,
-        judul: document.getElementById("kalSaJudul").value.trim(),
-        kategori: document.getElementById("kalSaKat").value,
-        keterangan: document.getElementById("kalSaKet").value.trim(),
-        dibuat_oleh: SA.profil.id, pembuat_role: "superadmin"
+      const kat = document.getElementById("kalSaKat").value;
+      const judul = document.getElementById("kalSaJudul").value.trim();
+      const ket = document.getElementById("kalSaKet").value.trim();
+      const syncLib = !!document.getElementById("kalSaSyncLiburManual")?.checked;
+
+      const { data, error } = await window.sb.rpc("kalender_impor_excel", {
+        p_rows: [{ tanggal_mulai: mulai, tanggal_selesai: selesai, kategori: kat, judul, keterangan: ket }],
+        p_sinkron_libur: syncLib,
+        p_ganti_lama: false
       });
-      if (error) return alert(error.message);
+      if (error || !data?.sukses) return alert(error?.message || data?.pesan || "Gagal menyimpan agenda.");
       document.getElementById("kalSaJudul").value = "";
       document.getElementById("kalSaKet").value = "";
       document.getElementById("kalSaSelesai").value = "";
+      if (syncLib && /libur/i.test(kat)) alert(data.pesan);
       await loadKalenderSa();
     });
+
+    async function uploadExcelKalenderSa() {
+      const inp = document.getElementById("kalSaExcelFile");
+      const file = inp?.files?.[0];
+      if (!file) return alert("Pilih file Excel Kalender Pendidikan terlebih dahulu.");
+      const syncLib = !!document.getElementById("kalSaExcelSync")?.checked;
+      const ganti = !!document.getElementById("kalSaExcelReplace")?.checked;
+      if (ganti && !confirm("Yakin ingin mengganti (menghapus) seluruh agenda Kalender Global lama dengan file Excel baru?")) return;
+      const btn = document.getElementById("btnUploadKalSa");
+      btn.disabled = true; btn.textContent = "Memproses Excel...";
+      try {
+        const rows = await window.parseKalenderExcelFile(file);
+        const { data, error } = await window.sb.rpc("kalender_impor_excel", {
+          p_rows: rows, p_sinkron_libur: syncLib, p_ganti_lama: ganti
+        });
+        if (error || !data?.sukses) throw new Error(error?.message || data?.pesan || "Gagal impor kalender.");
+        alert(data.pesan);
+        inp.value = "";
+        if (rows[0]?.tanggal_mulai && document.getElementById("kalSaBulan")) {
+          document.getElementById("kalSaBulan").value = rows[0].tanggal_mulai.slice(0, 7);
+        }
+        await loadKalenderSa();
+      } catch (err) {
+        alert("Gagal impor Excel Kalender: " + err.message);
+      } finally {
+        btn.disabled = false; btn.textContent = "Upload & Tandai Kalender Global";
+      }
+    }
+
+    async function sinkronLiburKalenderSaExisting() {
+      if (!confirm("Sinkronkan seluruh agenda kategori Libur dari Kalender Global ke Hari Libur Absensi seluruh sekolah aktif?")) return;
+      const { data, error } = await window.sb.rpc("kalender_sinkron_libur_existing", {});
+      if (error || !data?.sukses) return alert(error?.message || data?.pesan || "Gagal sinkronisasi.");
+      alert(data.pesan);
+    }
     async function hapusKalenderSa(id) {
       if (!confirm("Hapus agenda kalender pendidikan global ini?")) return;
       await window.sb.from("kalender_pendidikan").delete().eq("id", id);

@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Panel Admin Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.2" />
-  <script src="assets/cf-client.js?v=3.2"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.3" />
+  <script src="assets/cf-client.js?v=3.3"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.2"></script>
+  <script src="assets/app-core.js?v=3.3"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -295,15 +295,75 @@
         </div>
       </section>
 
-      <!-- 3D. KALENDER PENDIDIKAN (GLOBAL + INTERNAL SEKOLAH — v8.0) -->
+      <!-- 3D. KALENDER PENDIDIKAN (GLOBAL + INTERNAL SEKOLAH + UPLOAD EXCEL + SINKRON LIBUR) -->
       <section id="adm-kalender" class="tab-panel hidden">
+        <div class="card" style="border-left:5px solid #facc15;">
+          <div class="card-header">
+            <div class="card-title">Upload Excel Kalender Sekolah &amp; Sinkron Hari Libur Absensi</div>
+            <div class="flex" style="gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="window.downloadTemplateKalenderXlsx()">Download Template Excel</button>
+              <button type="button" class="btn btn-yellow btn-sm" onclick="sinkronLiburKalenderAdmExisting()">Sinkronkan Libur ke Absensi</button>
+            </div>
+          </div>
+          <p style="font-size:12.5px;color:#475569;margin-bottom:10px;">
+            Upload file Excel (<code>tanggal_mulai</code>, <code>tanggal_selesai</code>, <code>kategori</code>, <code>judul</code>, <code>keterangan</code>) untuk menandai kalender 1 tahun sekaligus. Agenda berkategori <strong>Libur</strong> otomatis masuk ke <strong>Hari Libur Absensi</strong> sekolah agar siswa tidak tercatat Alpa.
+          </p>
+          <div class="grid-2" style="align-items:end;margin-bottom:10px;">
+            <div class="form-group" style="margin:0;">
+              <label>Pilih File Excel Kalender (.xlsx / .xls / .csv) *</label>
+              <input type="file" id="kalAdmExcelFile" class="input" accept=".xlsx,.xls,.csv" style="padding:7px;" />
+            </div>
+            <div class="flex" style="gap:8px;">
+              <button type="button" id="btnUploadKalAdm" class="btn btn-yellow" style="flex:1;" onclick="uploadExcelKalenderAdm()">Upload &amp; Tandai Kalender Sekolah</button>
+            </div>
+          </div>
+          <div class="flex" style="gap:16px;flex-wrap:wrap;">
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;cursor:pointer;">
+              <input type="checkbox" id="kalAdmExcelSync" checked style="width:auto;min-height:auto;" /> Sinkron otomatis kategori Libur ke Hari Libur Absensi
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:#b91c1c;cursor:pointer;">
+              <input type="checkbox" id="kalAdmExcelReplace" style="width:auto;min-height:auto;" /> Ganti (hapus) agenda internal sekolah lama sebelum impor
+            </label>
+          </div>
+        </div>
+
+        <div class="card" style="border-left:5px solid #18181b;">
+          <div class="card-header">
+            <div class="card-title">Tambah 1 Agenda Internal Sekolah (Manual)</div>
+            <span class="badge badge-green">Internal Sekolah</span>
+          </div>
+          <form id="formKalenderAdm" class="grid-3">
+            <div class="form-group"><label>Tanggal Mulai *</label><input type="date" id="kalAdmMulai" class="input" required /></div>
+            <div class="form-group"><label>Tanggal Selesai (Opsional)</label><input type="date" id="kalAdmSelesai" class="input" /></div>
+            <div class="form-group"><label>Kategori *</label>
+              <select id="kalAdmKat" class="input">
+                <option>Kegiatan Sekolah</option>
+                <option>Libur Nasional</option>
+                <option>Libur Semester</option>
+                <option>Asesmen / Ujian</option>
+                <option>Pembagian Rapor</option>
+                <option>Rapat / Internal</option>
+                <option>Hari Efektif</option>
+              </select>
+            </div>
+            <div class="form-group" style="grid-column:span 2;"><label>Judul Agenda *</label><input id="kalAdmJudul" class="input" placeholder="Contoh: Libur Khusus / Classmeeting / PTS" required /></div>
+            <div class="form-group"><label>Keterangan</label><input id="kalAdmKet" class="input" placeholder="Catatan singkat (opsional)" /></div>
+            <div style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;cursor:pointer;">
+                <input type="checkbox" id="kalAdmSyncLiburManual" checked style="width:auto;min-height:auto;" /> Sinkron otomatis kategori Libur ke Hari Libur Absensi
+              </label>
+              <button type="submit" class="btn btn-blue">Simpan Agenda Sekolah</button>
+            </div>
+          </form>
+        </div>
+
         <div class="card">
           <div class="card-header">
             <div class="card-title">Kalender Pendidikan (Default Pusat &amp; Agenda Internal Sekolah)</div>
             <input type="month" id="admKalBulan" class="input" style="width:auto;min-height:36px;padding:4px 8px;" onchange="renderAdminKalenderView()" />
           </div>
           <p style="font-size:13px;color:#64748b;margin-bottom:12px;">
-            Agenda bertanda <strong>Default Pusat</strong> berasal dari Super Admin, sedangkan <strong>Internal Sekolah</strong> ditambahkan oleh Kepala Sekolah khusus untuk sekolah ini.
+            Agenda bertanda <strong>Default Pusat</strong> berasal dari Super Admin, sedangkan <strong>Internal Sekolah</strong> dapat dikelola oleh Admin Sekolah &amp; Kepala Sekolah.
           </p>
           <div id="admKalenderWrap"></div>
         </div>
@@ -1032,7 +1092,73 @@
     }
     function renderAdminKalenderView() {
       const ym = document.getElementById("admKalBulan")?.value || window.todayISO().slice(0, 7);
-      window.renderKalenderPendidikan("admKalenderWrap", ADM_KALENDER, ym, {});
+      window.renderKalenderPendidikan("admKalenderWrap", ADM_KALENDER, ym, { allowDeleteSekolah: true, onDeleteFn: "hapusKalenderAdm" });
+    }
+
+    document.getElementById("formKalenderAdm")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const mulai = document.getElementById("kalAdmMulai").value;
+      const selesai = document.getElementById("kalAdmSelesai").value || mulai;
+      const kat = document.getElementById("kalAdmKat").value;
+      const judul = document.getElementById("kalAdmJudul").value.trim();
+      const ket = document.getElementById("kalAdmKet").value.trim();
+      const syncLib = !!document.getElementById("kalAdmSyncLiburManual")?.checked;
+
+      const { data, error } = await window.sb.rpc("kalender_impor_excel", {
+        p_rows: [{ tanggal_mulai: mulai, tanggal_selesai: selesai, kategori: kat, judul, keterangan: ket }],
+        p_sinkron_libur: syncLib,
+        p_ganti_lama: false
+      });
+      if (error || !data?.sukses) return alert(error?.message || data?.pesan || "Gagal menyimpan agenda.");
+      document.getElementById("kalAdmJudul").value = "";
+      document.getElementById("kalAdmKet").value = "";
+      document.getElementById("kalAdmSelesai").value = "";
+      if (syncLib && /libur/i.test(kat)) alert(data.pesan);
+      await loadAdminKalender();
+      if (typeof loadHariLiburAbsensi === "function") await loadHariLiburAbsensi();
+    });
+
+    async function hapusKalenderAdm(id) {
+      if (!confirm("Hapus agenda internal sekolah ini?")) return;
+      await window.sb.from("kalender_pendidikan").delete().eq("id", id);
+      await loadAdminKalender();
+    }
+
+    async function uploadExcelKalenderAdm() {
+      const inp = document.getElementById("kalAdmExcelFile");
+      const file = inp?.files?.[0];
+      if (!file) return alert("Pilih file Excel Kalender Pendidikan terlebih dahulu.");
+      const syncLib = !!document.getElementById("kalAdmExcelSync")?.checked;
+      const ganti = !!document.getElementById("kalAdmExcelReplace")?.checked;
+      if (ganti && !confirm("Yakin ingin mengganti (menghapus) seluruh agenda internal sekolah lama dengan file Excel baru?")) return;
+      const btn = document.getElementById("btnUploadKalAdm");
+      btn.disabled = true; btn.textContent = "Memproses Excel...";
+      try {
+        const rows = await window.parseKalenderExcelFile(file);
+        const { data, error } = await window.sb.rpc("kalender_impor_excel", {
+          p_rows: rows, p_sinkron_libur: syncLib, p_ganti_lama: ganti
+        });
+        if (error || !data?.sukses) throw new Error(error?.message || data?.pesan || "Gagal impor kalender.");
+        alert(data.pesan);
+        inp.value = "";
+        if (rows[0]?.tanggal_mulai && document.getElementById("admKalBulan")) {
+          document.getElementById("admKalBulan").value = rows[0].tanggal_mulai.slice(0, 7);
+        }
+        await loadAdminKalender();
+        if (typeof loadHariLiburAbsensi === "function") await loadHariLiburAbsensi();
+      } catch (err) {
+        alert("Gagal impor Excel Kalender: " + err.message);
+      } finally {
+        btn.disabled = false; btn.textContent = "Upload & Tandai Kalender Sekolah";
+      }
+    }
+
+    async function sinkronLiburKalenderAdmExisting() {
+      if (!confirm("Sinkronkan seluruh agenda kategori Libur (Pusat & Internal Sekolah) ke daftar Hari Libur Absensi sekolah ini?")) return;
+      const { data, error } = await window.sb.rpc("kalender_sinkron_libur_existing", {});
+      if (error || !data?.sukses) return alert(error?.message || data?.pesan || "Gagal sinkronisasi.");
+      alert(data.pesan);
+      if (typeof loadHariLiburAbsensi === "function") await loadHariLiburAbsensi();
     }
 
     

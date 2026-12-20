@@ -2005,4 +2005,97 @@
     window.decorateMenuIcons();
   });
 
+
+  // ============================================================================
+  // v3.3: HELPER UPLOAD EXCEL KALENDER PENDIDIKAN & DOWNLOAD TEMPLATE (.XLSX)
+  // ============================================================================
+  function _excelDateToISO(val) {
+    if (val === null || val === undefined || val === "") return "";
+    if (val instanceof Date && !isNaN(val.getTime())) {
+      const y = val.getFullYear();
+      const m = String(val.getMonth() + 1).padStart(2, "0");
+      const d = String(val.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+    if (typeof val === "number" && val > 25000 && val < 90000) {
+      const utcMs = Math.round((val - 25569) * 86400 * 1000);
+      const dt = new Date(utcMs);
+      if (!isNaN(dt.getTime())) return dt.toISOString().slice(0, 10);
+    }
+    const s = String(val).trim();
+    if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+    const m1 = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (m1) return `${m1[3]}-${m1[2].padStart(2, "0")}-${m1[1].padStart(2, "0")}`;
+    const m2 = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+    if (m2) return `${m2[1]}-${m2[2].padStart(2, "0")}-${m2[3].padStart(2, "0")}`;
+    return "";
+  }
+
+  function _normKalKategori(raw) {
+    const s = String(raw || "").trim();
+    const low = s.toLowerCase();
+    if (!low) return "Kegiatan Sekolah";
+    if (low.includes("libur") && (low.includes("semester") || low.includes("ajaran") || low.includes("ramadhan") || low.includes("puasa"))) return "Libur Semester";
+    if (low.includes("libur") || low.includes("cuti")) return "Libur Nasional";
+    if (low.includes("ujian") || low.includes("asesmen") || low.includes("pts") || low.includes("pas") || low.includes("sts") || low.includes("sas") || low.includes("pat")) return "Asesmen / Ujian";
+    if (low.includes("rapor")) return "Pembagian Rapor";
+    if (low.includes("rapat") || low.includes("internal") || low.includes("supervisi")) return "Rapat / Internal";
+    if (low.includes("efektif") || low.includes("kbm") || low.includes("masuk")) return "Hari Efektif";
+    return s;
+  }
+
+  window.downloadTemplateKalenderXlsx = function () {
+    const rows = [
+      { tanggal_mulai: "2026-07-13", tanggal_selesai: "2026-07-15", kategori: "Kegiatan Sekolah", judul: "MPLS Siswa Baru", keterangan: "Seluruh kelas" },
+      { tanggal_mulai: "2026-07-16", tanggal_selesai: "2026-07-16", kategori: "Hari Efektif", judul: "Hari Pertama KBM Efektif", keterangan: "Semester Ganjil" },
+      { tanggal_mulai: "2026-08-17", tanggal_selesai: "2026-08-17", kategori: "Libur Nasional", judul: "HUT Kemerdekaan RI", keterangan: "Otomatis masuk Hari Libur Absensi" },
+      { tanggal_mulai: "2026-09-21", tanggal_selesai: "2026-09-26", kategori: "Asesmen / Ujian", judul: "PTS / STS Ganjil", keterangan: "CBT & Tertulis" },
+      { tanggal_mulai: "2026-10-10", tanggal_selesai: "2026-10-10", kategori: "Rapat / Internal", judul: "Rapat Dewan Guru & Supervisi", keterangan: "Internal sekolah" },
+      { tanggal_mulai: "2026-12-18", tanggal_selesai: "2026-12-18", kategori: "Pembagian Rapor", judul: "Pembagian Rapor Semester Ganjil", keterangan: "Diambil orang tua/wali" },
+      { tanggal_mulai: "2026-12-21", tanggal_selesai: "2027-01-02", kategori: "Libur Semester", judul: "Libur Akhir Semester Ganjil", keterangan: "Otomatis masuk Hari Libur Absensi" }
+    ];
+    window.exportToXlsx("Template_Kalender_Pendidikan_SAPA_SISWA.xlsx", { Kalender_Pendidikan: rows });
+  };
+
+  window.parseKalenderExcelFile = async function (file) {
+    if (!file) throw new Error("Pilih file Excel (.xlsx / .xls / .csv) terlebih dahulu.");
+    if (!window.XLSX) throw new Error("Library pembaca Excel (SheetJS) belum termuat.");
+    const buf = await file.arrayBuffer();
+    const wb = window.XLSX.read(buf, { type: "array", cellDates: true });
+    const firstSheet = wb.Sheets[wb.SheetNames[0]];
+    const raw = window.XLSX.utils.sheet_to_json(firstSheet, { defval: "" });
+    if (!raw.length) throw new Error("File Excel kosong atau tidak memiliki baris data.");
+
+    const getField = (obj, keys) => {
+      const map = {};
+      Object.keys(obj).forEach(k => { map[String(k).toLowerCase().replace(/[^a-z0-9]/g, "")] = obj[k]; });
+      for (const k of keys) {
+        if (map[k] !== undefined && map[k] !== "") return map[k];
+      }
+      return "";
+    };
+
+    const parsed = [];
+    for (const row of raw) {
+      const mulai = _excelDateToISO(getField(row, ["tanggalmulai", "tglmulai", "mulai", "tanggal", "tgl", "startdate"]));
+      const selesaiRaw = _excelDateToISO(getField(row, ["tanggalselesai", "tglselesai", "selesai", "akhir", "enddate"]));
+      const judul = String(getField(row, ["judul", "agenda", "judulagenda", "kegiatan", "namaagenda", "event"]) || "").trim();
+      const katRaw = getField(row, ["kategori", "jenis", "tipe", "category"]);
+      const ket = String(getField(row, ["keterangan", "catatan", "deskripsi", "notes"]) || "").trim();
+      if (!mulai || !judul) continue;
+      const selesai = (selesaiRaw && selesaiRaw >= mulai) ? selesaiRaw : mulai;
+      parsed.push({
+        tanggal_mulai: mulai,
+        tanggal_selesai: selesai,
+        kategori: _normKalKategori(katRaw),
+        judul,
+        keterangan: ket
+      });
+    }
+    if (!parsed.length) {
+      throw new Error("Tidak ditemukan baris kalender valid. Pastikan kolom tanggal_mulai (YYYY-MM-DD) dan judul terisi.");
+    }
+    return parsed;
+  };
+
 })();

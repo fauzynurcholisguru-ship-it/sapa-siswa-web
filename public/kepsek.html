@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Dashboard Kepala Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.2" />
-  <script src="assets/cf-client.js?v=3.2"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.3" />
+  <script src="assets/cf-client.js?v=3.3"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.2"></script>
+  <script src="assets/app-core.js?v=3.3"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -394,13 +394,50 @@
                 <option>Asesmen / Ujian</option>
                 <option>Pembagian Rapor</option>
                 <option>Libur Nasional</option>
+                <option>Libur Semester</option>
                 <option>Hari Efektif</option>
               </select>
             </div>
             <div class="form-group" style="grid-column:span 2;"><label>Judul Agenda Internal *</label><input id="kalKsJudul" class="input" placeholder="Contoh: Rapat Komite / Supervisi Kelas / Classmeeting" required /></div>
             <div class="form-group"><label>Keterangan</label><input id="kalKsKet" class="input" placeholder="Catatan singkat (opsional)" /></div>
-            <div style="grid-column:1/-1;"><button type="submit" class="btn btn-blue">Simpan Agenda Internal Sekolah</button></div>
+            <div style="grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+              <label style="display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;cursor:pointer;">
+                <input type="checkbox" id="kalKsSyncLiburManual" checked style="width:auto;min-height:auto;" /> Sinkron otomatis kategori Libur ke Hari Libur Absensi sekolah
+              </label>
+              <button type="submit" class="btn btn-blue">Simpan Agenda Internal Sekolah</button>
+            </div>
           </form>
+        </div>
+
+        
+        <div class="card" style="border-left:5px solid #18181b;">
+          <div class="card-header">
+            <div class="card-title">Upload Excel Kalender Pendidikan Sekolah (.xlsx)</div>
+            <div class="flex" style="gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="window.downloadTemplateKalenderXlsx()">Download Template Excel</button>
+              <button type="button" class="btn btn-yellow btn-sm" onclick="sinkronLiburKalenderKsExisting()">Sinkronkan Libur ke Absensi</button>
+            </div>
+          </div>
+          <p style="font-size:12.5px;color:#475569;margin-bottom:10px;">
+            Upload file Excel berisi agenda 1 tahun ajaran sekolah. Kalender otomatis tertandai warna dan agenda berkategori <strong>Libur</strong> otomatis masuk ke <strong>Hari Libur Absensi</strong>.
+          </p>
+          <div class="grid-2" style="align-items:end;margin-bottom:10px;">
+            <div class="form-group" style="margin:0;">
+              <label>Pilih File Excel Kalender (.xlsx / .xls / .csv) *</label>
+              <input type="file" id="kalKsExcelFile" class="input" accept=".xlsx,.xls,.csv" style="padding:7px;" />
+            </div>
+            <div class="flex" style="gap:8px;">
+              <button type="button" id="btnUploadKalKs" class="btn btn-yellow" style="flex:1;" onclick="uploadExcelKalenderKs()">Upload &amp; Tandai Kalender Sekolah</button>
+            </div>
+          </div>
+          <div class="flex" style="gap:16px;flex-wrap:wrap;">
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;cursor:pointer;">
+              <input type="checkbox" id="kalKsExcelSync" checked style="width:auto;min-height:auto;" /> Sinkron otomatis kategori Libur ke Hari Libur Absensi sekolah
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:#b91c1c;cursor:pointer;">
+              <input type="checkbox" id="kalKsExcelReplace" style="width:auto;min-height:auto;" /> Ganti (hapus) agenda internal sekolah lama sebelum impor
+            </label>
+          </div>
         </div>
 
         <div class="card">
@@ -1113,20 +1150,58 @@
       e.preventDefault();
       const mulai = document.getElementById("kalKsMulai").value;
       const selesai = document.getElementById("kalKsSelesai").value || mulai;
-      const roleBuat = KS.profil.role === "admin" ? "admin" : "kepsek";
-      const { error } = await window.sb.from("kalender_pendidikan").insert({
-        sekolah_id: KS.sekolah.id, tanggal_mulai: mulai, tanggal_selesai: selesai,
-        judul: document.getElementById("kalKsJudul").value.trim(),
-        kategori: document.getElementById("kalKsKat").value,
-        keterangan: document.getElementById("kalKsKet").value.trim(),
-        dibuat_oleh: KS.profil.id, pembuat_role: roleBuat
+      const kat = document.getElementById("kalKsKat").value;
+      const judul = document.getElementById("kalKsJudul").value.trim();
+      const ket = document.getElementById("kalKsKet").value.trim();
+      const syncLib = !!document.getElementById("kalKsSyncLiburManual")?.checked;
+
+      const { data, error } = await window.sb.rpc("kalender_impor_excel", {
+        p_rows: [{ tanggal_mulai: mulai, tanggal_selesai: selesai, kategori: kat, judul, keterangan: ket }],
+        p_sinkron_libur: syncLib,
+        p_ganti_lama: false
       });
-      if (error) return alert(error.message);
+      if (error || !data?.sukses) return alert(error?.message || data?.pesan || "Gagal menyimpan agenda.");
       document.getElementById("kalKsJudul").value = "";
       document.getElementById("kalKsKet").value = "";
       document.getElementById("kalKsSelesai").value = "";
+      if (syncLib && /libur/i.test(kat)) alert(data.pesan);
       await loadKalenderKepsek();
     });
+
+    async function uploadExcelKalenderKs() {
+      const inp = document.getElementById("kalKsExcelFile");
+      const file = inp?.files?.[0];
+      if (!file) return alert("Pilih file Excel Kalender Pendidikan terlebih dahulu.");
+      const syncLib = !!document.getElementById("kalKsExcelSync")?.checked;
+      const ganti = !!document.getElementById("kalKsExcelReplace")?.checked;
+      if (ganti && !confirm("Yakin ingin mengganti (menghapus) seluruh agenda internal sekolah lama dengan file Excel baru?")) return;
+      const btn = document.getElementById("btnUploadKalKs");
+      btn.disabled = true; btn.textContent = "Memproses Excel...";
+      try {
+        const rows = await window.parseKalenderExcelFile(file);
+        const { data, error } = await window.sb.rpc("kalender_impor_excel", {
+          p_rows: rows, p_sinkron_libur: syncLib, p_ganti_lama: ganti
+        });
+        if (error || !data?.sukses) throw new Error(error?.message || data?.pesan || "Gagal impor kalender.");
+        alert(data.pesan);
+        inp.value = "";
+        if (rows[0]?.tanggal_mulai && document.getElementById("kalKsBulan")) {
+          document.getElementById("kalKsBulan").value = rows[0].tanggal_mulai.slice(0, 7);
+        }
+        await loadKalenderKepsek();
+      } catch (err) {
+        alert("Gagal impor Excel Kalender: " + err.message);
+      } finally {
+        btn.disabled = false; btn.textContent = "Upload & Tandai Kalender Sekolah";
+      }
+    }
+
+    async function sinkronLiburKalenderKsExisting() {
+      if (!confirm("Sinkronkan seluruh agenda kategori Libur (Pusat & Internal Sekolah) ke daftar Hari Libur Absensi sekolah ini?")) return;
+      const { data, error } = await window.sb.rpc("kalender_sinkron_libur_existing", {});
+      if (error || !data?.sukses) return alert(error?.message || data?.pesan || "Gagal sinkronisasi.");
+      alert(data.pesan);
+    }
     async function hapusKalenderKs(id) {
       if (!confirm("Hapus agenda internal sekolah ini?")) return;
       await window.sb.from("kalender_pendidikan").delete().eq("id", id);
