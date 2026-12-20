@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Panel Admin Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.6" />
-  <script src="assets/cf-client.js?v=3.6"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.6.1" />
+  <script src="assets/cf-client.js?v=3.6.1"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.6"></script>
+  <script src="assets/app-core.js?v=3.6.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -1165,7 +1165,59 @@
     });
 
     async function toggleStatusGuru(id, c) { await window.sb.from("profil_pengguna").update({ status: c === "Aktif" ? "Nonaktif" : "Aktif" }).eq("id", id); await loadAdminGuru(); }
-    async function hapusAkunGuru(id, n) { if (!confirm(`Hapus akun "${n}" secara permanen?`)) return; await window.sb.from("profil_pengguna").delete().eq("id", id); await loadAdminGuru(); }"?`)) return; await window.sb.from("profil_pengguna").delete().eq("id", id); await loadAdminGuru(); }
+    function downloadTemplateGuruXlsx() {
+      const jm = window.getJenjangMeta(ADM.sekolah);
+      const rows = jm.isSD
+        ? [
+            { nama: "Siti Aminah, S.Pd.", email: "siti.aminah@sekolah.sch.id", password: "abc12345", role: "Guru Kelas" },
+            { nama: "Budi Santoso, S.Pd.", email: "budi.mapel@sekolah.sch.id", password: "abc12345", role: "Guru Mapel" },
+            { nama: "Drs. H. Ahmad, M.Pd.", email: "kepsek@sekolah.sch.id", password: "abc12345", role: "Kepala Sekolah" }
+          ]
+        : [
+            { nama: "Ahmad Fauzy, S.Pd.", email: "ahmad.mapel@sekolah.sch.id", password: "abc12345", role: "Guru Mapel" },
+            { nama: "Rina Kartika, S.Pd.", email: "rina.mapel@sekolah.sch.id", password: "abc12345", role: "Guru Mapel" },
+            { nama: "Drs. H. Ahmad, M.Pd.", email: "kepsek@sekolah.sch.id", password: "abc12345", role: "Kepala Sekolah" }
+          ];
+      window.exportToXlsx("template_data_guru.xlsx", { Data_Guru: rows });
+    }
+
+    async function uploadGuruXlsx(input) {
+      const file = input.files[0]; if (!file) return;
+      const msgEl = document.getElementById("admGuruMassalMsg");
+      msgEl.className = "alert-box";
+      msgEl.textContent = "Membaca & mengimpor akun guru dari Excel...";
+      msgEl.classList.remove("hidden");
+      try {
+        const rows = await window.readXlsxFile(file);
+        const payload = rows.map(r => ({
+          nama: String(r.nama ?? r.Nama ?? r.nama_lengkap ?? r["Nama Lengkap"] ?? "").trim(),
+          email: String(r.email ?? r.Email ?? r["Email Akun"] ?? "").trim(),
+          password: String(r.password ?? r.Password ?? "").trim(),
+          role: String(r.role ?? r.Role ?? r.peran ?? r.Peran ?? r.peran_guru ?? "").trim()
+        })).filter(x => x.nama || x.email);
+        if (!payload.length) throw new Error("Tidak ada baris valid. Pastikan kolom: nama, email, password, role (opsional).");
+        const { data, error } = await window.sb.rpc("admin_tambah_guru_massal", {
+          p_rows: payload,
+          p_sekolah_id: ADM.sekolah.id
+        });
+        if (error) throw error;
+        if (!data || !data.sukses) throw new Error(data?.pesan || "Gagal mengimpor data guru.");
+        let detailHtml = "";
+        if (Array.isArray(data.detail_gagal) && data.detail_gagal.length) {
+          detailHtml = "<br><small>" + data.detail_gagal.slice(0, 8).map(d => `Baris ${d.baris} (${d.email || '-'}): ${d.alasan}`).join(" | ") + "</small>";
+        }
+        msgEl.className = "alert-box " + (data.gagal > 0 && data.berhasil === 0 ? "alert-error" : "alert-success");
+        msgEl.innerHTML = `<strong>${data.pesan}</strong>${detailHtml}`;
+        await loadAdminGuru();
+      } catch (err) {
+        msgEl.className = "alert-box alert-error";
+        msgEl.textContent = "Gagal impor Excel: " + err.message;
+      } finally {
+        input.value = "";
+      }
+    }
+
+    async function hapusAkunGuru(id, n) { if (!confirm(`Hapus akun "${n}" secara permanen?`)) return; await window.sb.from("profil_pengguna").delete().eq("id", id); await loadAdminGuru(); }
     function bukaModalResetAdm(uid, nama, email) {
       document.getElementById("rstAdmUid").value = uid;
       document.getElementById("rstAdmNama").textContent = nama;
