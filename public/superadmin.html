@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Dashboard Super Admin Pusat</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.6.3" />
-  <script src="assets/cf-client.js?v=3.6.3"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.7" />
+  <script src="assets/cf-client.js?v=3.7"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.6.3"></script>
+  <script src="assets/app-core.js?v=3.7"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -592,7 +592,7 @@
       <!-- 6. PENGATURAN TAMPILAN LANDING PAGE (CUSTOM FOOTER, 20 LOGO SEKOLAH) & GOOGLE DRIVE BRIDGE -->
       <section id="sa-tampilan" class="tab-panel hidden">
         <div class="card">
-          <div class="card-header"><div class="card-title">Custom Footer Landing Page &amp; Penyimpanan Google Drive Administrasi Guru</div></div>
+          <div class="card-header"><div class="card-title">Pengaturan Footer, Model Gemini AI &amp; Google Drive OAuth</div></div>
           <form id="formSistemSa">
             <div class="form-group">
               <label>Teks Footer Halaman Login (Custom)</label>
@@ -608,7 +608,30 @@
             <p style="font-size:12.5px;color:#64748b;margin-bottom:12px;">
               Saat guru menekan <em>Simpan ke Drive</em>, file PDF otomatis masuk ke hierarki: <strong>Folder Induk &rarr; Nama Sekolah &rarr; Nama Guru &rarr; Kelompok Administrasi</strong>.
             </p>
-            <button type="submit" class="btn btn-blue">Simpan Pengaturan Footer &amp; Google Drive</button>
+            <div class="form-group" style="background:#fefce8;border:1.5px solid #facc15;border-radius:12px;padding:14px;margin-bottom:14px;">
+              <div class="flex-between" style="margin-bottom:8px;gap:8px;flex-wrap:wrap;">
+                <label for="sysGeminiModel" style="margin:0;color:#09090b;font-weight:800;">Model Gemini API Aktif (Berlaku Global untuk Guru, Kepsek &amp; Super Admin)</label>
+                <span class="badge badge-yellow">Aktif: <strong class="js-active-gemini-model">gemini-3.5-flash-lite</strong></span>
+              </div>
+              <div class="grid-2" style="gap:10px;align-items:end;">
+                <div>
+                  <select id="sysGeminiModel" class="input" onchange="onSysGeminiModelChange()"></select>
+                </div>
+                <div class="flex" style="gap:6px;flex-wrap:wrap;">
+                  <button type="button" id="btnFetchLiveModels" class="btn btn-outline btn-sm" onclick="muatDaftarModelLiveGemini()">Cek Model Live dari API Key</button>
+                  <button type="button" id="btnTestGeminiModel" class="btn btn-yellow btn-sm" onclick="ujiModelGeminiSa()">Uji Model Ini</button>
+                </div>
+              </div>
+              <div id="wrapSysGeminiCustom" class="hidden" style="margin-top:8px;">
+                <label for="sysGeminiModelCustom" style="font-size:12px;color:#09090b;">Nama Model ID Kustom (contoh: <code>gemini-3.5-flash-lite</code> atau model preview terbaru)</label>
+                <input id="sysGeminiModelCustom" class="input" placeholder="Ketik exact model ID dari Google AI Studio..." />
+              </div>
+              <div id="saGeminiModelMsg" class="alert-box hidden" style="margin-top:8px;margin-bottom:0;font-size:12.5px;"></div>
+              <small style="color:#475569;font-size:12px;display:block;margin-top:6px;">
+                Default direkomendasikan: <strong>gemini-3.5-flash-lite</strong> (cepat &amp; hemat kuota Free Tier). Anda juga dapat menempelkan API Key di tab <em>Analitik / Briefing AI</em> lalu klik <strong>Cek Model Live dari API Key</strong> untuk memuat seluruh model aktif terbaru langsung dari server Google.
+              </small>
+            </div>
+            <button type="submit" class="btn btn-blue">Simpan Pengaturan Footer, Model AI &amp; Google Drive</button>
           </form>
         </div>
 
@@ -785,6 +808,7 @@
       if (sys) {
         document.getElementById("sysFooter").value = sys.footer_text || "";
         if(document.getElementById("sysOauthClientId")) document.getElementById("sysOauthClientId").value = sys.google_oauth_client_id || "";
+        initDropdownModelGeminiSa(sys.gemini_model || "gemini-3.5-flash-lite");
         SA.mingguSmt1 = Number(sys.minggu_efektif_smt1) || 18;
         SA.mingguSmt2 = Number(sys.minggu_efektif_smt2) || 18;
         if (document.getElementById("saMggSmt1")) document.getElementById("saMggSmt1").value = SA.mingguSmt1;
@@ -878,14 +902,152 @@
     // ==================== PENGATURAN TAMPILAN (FOOTER, 20 LOGO, DRIVE BRIDGE) ====================
     document.getElementById("formSistemSa").addEventListener("submit", async (e) => {
       e.preventDefault();
+      const chosenModel = getSelectedGeminiModelSa();
+      if (!chosenModel) return alert("Pilih atau isi Nama Model Gemini API terlebih dahulu.");
       const { error } = await window.sb.from("pengaturan_sistem").update({
         footer_text: document.getElementById("sysFooter").value.trim(),
         google_oauth_client_id: (document.getElementById("sysOauthClientId")?.value || "").trim(),
+        gemini_model: chosenModel,
         updated_at: new Date().toISOString()
       }).eq("id", 1);
-      if (error) return alert(error.message);
-      alert("Pengaturan Footer & Google Drive Bridge berhasil disimpan!");
+      if (error) return alert("Gagal menyimpan (pastikan patch SQL v3.7 sudah dijalankan di D1): " + error.message);
+      window.setActiveGeminiModelCache(chosenModel);
+      alert("Pengaturan Footer, Model AI (" + chosenModel + ") & Google Drive berhasil disimpan!");
     });
+
+
+    // ==================== PENGATURAN MODEL GEMINI API (SUPER ADMIN v3.7) ====================
+    function initDropdownModelGeminiSa(activeModel = "gemini-3.5-flash-lite", extraLiveModels = null) {
+      const sel = document.getElementById("sysGeminiModel");
+      if (!sel) return;
+      const cur = String(activeModel || "gemini-3.5-flash-lite").trim();
+      const catalog = window.GEMINI_MODEL_CATALOG || [];
+      let html = "";
+      const knownIds = new Set();
+
+      if (Array.isArray(extraLiveModels) && extraLiveModels.length) {
+        html += `<optgroup label="Hasil Cek Live dari Google API Key (${extraLiveModels.length} Model Aktif)">`;
+        extraLiveModels.forEach(m => {
+          knownIds.add(m.id);
+          html += `<option value="${m.id}">${m.label}</option>`;
+        });
+        html += `</optgroup>`;
+      }
+
+      catalog.forEach(g => {
+        const items = g.items.filter(it => !knownIds.has(it.id));
+        if (!items.length) return;
+        html += `<optgroup label="${g.group}">`;
+        items.forEach(it => {
+          knownIds.add(it.id);
+          html += `<option value="${it.id}">${it.label}</option>`;
+        });
+        html += `</optgroup>`;
+      });
+      html += `<optgroup label="Lainnya"><option value="__CUSTOM__">Kustom / Ketik Nama Model ID Manual...</option></optgroup>`;
+      sel.innerHTML = html;
+
+      if (knownIds.has(cur)) {
+        sel.value = cur;
+        document.getElementById("wrapSysGeminiCustom")?.classList.add("hidden");
+      } else {
+        sel.value = "__CUSTOM__";
+        document.getElementById("wrapSysGeminiCustom")?.classList.remove("hidden");
+        const cInp = document.getElementById("sysGeminiModelCustom");
+        if (cInp) cInp.value = cur;
+      }
+      window.setActiveGeminiModelCache(cur);
+    }
+
+    function onSysGeminiModelChange() {
+      const sel = document.getElementById("sysGeminiModel");
+      const isCustom = sel?.value === "__CUSTOM__";
+      document.getElementById("wrapSysGeminiCustom")?.classList.toggle("hidden", !isCustom);
+      if (isCustom) document.getElementById("sysGeminiModelCustom")?.focus();
+    }
+
+    function getSelectedGeminiModelSa() {
+      const sel = document.getElementById("sysGeminiModel")?.value || "";
+      if (sel === "__CUSTOM__") return (document.getElementById("sysGeminiModelCustom")?.value || "").trim();
+      return sel.trim();
+    }
+
+    function getSuperAdminApiKeyForTest() {
+      let key = (document.getElementById("saGeminiKey")?.value || SA.profil?.gemini_api_key || localStorage.getItem("sa_gemini_api_key") || "").trim();
+      if (!key) {
+        key = (prompt("Tempel Gemini API Key Anda (AIza...) untuk mengecek/menguji model secara langsung:") || "").trim();
+        if (key) {
+          localStorage.setItem("sa_gemini_api_key", key);
+          if (document.getElementById("saGeminiKey")) document.getElementById("saGeminiKey").value = key;
+        }
+      }
+      return key;
+    }
+
+    async function muatDaftarModelLiveGemini() {
+      const key = getSuperAdminApiKeyForTest();
+      if (!key) return;
+      const btn = document.getElementById("btnFetchLiveModels");
+      const msg = document.getElementById("saGeminiModelMsg");
+      btn.disabled = true; btn.textContent = "Mengecek...";
+      msg.className = "alert-box"; msg.textContent = "Mengambil daftar model aktif terbaru dari Google Gemini API...";
+      msg.classList.remove("hidden");
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(key)}`);
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.error?.message || ("HTTP " + res.status));
+        const live = (data.models || [])
+          .filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent"))
+          .map(m => ({
+            id: String(m.name || "").replace(/^models\//, ""),
+            label: `${m.displayName || String(m.name || "").replace(/^models\//, "")} (${String(m.name || "").replace(/^models\//, "")})`
+          }))
+          .filter(m => /^(gemini|gemma)/i.test(m.id))
+          .sort((a, b) => b.id.localeCompare(a.id));
+        if (!live.length) throw new Error("Tidak ada model generateContent yang dikembalikan API.");
+        const curSel = getSelectedGeminiModelSa() || "gemini-3.5-flash-lite";
+        initDropdownModelGeminiSa(curSel, live);
+        msg.className = "alert-box alert-success";
+        msg.innerHTML = `<strong>Berhasil!</strong> Ditemukan <strong>${live.length} model aktif</strong> langsung dari akun Gemini API Anda. Pilih salah satu pada dropdown lalu klik <strong>Simpan Pengaturan</strong>.`;
+      } catch (err) {
+        msg.className = "alert-box alert-error";
+        msg.textContent = "Gagal memuat daftar model live: " + err.message;
+      } finally {
+        btn.disabled = false; btn.textContent = "Cek Model Live dari API Key";
+      }
+    }
+
+    async function ujiModelGeminiSa() {
+      const model = getSelectedGeminiModelSa();
+      if (!model) return alert("Pilih atau isi Nama Model terlebih dahulu.");
+      const key = getSuperAdminApiKeyForTest();
+      if (!key) return;
+      const btn = document.getElementById("btnTestGeminiModel");
+      const msg = document.getElementById("saGeminiModelMsg");
+      btn.disabled = true; btn.textContent = "Menguji...";
+      msg.className = "alert-box"; msg.textContent = `Menguji koneksi ke model "${model}"...`;
+      msg.classList.remove("hidden");
+      try {
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: "Balas singkat: OK SAPA SISWA siap." }] }],
+            generationConfig: { maxOutputTokens: 32 }
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data?.error?.message || ("HTTP " + res.status));
+        const reply = (data?.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("").trim();
+        msg.className = "alert-box alert-success";
+        msg.innerHTML = `<strong>Model <code>${model}</code> AKTIF &amp; SIAP PAKAI!</strong> Respons: "${reply || "OK"}" — Jangan lupa klik <strong>Simpan Pengaturan</strong> agar berlaku untuk seluruh sekolah.`;
+      } catch (err) {
+        msg.className = "alert-box alert-error";
+        msg.innerHTML = `<strong>Model <code>${model}</code> gagal diuji:</strong> ${err.message}`;
+      } finally {
+        btn.disabled = false; btn.textContent = "Uji Model Ini";
+      }
+    }
 
     async function konversiLogoStrip(input) {
       const file = input.files[0]; if (!file) return;

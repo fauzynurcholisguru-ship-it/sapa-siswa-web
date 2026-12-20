@@ -316,10 +316,73 @@
     if (error) throw error;
   };
 
+
+  // ============================================================================
+  // v3.7: MANAJER MODEL GEMINI API TERPUSAT (DIATUR SUPER ADMIN, DEFAULT 3.5 FLASH-LITE)
+  // ============================================================================
+  window.GEMINI_MODEL_CATALOG = [
+    { group: "Direkomendasikan (Free Tier & Hemat Kuota)", items: [
+      { id: "gemini-3.5-flash-lite", label: "Gemini 3.5 Flash-Lite (Default • Free Tier, Sangat Cepat)" },
+      { id: "gemini-4-hydrogen", label: "Gemini 4 Hydrogen (Terbaru Gen-4 • Free Tier)" },
+      { id: "gemini-3.8-flash", label: "Gemini 3.8 Flash (Cepat & Cerdas • Free Tier)" },
+      { id: "gemini-3.6-flash", label: "Gemini 3.6 Flash (Stabil • Free Tier)" },
+      { id: "gemini-3.1-flash-lite", label: "Gemini 3.1 Flash-Lite (Ringan • Free Tier)" }
+    ]},
+    { group: "Seri Gemini 4 (Generasi Terbaru)", items: [
+      { id: "gemini-4-helium", label: "Gemini 4 Helium (Penalaran Lanjut)" },
+      { id: "gemini-4-argon", label: "Gemini 4 Argon (Pro / Kompleks)" }
+    ]},
+    { group: "Seri Gemini 3.5 – 3.7", items: [
+      { id: "gemini-3.7-flash", label: "Gemini 3.7 Flash" },
+      { id: "gemini-3.5-flash", label: "Gemini 3.5 Flash (Seimbang & Akurat)" },
+      { id: "gemini-3.5-pro", label: "Gemini 3.5 Pro (Analisis Mendalam)" }
+    ]},
+    { group: "Seri Gemini 3.0 – 3.1", items: [
+      { id: "gemini-3-flash", label: "Gemini 3 Flash" },
+      { id: "gemini-3.1-pro", label: "Gemini 3.1 Pro" },
+      { id: "gemini-3-pro", label: "Gemini 3 Pro" }
+    ]},
+    { group: "Seri Gemini 2.5 (Stabil / Cadangan)", items: [
+      { id: "gemini-2.5-flash", label: "Gemini 2.5 Flash" },
+      { id: "gemini-2.5-flash-lite", label: "Gemini 2.5 Flash-Lite" },
+      { id: "gemini-2.5-pro", label: "Gemini 2.5 Pro" }
+    ]}
+  ];
+
+  let _cachedGeminiModel = null;
+  let _cachedGeminiModelAt = 0;
+
+  window.setActiveGeminiModelCache = function (modelId) {
+    const clean = String(modelId || "").trim() || "gemini-3.5-flash-lite";
+    _cachedGeminiModel = clean;
+    _cachedGeminiModelAt = Date.now();
+    if (window.APP_CONFIG) window.APP_CONFIG.GEMINI_MODEL = clean;
+    try { localStorage.setItem("sapa_active_gemini_model", clean); } catch {}
+    document.querySelectorAll(".js-active-gemini-model").forEach(el => { el.textContent = clean; });
+    return clean;
+  };
+
+  window.getActiveGeminiModel = async function (forceRefresh = false) {
+    const now = Date.now();
+    if (!forceRefresh && _cachedGeminiModel && (now - _cachedGeminiModelAt) < 120000) {
+      return _cachedGeminiModel;
+    }
+    try {
+      if (window.sb) {
+        const { data } = await window.sb.rpc("get_pengaturan_publik");
+        const m = String(data?.gemini_model || "").trim();
+        if (m) return window.setActiveGeminiModelCache(m);
+      }
+    } catch {}
+    const fromLs = (() => { try { return localStorage.getItem("sapa_active_gemini_model") || ""; } catch { return ""; } })();
+    const fallback = String(fromLs || window.APP_CONFIG?.GEMINI_MODEL || "gemini-3.5-flash-lite").trim();
+    return window.setActiveGeminiModelCache(fallback);
+  };
+
   window.callGeminiClient = async function (apiKey, systemInstruction, userPrompt) {
     const key = String(apiKey || "").trim();
     if (!key) throw new Error("Gemini API Key belum ditempelkan di menu Pengaturan.");
-    const model = window.APP_CONFIG.GEMINI_MODEL || "gemini-3.1-flash-lite";
+    const model = await window.getActiveGeminiModel();
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
     const res = await fetch(url, {
       method: "POST",
@@ -846,7 +909,7 @@
   window.callGeminiJsonClient = async function (apiKey, systemInstruction, userPrompt) {
     const key = String(apiKey || "").trim();
     if (!key) throw new Error("Gemini API Key belum ditempelkan di menu Pengaturan.");
-    const model = window.APP_CONFIG.GEMINI_MODEL || "gemini-3.1-flash-lite";
+    const model = await window.getActiveGeminiModel();
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
     const res = await fetch(url, {
       method: "POST",
@@ -1560,7 +1623,7 @@
   window.callGeminiMultimodalJson = async function (apiKey, systemInstruction, userPrompt, fileParts) {
     const key = String(apiKey || "").trim();
     if (!key) throw new Error("Gemini API Key belum ditempelkan di menu Pengaturan.");
-    const model = window.APP_CONFIG.GEMINI_MODEL || "gemini-2.5-flash";
+    const model = await window.getActiveGeminiModel();
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
     const parts = [];
     (fileParts || []).forEach(fp => {
@@ -2139,6 +2202,7 @@
     _ensureMobileSidebarHeader();
     window.decorateMenuIcons();
     if (window.GDriveOAuth) window.GDriveOAuth.init();
+    if (window.getActiveGeminiModel) window.getActiveGeminiModel();
   });
 
 

@@ -3,5 +3,5 @@ window.APP_CONFIG = {
   SUPABASE_URL: "AUTO",
   SUPABASE_PUBLISHABLE_KEY: "CLOUDFLARE_D1",
   GOOGLE_OAUTH_CLIENT_ID: "",
-  GEMINI_MODEL: "gemini-2.5-flash"
+  GEMINI_MODEL: "gemini-3.5-flash-lite"
 };

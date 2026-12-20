@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS pengaturan_sistem (
     footer_text TEXT NOT NULL DEFAULT '© 2026 SAPA SISWA — Sistem Administrasi, Presensi & Asesmen Siswa',
     logo_sekolah_list TEXT NOT NULL DEFAULT '[]',
     google_oauth_client_id TEXT NOT NULL DEFAULT '',
+    gemini_model TEXT NOT NULL DEFAULT 'gemini-3.5-flash-lite',
     drive_bridge_url TEXT NOT NULL DEFAULT '',
     drive_root_folder_id TEXT NOT NULL DEFAULT '',
     minggu_efektif_smt1 INTEGER NOT NULL DEFAULT 18,

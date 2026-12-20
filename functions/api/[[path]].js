@@ -929,8 +929,14 @@ async function hydrateRelations(env, rows, selStr) {
 async function handleRpc(env, user, name, p) {
   // 1. Publik: pengaturan login & daftar sekolah aktif
   if (name === "get_pengaturan_publik") {
-    const sys = await env.DB.prepare("SELECT footer_text, logo_sekolah_list, google_oauth_client_id FROM pengaturan_sistem WHERE id = 1").first();
-    return { data: normRowOut(sys || { footer_text: "© 2026 SAPA SISWA — Sistem Administrasi, Presensi & Asesmen Siswa", logo_sekolah_list: "[]", google_oauth_client_id: "" }, "pengaturan_sistem"), error: null };
+    const sys = await env.DB.prepare("SELECT * FROM pengaturan_sistem WHERE id = 1").first();
+    const safeOut = {
+      footer_text: sys?.footer_text || "© 2026 SAPA SISWA — Sistem Administrasi, Presensi & Asesmen Siswa",
+      logo_sekolah_list: sys?.logo_sekolah_list || "[]",
+      google_oauth_client_id: sys?.google_oauth_client_id || "",
+      gemini_model: String(sys?.gemini_model || "").trim() || "gemini-3.5-flash-lite"
+    };
+    return { data: normRowOut(safeOut, "pengaturan_sistem"), error: null };
   }
   if (name === "get_sekolah_aktif") {
     const res = await env.DB.prepare("SELECT id, npsn, nama_sekolah, jenjang FROM sekolah WHERE status_aktif = 1 ORDER BY nama_sekolah ASC").all();
