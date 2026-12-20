@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Dashboard Pendidik</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.6.2" />
-  <script src="assets/cf-client.js?v=3.6.2"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.6.3" />
+  <script src="assets/cf-client.js?v=3.6.3"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.6.2"></script>
+  <script src="assets/app-core.js?v=3.6.3"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -2280,7 +2280,7 @@ WAJIB kembalikan HANYA JSON valid dengan skema PERSIS:
           ctx.model = document.getElementById("dynModel").value;
           ctx.alokasi = document.getElementById("dynAlokasi").value;
           ctx.dimensi = document.getElementById("dynDimensi").value;
-          const _jmAi = window.getJenjangMeta(STATE.sekolah); const _faseAi = _jmAi.faseForGrade(kelas); schemaPrompt = `Susun data JSON untuk RPM / Modul Ajar ${_jmAi.label} (${_faseAi}).
+          const _jmAi = window.getJenjangMeta(STATE.sekolah); const _faseAi = _jmAi.faseForGrade(STATE.kelasAktif); schemaPrompt = `Susun data JSON untuk RPM / Modul Ajar ${_jmAi.label} (${_faseAi}).
 Model Pembelajaran: ${ctx.model}
 Alokasi Waktu: ${ctx.alokasi}
 Dimensi Profil Lulusan: ${ctx.dimensi}
@@ -2342,7 +2342,7 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
           ctx.bentuk = document.getElementById("dynBentuk").value;
           ctx.jmlSoal = document.getElementById("dynJmlSoal").value;
           ctx.rubrik = document.getElementById("dynRubrik").value;
-          const _jmAi = window.getJenjangMeta(STATE.sekolah); const _faseAi = _jmAi.faseForGrade(kelas); schemaPrompt = `Susun data JSON untuk LKPD & Rubrik Asesmen ${_jmAi.label} (${_faseAi}).
+          const _jmAi = window.getJenjangMeta(STATE.sekolah); const _faseAi = _jmAi.faseForGrade(STATE.kelasAktif); schemaPrompt = `Susun data JSON untuk LKPD & Rubrik Asesmen ${_jmAi.label} (${_faseAi}).
 Bentuk LKPD: ${ctx.bentuk}, Jumlah Aktivitas/Soal: ${ctx.jmlSoal}, Jenis Rubrik: ${ctx.rubrik}.
 
 WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
@@ -2395,7 +2395,7 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
             ? "\nCakupan Materi / Bab / TP / Sub Topik yang WAJIB diujikan:\n" + chosenRows.slice(0, 60).map((x, i) => `${i + 1}. [${x.bab || "Umum"}] ${x.topik || x.materi || "-"} | TP: ${x.tp || "-"} | Sub Topik: ${x.sub_topik || x.atp || "-"}`).join("\n")
             : "";
 
-          const _jmAi = window.getJenjangMeta(STATE.sekolah); const _faseAi = _jmAi.faseForGrade(kelas); schemaPrompt = `Susun data JSON untuk Bank Soal & Kisi-Kisi ${_jmAi.label} (${_faseAi}).
+          const _jmAi = window.getJenjangMeta(STATE.sekolah); const _faseAi = _jmAi.faseForGrade(STATE.kelasAktif); schemaPrompt = `Susun data JSON untuk Bank Soal & Kisi-Kisi ${_jmAi.label} (${_faseAi}).
 Jenis Evaluasi: ${ctx.ujian}
 Bab yang Diujikan: ${ctx.topik}
 Proporsi Kognitif: ${ctx.kognitif}${materiRef}
@@ -2424,7 +2424,7 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
 }`;
         }
 
-        const _jmSys = window.getJenjangMeta(STATE.sekolah); const sys = `Anda adalah konsultan Kurikulum Merdeka ${_jmSys.label} (${_jmSys.faseForGrade(kelas)}) berpengalaman. Kembalikan HANYA JSON murni valid sesuai skema yang diminta tanpa teks pembuka, tanpa teks penutup, dan tanpa simbol markdown di luar JSON. Patuhi jumlah item array secara mutlak.`;
+        const _jmSys = window.getJenjangMeta(STATE.sekolah); const sys = `Anda adalah konsultan Kurikulum Merdeka ${_jmSys.label} (${_jmSys.faseForGrade(STATE.kelasAktif)}) berpengalaman. Kembalikan HANYA JSON murni valid sesuai skema yang diminta tanpa teks pembuka, tanpa teks penutup, dan tanpa simbol markdown di luar JSON. Patuhi jumlah item array secara mutlak.`;
         const prompt = (isProta || isBankSoal)
           ? `Buatkan ${jenis} untuk:\nSekolah: ${STATE.sekolah.nama_sekolah}\nKelas/Fase: ${STATE.kelasAktif} / Fase ${fase}\nMata Pelajaran: ${mapel}\n\n${schemaPrompt}`
           : `Buatkan ${jenis} untuk:\nSekolah: ${STATE.sekolah.nama_sekolah}\nKelas/Fase: ${STATE.kelasAktif} / Fase ${fase}\nMata Pelajaran: ${mapel}\nTopik: ${materi}\nTujuan Pembelajaran (TP): ${tp}\nSub Topik: ${atp}\n\n${schemaPrompt}`;
