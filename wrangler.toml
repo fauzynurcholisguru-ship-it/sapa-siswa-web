@@ -1,8 +1,0 @@
-name = "sapa-siswa"
-compatibility_date = "2025-01-01"
-pages_build_output_dir = "public"
-
-[[d1_databases]]
-binding = "DB"
-database_name = "sapa_siswa_db"
-database_id = "c24252cb-bf99-43f4-ba76-2b5e02be33ba"
