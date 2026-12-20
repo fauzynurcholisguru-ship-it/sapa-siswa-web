@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Redaksi Berita &amp; Prestasi — SAPA SISWA</title>
+  <title>Redaksi Berita Global — SAPA SISWA</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#09090b" />
-  <link rel="stylesheet" href="assets/style.css?v=3.7" />
-  <script src="assets/cf-client.js?v=3.7"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.8" />
+  <script src="assets/cf-client.js?v=3.8"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.7"></script>
+  <script src="assets/app-core.js?v=3.8"></script>
 </head>
 <body>
   <header class="topbar">
     <div class="brand-wrap">
       <button class="menu-toggle-btn" onclick="window.toggleMobileSidebar()" aria-label="Menu">&#9776;</button>
       <div style="min-width:0;flex:1;">
-        <div style="font-weight:800;font-size:15px;color:#facc15;">REDAKSI BERITA — SAPA SISWA</div>
+        <div style="font-weight:800;font-size:15px;color:#facc15;">REDAKSI BERITA GLOBAL — SAPA SISWA</div>
         <div id="hmSub" style="font-size:11.5px;color:#e4e4e7;">Memuat profil pembuat berita...</div>
       </div>
     </div>
@@ -27,14 +27,14 @@
     </div>
   </header>
 
-  <div id="sidebarOverlay" class="sidebar-overlay" onclick="toggleMobileSidebar(true)"></div>
+  <div id="sidebarOverlay" class="sidebar-overlay" onclick="window.toggleMobileSidebar(true)"></div>
 
   <div class="app-layout">
     <aside class="sidebar">
       <div class="nav-title">Redaksi Publikasi</div>
-      <button class="nav-item active" onclick="switchTab('hm-tulis', this)">Tulis Berita &amp; Prestasi</button>
-      <button class="nav-item" onclick="switchTab('hm-daftar', this); loadDaftarBeritaHumas();">Daftar Berita Tayang</button>
-      <button class="nav-item" onclick="switchTab('hm-pengaturan', this)">Pengaturan Akun</button>
+      <button class="nav-item active" onclick="switchTab('hm-tulis', this)">Tulis Berita &amp; Prestasi (AI)</button>
+      <button class="nav-item" onclick="switchTab('hm-daftar', this); loadDaftarBeritaHumas();">Daftar Berita Global</button>
+      <button class="nav-item" onclick="switchTab('hm-pengaturan', this)">Pengaturan &amp; API Key AI</button>
       <div style="margin-top:14px;padding-top:10px;border-top:1px dashed #cbd5e1;display:flex;flex-direction:column;gap:4px;">
         <a href="terms.html" target="_blank" style="font-size:12px;color:#475569;text-decoration:none;padding:5px 10px;border-radius:8px;font-weight:600;">Syarat &amp; Ketentuan</a>
         <a href="privacy.html" target="_blank" style="font-size:12px;color:#475569;text-decoration:none;padding:5px 10px;border-radius:8px;font-weight:600;">Kebijakan Privasi</a>
@@ -45,21 +45,46 @@
       <section id="hm-tulis" class="tab-panel">
         <div class="card" style="border-left:5px solid #facc15;">
           <div class="card-header">
-            <div class="card-title" id="hmFormTitle">Publikasikan Berita Baru (Langsung Tayang di Beranda &amp; Portal Berita)</div>
-            <span class="badge badge-green">Publik • Langsung Tayang</span>
+            <div class="card-title" id="hmFormTitle">Publikasikan Berita Global Baru</div>
+            <span class="badge badge-green">Berita Global • Langsung Tayang</span>
           </div>
 
           <div class="oauth-lock-notice js-oauth-notice">
-            <span><strong>Google Drive Belum Terhubung:</strong> Anda tetap dapat menerbitkan berita memakai tautan URL gambar atau tanpa foto. Hubungkan Google Drive (OAuth permanen) untuk mengunggah foto sampul langsung dari HP/Laptop.</span>
+            <span><strong>Google Drive Belum Terhubung:</strong> Anda tetap dapat menerbitkan berita memakai tautan URL gambar atau tanpa foto. Hubungkan Google Drive untuk mengunggah foto sampul langsung dari HP/Laptop.</span>
             <button type="button" class="btn btn-yellow btn-sm" onclick="window.GDriveOAuth.connect()">Hubungkan Drive</button>
+          </div>
+
+          <div class="ai-news-box">
+            <div class="flex-between" style="margin-bottom:8px;">
+              <div>
+                <div style="font-weight:900;font-size:14px;color:#facc15;">&#10024; Asisten AI Penulis Berita Otomatis</div>
+                <div style="font-size:12px;color:#d4d4d8;">Tulis fakta singkat / poin kejadian di bawah, AI akan merangkai judul, ringkasan, dan artikel berita 5W+1H secara informatif.</div>
+              </div>
+              <span class="badge badge-yellow">Model: <span class="js-active-gemini-model">gemini-3.5-flash-lite</span></span>
+            </div>
+            <div class="grid-3" style="gap:10px;align-items:end;">
+              <div class="form-group" style="grid-column:span 2;margin:0;">
+                <label>Catatan Singkat / Fakta Kejadian (Siapa, Apa, Kapan, Di mana, Hasilnya)</label>
+                <textarea id="hmAiPrompt" class="input" rows="2" placeholder="Contoh: Siswa bernama Aisyah kelas 5A meraih Juara 1 OSN Matematika tingkat Kabupaten Cirebon tanggal 18 Desember 2026 dibimbing Ibu Sari..."></textarea>
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label>Gaya Bahasa Berita</label>
+                <select id="hmAiGaya" class="input">
+                  <option value="formal">Jurnalistik Formal &amp; Informatif</option>
+                  <option value="inspiratif">Inspiratif &amp; Hangat (Prestasi)</option>
+                  <option value="padat">Singkat, Padat &amp; Lugas</option>
+                </select>
+                <button type="button" id="btnAiBeritaHumas" class="btn btn-yellow" style="width:100%;margin-top:8px;" onclick="buatBeritaAiHumas()">Buat Berita Otomatis (AI)</button>
+              </div>
+            </div>
           </div>
 
           <form id="formBeritaHumas">
             <input type="hidden" id="hmEditId" />
-            <div class="grid-2">
-              <div class="form-group">
+            <div class="grid-3">
+              <div class="form-group" style="grid-column:span 2;">
                 <label>Judul Berita / Prestasi *</label>
-                <input id="hmJudul" class="input" placeholder="Contoh: Peserta Didik Raih Juara 1 Olimpiade Sains Tingkat Kabupaten" required />
+                <input id="hmJudul" class="input" placeholder="Contoh: Peserta Didik Raih Juara 1 Olimpiade Sains Tingkat Kabupaten" required oninput="updateLivePreviewHumas()" />
               </div>
               <div class="form-group">
                 <label>Kategori *</label>
@@ -90,17 +115,26 @@
               </div>
             </div>
 
-            <div class="grid-2" style="align-items:end;">
+            <div class="grid-3" style="align-items:end;">
               <div class="form-group">
-                <label>URL Foto Sampul (Opsional — atau upload ke Drive di sebelah)</label>
+                <label>URL Foto Sampul (Opsional)</label>
                 <input id="hmFotoUrl" class="input" placeholder="https://..." oninput="previewFotoHumas()" />
               </div>
               <div class="form-group">
-                <label>Upload Foto ke Google Drive Saya (OAuth)</label>
-                <div class="flex" style="gap:8px;">
+                <label>Upload Foto ke Google Drive (OAuth)</label>
+                <div class="flex" style="gap:6px;">
                   <input type="file" id="hmFotoFile" class="input" accept="image/*" style="padding:7px;flex:1;" />
-                  <button type="button" id="btnUpFotoHumas" class="btn btn-yellow btn-sm drive-oauth-only" onclick="uploadFotoSampulHumas()">Upload Drive</button>
+                  <button type="button" id="btnUpFotoHumas" class="btn btn-yellow btn-sm drive-oauth-only" onclick="uploadFotoSampulHumas()">Upload</button>
                 </div>
+              </div>
+              <div class="form-group">
+                <label>Ukuran Font Standar Artikel (Rapi)</label>
+                <select id="hmFontSize" class="input" onchange="updateLivePreviewHumas()">
+                  <option value="14">Kecil — 14px (Padat)</option>
+                  <option value="16" selected>Normal — 16px (Rekomendasi)</option>
+                  <option value="18">Sedang — 18px (Nyaman Baca)</option>
+                  <option value="20">Besar — 20px (Lega / Presentasi)</option>
+                </select>
               </div>
             </div>
             <div id="hmFotoPreviewWrap" class="hidden" style="margin-bottom:12px;">
@@ -108,13 +142,25 @@
             </div>
 
             <div class="form-group">
-              <label>Ringkasan Singkat (Tampil di kartu Beranda — opsional, otomatis diambil dari isi jika kosong)</label>
+              <label>Ringkasan Singkat (Tampil di kartu Beranda — otomatis dari isi jika kosong)</label>
               <input id="hmRingkasan" class="input" maxlength="220" placeholder="Ringkasan 1-2 kalimat..." />
             </div>
 
             <div class="form-group">
-              <label>Isi Lengkap Berita *</label>
-              <textarea id="hmIsi" class="input" rows="7" placeholder="Tulis kronologi prestasi, nama pembimbing, dan pesan membanggakan..." required></textarea>
+              <div class="flex-between" style="margin-bottom:4px;">
+                <label style="margin:0;">Isi Lengkap Berita *</label>
+                <button type="button" class="btn btn-outline btn-sm" style="min-height:30px;padding:3px 10px;font-size:12px;" onclick="togglePreviewPanelHumas()">Pratinjau Tampilan &amp; Font</button>
+              </div>
+              <textarea id="hmIsi" class="input" rows="8" placeholder="Tulis isi berita atau gunakan tombol Buat Berita Otomatis (AI) di atas..." required oninput="updateLivePreviewHumas()"></textarea>
+            </div>
+
+            <div id="hmLivePreviewBox" class="hidden" style="background:#ffffff;border:1.5px dashed #facc15;border-radius:12px;padding:16px;margin-bottom:14px;">
+              <div class="flex-between" style="margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid #e2e8f0;">
+                <strong style="font-size:12px;color:#854d0e;">PRATINJAU TAMPILAN ARTIKEL</strong>
+                <span id="hmPrevFontLbl" class="badge badge-yellow">16px</span>
+              </div>
+              <h3 id="hmPrevJudul" style="margin:0 0 10px;color:#09090b;"></h3>
+              <div id="hmPrevIsi" class="news-article-body" style="text-align:justify;"></div>
             </div>
 
             <div class="flex-between" style="margin-bottom:14px;flex-wrap:wrap;gap:10px;">
@@ -124,7 +170,7 @@
               </label>
               <div class="flex" style="gap:8px;">
                 <button type="button" class="btn btn-outline" onclick="resetFormHumas()">Reset Form</button>
-                <button type="submit" id="btnPublishHumas" class="btn btn-yellow">Tayangkan Berita Sekarang</button>
+                <button type="submit" id="btnPublishHumas" class="btn btn-yellow">Tayangkan Berita Global</button>
               </div>
             </div>
           </form>
@@ -134,12 +180,12 @@
       <section id="hm-daftar" class="tab-panel hidden">
         <div class="card">
           <div class="card-header">
-            <div class="card-title">Daftar Berita &amp; Prestasi</div>
+            <div class="card-title">Daftar Berita Global Tayang</div>
             <button type="button" class="btn btn-yellow btn-sm" onclick="loadDaftarBeritaHumas()">Refresh</button>
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Tanggal</th><th>Judul &amp; Prestasi</th><th>Kategori</th><th>Hot</th><th>Dibaca</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>Tanggal</th><th>Judul &amp; Prestasi</th><th>Kategori</th><th>Font</th><th>Hot</th><th>Dibaca</th><th>Aksi</th></tr></thead>
               <tbody id="tbBeritaHumas"></tbody>
             </table>
           </div>
@@ -147,7 +193,19 @@
       </section>
 
       <section id="hm-pengaturan" class="tab-panel hidden">
-        <div class="card" style="max-width:560px;border-left:5px solid #18181b;">
+        <div class="card" style="max-width:580px;border-left:5px solid #facc15;">
+          <div class="card-header">
+            <div class="card-title">Gemini API Key (Untuk Penulis Berita AI)</div>
+            <span class="badge badge-yellow">Model: <span class="js-active-gemini-model">gemini-3.5-flash-lite</span></span>
+          </div>
+          <div class="form-group">
+            <label>Gemini API Key Pribadi (Dari Google AI Studio — aistudio.google.com)</label>
+            <input id="hmGeminiKey" type="password" class="input" placeholder="AIza..." autocomplete="off" />
+          </div>
+          <button type="button" class="btn btn-yellow" onclick="simpanApiKeyHumas()">Simpan Gemini API Key</button>
+        </div>
+
+        <div class="card" style="max-width:580px;border-left:5px solid #18181b;">
           <div class="card-header"><div class="card-title">Pengaturan Akun Pembuat Berita</div></div>
           <div class="alert-box" style="margin-bottom:12px;">Email saat ini: <strong id="hmEmailNow">-</strong></div>
           <form id="formAkunHumas" autocomplete="off">
@@ -184,6 +242,71 @@
       else { wrap.classList.add("hidden"); }
     }
 
+    function togglePreviewPanelHumas() {
+      const box = document.getElementById("hmLivePreviewBox");
+      box.classList.toggle("hidden");
+      if (!box.classList.contains("hidden")) updateLivePreviewHumas();
+    }
+
+    function updateLivePreviewHumas() {
+      const box = document.getElementById("hmLivePreviewBox");
+      if (!box || box.classList.contains("hidden")) return;
+      const fs = Number(document.getElementById("hmFontSize")?.value) || 16;
+      const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+      document.getElementById("hmPrevFontLbl").textContent = fs + "px";
+      document.getElementById("hmPrevJudul").textContent = document.getElementById("hmJudul").value.trim() || "(Judul berita belum diisi)";
+      const isi = document.getElementById("hmIsi").value.trim();
+      const prevEl = document.getElementById("hmPrevIsi");
+      prevEl.style.fontSize = fs + "px";
+      prevEl.innerHTML = isi ? isi.split(/\n+/).filter(Boolean).map(p => `<p>${esc(p)}</p>`).join("") : `<p style="color:#94a3b8;">(Isi berita belum diisi)</p>`;
+    }
+
+    async function simpanApiKeyHumas() {
+      const key = document.getElementById("hmGeminiKey").value.trim();
+      try { localStorage.setItem("hm_gemini_api_key", key); } catch {}
+      const { error } = await window.sb.from("profil_pengguna").update({ gemini_api_key: key }).eq("id", HM.profil.id);
+      if (error) return alert("Gagal menyimpan ke server: " + error.message);
+      HM.profil.gemini_api_key = key;
+      alert("Gemini API Key berhasil disimpan!");
+    }
+
+    async function buatBeritaAiHumas() {
+      let key = (document.getElementById("hmGeminiKey")?.value || HM.profil?.gemini_api_key || localStorage.getItem("hm_gemini_api_key") || "").trim();
+      if (!key) {
+        key = (prompt("Gemini API Key belum tersimpan. Tempelkan API Key Anda (AIza...) untuk menggunakan Asisten Berita AI:") || "").trim();
+        if (!key) return;
+        document.getElementById("hmGeminiKey").value = key;
+        try { localStorage.setItem("hm_gemini_api_key", key); } catch {}
+        window.sb.from("profil_pengguna").update({ gemini_api_key: key }).eq("id", HM.profil.id);
+      }
+      const catatan = document.getElementById("hmAiPrompt").value.trim();
+      if (!catatan) return alert("Isi catatan singkat / fakta kejadian terlebih dahulu di kotak Asisten AI.");
+      const btn = document.getElementById("btnAiBeritaHumas");
+      btn.disabled = true; btn.textContent = "Menyusun Berita...";
+      try {
+        const res = await window.generateBeritaOtomatisAI({
+          apiKey: key,
+          catatan,
+          kategori: document.getElementById("hmKategori").value,
+          gaya: document.getElementById("hmAiGaya").value,
+          visibilitas: "publik"
+        });
+        if (res.judul) document.getElementById("hmJudul").value = res.judul;
+        if (res.ringkasan) document.getElementById("hmRingkasan").value = res.ringkasan;
+        if (res.isi) document.getElementById("hmIsi").value = res.isi;
+        if (res.nama_siswa_prestasi && !document.getElementById("hmSiswa").value.trim()) document.getElementById("hmSiswa").value = res.nama_siswa_prestasi;
+        if (res.nama_lomba && !document.getElementById("hmLomba").value.trim()) document.getElementById("hmLomba").value = res.nama_lomba;
+        if (res.tingkat_prestasi && !document.getElementById("hmTingkat").value) document.getElementById("hmTingkat").value = res.tingkat_prestasi;
+        document.getElementById("hmLivePreviewBox").classList.remove("hidden");
+        updateLivePreviewHumas();
+        alert("Draf berita informatif berhasil disusun AI! Silakan tinjau, atur ukuran font bila perlu, lalu klik Tayangkan.");
+      } catch (err) {
+        alert("Gagal menyusun berita AI: " + err.message);
+      } finally {
+        btn.disabled = false; btn.textContent = "Buat Berita Otomatis (AI)";
+      }
+    }
+
     async function compressCoverImg(file) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
@@ -214,7 +337,7 @@
       btn.disabled = true; btn.textContent = "Mengunggah...";
       try {
         const b64 = await compressCoverImg(file);
-        const up = await window.uploadFotoBeritaKeDrive({ sekolah: HM.sekolah, base64DataUrl: b64, fileName: `berita_${Date.now()}.jpg` });
+        const up = await window.uploadFotoBeritaKeDrive({ sekolah: null, base64DataUrl: b64, fileName: `berita_${Date.now()}.jpg` });
         document.getElementById("hmFotoUrl").value = up.url;
         previewFotoHumas();
         inp.value = "";
@@ -222,14 +345,15 @@
       } catch (e) {
         alert("Gagal upload foto: " + e.message);
       } finally {
-        btn.textContent = "Upload Drive";
+        btn.textContent = "Upload";
         if (window.GDriveOAuth) window.GDriveOAuth.syncUi();
       }
     }
 
     function resetFormHumas() {
       document.getElementById("hmEditId").value = "";
-      document.getElementById("hmFormTitle").textContent = "Publikasikan Berita Baru (Langsung Tayang di Beranda & Portal Berita)";
+      document.getElementById("hmFormTitle").textContent = "Publikasikan Berita Global Baru";
+      document.getElementById("hmAiPrompt").value = "";
       document.getElementById("hmJudul").value = "";
       document.getElementById("hmKategori").value = "Prestasi Siswa";
       document.getElementById("hmSiswa").value = "";
@@ -238,7 +362,9 @@
       document.getElementById("hmFotoUrl").value = "";
       document.getElementById("hmRingkasan").value = "";
       document.getElementById("hmIsi").value = "";
+      document.getElementById("hmFontSize").value = "16";
       document.getElementById("hmIsHot").checked = true;
+      document.getElementById("hmLivePreviewBox").classList.add("hidden");
       togglePrestasiFieldsHumas();
       previewFotoHumas();
     }
@@ -258,6 +384,7 @@
           p_foto_url: document.getElementById("hmFotoUrl").value.trim(),
           p_ringkasan: document.getElementById("hmRingkasan").value.trim(),
           p_isi: document.getElementById("hmIsi").value.trim(),
+          p_font_size: Number(document.getElementById("hmFontSize").value) || 16,
           p_is_hot: document.getElementById("hmIsHot").checked
         });
         if (error || !data?.sukses) throw new Error(error?.message || data?.pesan || "Gagal menyimpan berita.");
@@ -267,7 +394,7 @@
       } catch (err) {
         alert(err.message);
       } finally {
-        btn.disabled = false; btn.textContent = "Tayangkan Berita Sekarang";
+        btn.disabled = false; btn.textContent = "Tayangkan Berita Global";
       }
     });
 
@@ -282,6 +409,7 @@
           ${b.nama_siswa_prestasi ? `<div style="font-size:11.5px;color:#854d0e;">&#9733; ${b.nama_siswa_prestasi} ${b.tingkat_prestasi ? "(" + b.tingkat_prestasi + ")" : ""}</div>` : ""}
         </td>
         <td><span class="badge ${b.kategori==='Prestasi Siswa'?'badge-yellow':'badge-blue'}">${b.kategori}</span></td>
+        <td>${b.font_size || 16}px</td>
         <td>${b.is_hot ? '<span class="badge badge-yellow">HOT</span>' : '-'}</td>
         <td>${b.views || 0}</td>
         <td>
@@ -291,13 +419,13 @@
             <button type="button" class="btn btn-danger btn-sm" onclick="hapusBeritaHumas('${b.id}')">Hapus</button>
           </div>
         </td>
-      </tr>`).join("") || `<tr><td colspan="6" style="text-align:center;color:#64748b;">Belum ada berita yang diterbitkan.</td></tr>`;
+      </tr>`).join("") || `<tr><td colspan="7" style="text-align:center;color:#64748b;">Belum ada berita global yang diterbitkan.</td></tr>`;
     }
 
     function editBeritaHumas(id) {
       const b = HM.list.find(x => x.id === id); if (!b) return;
       document.getElementById("hmEditId").value = b.id;
-      document.getElementById("hmFormTitle").textContent = "Edit Berita: " + b.judul;
+      document.getElementById("hmFormTitle").textContent = "Edit Berita Global: " + b.judul;
       document.getElementById("hmJudul").value = b.judul || "";
       document.getElementById("hmKategori").value = b.kategori || "Kegiatan Sekolah";
       document.getElementById("hmSiswa").value = b.nama_siswa_prestasi || "";
@@ -306,6 +434,7 @@
       document.getElementById("hmFotoUrl").value = b.foto_url || "";
       document.getElementById("hmRingkasan").value = b.ringkasan || "";
       document.getElementById("hmIsi").value = b.isi || "";
+      document.getElementById("hmFontSize").value = String(b.font_size || 16);
       document.getElementById("hmIsHot").checked = !!b.is_hot;
       togglePrestasiFieldsHumas();
       previewFotoHumas();
@@ -337,12 +466,14 @@
       const auth = await window.requireAuthRole(["humas", "superadmin"]);
       if (!auth) return;
       HM.profil = auth.profil;
-      HM.sekolah = auth.sekolah;
-      document.getElementById("hmSub").textContent = `${HM.profil.nama_lengkap} • ${HM.sekolah?.nama_sekolah || "Redaksi Global Kecamatan"}`;
+      document.getElementById("hmSub").textContent = `${HM.profil.nama_lengkap} • Redaksi Berita Global SAPA SISWA`;
       document.getElementById("hmEmailNow").textContent = HM.profil.email || "-";
+      const savedKey = HM.profil.gemini_api_key || localStorage.getItem("hm_gemini_api_key") || "";
+      if (document.getElementById("hmGeminiKey")) document.getElementById("hmGeminiKey").value = savedKey;
       togglePrestasiFieldsHumas();
       await loadDaftarBeritaHumas();
       if (window.GDriveOAuth) await window.GDriveOAuth.init();
+      if (window.getActiveGeminiModel) await window.getActiveGeminiModel();
     }
     initHumas();
   </script>

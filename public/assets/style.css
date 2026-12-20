@@ -1283,3 +1283,85 @@ input[type="file"] { max-width: 100%; overflow: hidden; text-overflow: ellipsis;
     flex: 1 1 100% !important;
   }
 }
+
+
+/* ==================== v3.8: PORTAL BERITA PINTAR + KONTROL UKURAN FONT ==================== */
+.news-reader-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  background: #f8fafc;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 8px 12px;
+  margin-bottom: 14px;
+}
+.font-ctrl-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.font-ctrl-btn {
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  color: #09090b;
+  font-weight: 800;
+  font-size: 12.5px;
+  cursor: pointer;
+  transition: all .15s;
+}
+.font-ctrl-btn:hover, .font-ctrl-btn.active {
+  background: #09090b;
+  color: #facc15;
+  border-color: #09090b;
+}
+.news-article-body {
+  color: #1e293b;
+  line-height: 1.82;
+  transition: font-size .15s ease;
+}
+.news-article-body p {
+  margin: 0 0 14px;
+}
+.news-scope-tabs {
+  display: inline-flex;
+  gap: 6px;
+  background: #09090b;
+  padding: 5px;
+  border-radius: 11px;
+  flex-wrap: wrap;
+}
+.news-scope-btn {
+  border: none;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  background: transparent;
+  color: #e4e4e7;
+  transition: all .15s;
+}
+.news-scope-btn.active {
+  background: #facc15;
+  color: #09090b;
+}
+.ai-news-box {
+  background: linear-gradient(135deg, #09090b 0%, #18181b 100%);
+  color: #f8fafc;
+  border: 2px solid #facc15;
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+.ai-news-box label { color: #fef08a !important; }
+.ai-news-box .input, .ai-news-box select, .ai-news-box textarea {
+  background: #ffffff;
+  color: #09090b;
+}

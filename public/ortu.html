@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Portal Orang Tua</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.7" />
-  <script src="assets/cf-client.js?v=3.7"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.8" />
+  <script src="assets/cf-client.js?v=3.8"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.7"></script>
+  <script src="assets/app-core.js?v=3.8"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -160,8 +160,17 @@
       </div>
       <div id="mboImgWrap" style="margin-bottom:10px;"></div>
       <h3 id="mboJudul" style="margin:0 0 6px;color:#09090b;"></h3>
-      <div id="mboMeta" style="font-size:12px;color:#64748b;margin-bottom:12px;"></div>
-      <div id="mboIsi" style="font-size:14px;line-height:1.75;color:#1e293b;white-space:pre-line;"></div>
+      <div id="mboMeta" style="font-size:12px;color:#64748b;margin-bottom:10px;"></div>
+      <div class="news-reader-toolbar" style="margin-bottom:12px;">
+        <span style="font-size:11.5px;font-weight:700;color:#475569;">Ukuran Teks:</span>
+        <div class="font-ctrl-group">
+          <button type="button" class="font-ctrl-btn" onclick="ubahFontBeritaOrtu(-1)">A-</button>
+          <span id="mboFontLbl" class="badge badge-yellow">16px</span>
+          <button type="button" class="font-ctrl-btn" onclick="ubahFontBeritaOrtu(1)">A+</button>
+          <button type="button" id="mboAlignBtn" class="font-ctrl-btn active" onclick="toggleAlignBeritaOrtu()">Rata Kanan-Kiri ✓</button>
+        </div>
+      </div>
+      <div id="mboIsi" class="news-article-body" style="font-size:16px;text-align:justify;white-space:pre-line;"></div>
     </div>
   </div>
 
@@ -443,13 +452,38 @@
           </div>
         </a>`).join("");
     }
+    let MBO_FONT = Number(localStorage.getItem("sapa_reader_font_px")) || 0;
+    let MBO_ALIGN = localStorage.getItem("sapa_reader_align") || "justify";
+    let MBO_DEFAULT_FONT = 16;
+    function applyFontBeritaOrtu() {
+      const px = MBO_FONT || MBO_DEFAULT_FONT || 16;
+      const el = document.getElementById("mboIsi");
+      if (el) { el.style.fontSize = px + "px"; el.style.textAlign = MBO_ALIGN === "justify" ? "justify" : "left"; }
+      const lbl = document.getElementById("mboFontLbl");
+      if (lbl) lbl.textContent = px + "px";
+      const ab = document.getElementById("mboAlignBtn");
+      if (ab) { ab.textContent = MBO_ALIGN === "justify" ? "Rata Kanan-Kiri ✓" : "Rata Kiri"; ab.classList.toggle("active", MBO_ALIGN === "justify"); }
+    }
+    function ubahFontBeritaOrtu(d) {
+      const base = MBO_FONT || MBO_DEFAULT_FONT || 16;
+      MBO_FONT = Math.min(24, Math.max(13, base + d));
+      try { localStorage.setItem("sapa_reader_font_px", String(MBO_FONT)); } catch {}
+      applyFontBeritaOrtu();
+    }
+    function toggleAlignBeritaOrtu() {
+      MBO_ALIGN = MBO_ALIGN === "justify" ? "left" : "justify";
+      try { localStorage.setItem("sapa_reader_align", MBO_ALIGN); } catch {}
+      applyFontBeritaOrtu();
+    }
     function bukaBeritaOrtu(idx) {
       const b = ORTU_BERITA[idx]; if (!b) return;
-      document.getElementById("mboBadge").textContent = (b.visibilitas === "internal" ? "Internal Sekolah • " : "") + (b.kategori || "Berita");
+      MBO_DEFAULT_FONT = Math.min(24, Math.max(13, Number(b.font_size) || 16));
+      document.getElementById("mboBadge").textContent = (b.visibilitas === "internal" ? "Internal Sekolah • " : "Berita Global • ") + (b.kategori || "Berita");
       document.getElementById("mboJudul").textContent = b.judul || "";
-      document.getElementById("mboMeta").textContent = `${b.nama_sekolah || "Sekolah"} • ${window.formatTanggalID(b.created_at)} • Oleh ${b.penulis_nama || "Redaksi"}`;
+      document.getElementById("mboMeta").textContent = `${b.visibilitas === "internal" ? (b.nama_sekolah || "Sekolah") : "Berita Global"} • ${window.formatTanggalID(b.created_at)} • Oleh ${b.penulis_nama || "Redaksi"}`;
       document.getElementById("mboImgWrap").innerHTML = b.foto_url ? `<img src="${b.foto_url}" style="width:100%;max-height:260px;object-fit:cover;border-radius:12px;" />` : "";
       document.getElementById("mboIsi").textContent = b.isi || "";
+      applyFontBeritaOrtu();
       document.getElementById("modalBacaBeritaOrtu").classList.remove("hidden");
     }
 

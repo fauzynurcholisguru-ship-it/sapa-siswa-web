@@ -3,33 +3,42 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Berita &amp; Prestasi Siswa — SAPA SISWA</title>
+  <title>Berita &amp; Prestasi — SAPA SISWA</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#ffffff" />
   <link rel="apple-touch-icon" href="assets/icon-192.png" />
-  <link rel="stylesheet" href="assets/style.css?v=3.7" />
-  <script src="assets/cf-client.js?v=3.7"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.8" />
+  <script src="assets/cf-client.js?v=3.8"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.7"></script>
+  <script src="assets/app-core.js?v=3.8"></script>
 </head>
 <body style="background:#f8fafc;">
   <header class="portal-header-white">
     <a href="index.html" class="brand-wrap" style="text-decoration:none;color:inherit;">
       <img src="assets/logo-sapa-siswa.png" alt="Logo SAPA SISWA" class="portal-logo-img" />
-      <div>
-        <div style="font-weight:900;font-size:16px;color:#09090b;line-height:1.15;">BERITA &amp; PRESTASI</div>
-        <div style="font-size:11.5px;color:#64748b;font-weight:600;">Sistem Administrasi, Presensi &amp; Asesmen Siswa</div>
+      <div style="min-width:0;">
+        <div id="brHeaderTitle" style="font-weight:900;font-size:16px;color:#09090b;line-height:1.15;">BERITA GLOBAL &amp; PRESTASI</div>
+        <div id="brHeaderSub" style="font-size:11.5px;color:#64748b;font-weight:600;">Portal Informasi SAPA SISWA</div>
       </div>
     </a>
-    <div class="flex" style="gap:8px;flex-wrap:wrap;">
-      <a href="index.html" class="btn btn-yellow btn-sm">&larr; Beranda / Login</a>
+    <div class="flex" style="gap:8px;flex-wrap:wrap;align-items:center;">
+      <span id="brModeBadge" class="badge badge-yellow">Mode Publik (Global)</span>
+      <a id="btnBrBack" href="index.html" class="btn btn-yellow btn-sm">&larr; Beranda / Login</a>
     </div>
   </header>
 
-  <main style="max-width:1040px;margin:20px auto 36px;padding:0 16px;">
+  <main style="max-width:1040px;margin:20px auto 36px;padding:0 14px;">
     <section id="secDetail" class="hidden">
-      <div style="margin-bottom:12px;">
-        <button type="button" class="btn btn-outline btn-sm" onclick="kembaliKeDaftarBerita()">&larr; Semua Berita</button>
+      <div class="flex-between" style="margin-bottom:12px;">
+        <button type="button" class="btn btn-outline btn-sm" onclick="kembaliKeDaftarBerita()">&larr; Kembali ke Daftar Berita</button>
+        <div class="font-ctrl-group">
+          <span style="font-size:12px;color:#475569;font-weight:700;">Ukuran Teks:</span>
+          <button type="button" class="font-ctrl-btn" onclick="ubahFontBerita(-1)" title="Perkecil Teks">A-</button>
+          <span id="brFontIndicator" class="badge badge-yellow" style="min-width:46px;text-align:center;">16px</span>
+          <button type="button" class="font-ctrl-btn" onclick="ubahFontBerita(1)" title="Perbesar Teks">A+</button>
+          <button type="button" class="font-ctrl-btn" onclick="resetFontBerita()" title="Ukuran Standar Penulis">Reset</button>
+          <button type="button" id="btnBrAlign" class="font-ctrl-btn" onclick="toggleAlignBerita()" title="Ubah Perataan Paragraf">Rata Kanan-Kiri</button>
+        </div>
       </div>
       <article id="detailCard" class="card" style="padding:0;overflow:hidden;"></article>
     </section>
@@ -37,19 +46,20 @@
     <section id="secList">
       <div class="card" style="border-left:5px solid #facc15;">
         <div class="card-header">
-          <div class="card-title">Kabar Sekolah &amp; Prestasi Peserta Didik</div>
-          <span class="badge badge-yellow">Terbuka untuk Publik</span>
-        </div>
-        <div class="grid-4" style="align-items:end;">
-          <div class="form-group" style="margin:0;">
-            <label>Filter Sekolah</label>
-            <select id="fltSekolah" class="input" onchange="muatDaftarBerita()">
-              <option value="">Semua Sekolah</option>
-              <option value="GLOBAL">Berita Global / Kecamatan</option>
-            </select>
+          <div>
+            <div id="brListTitle" class="card-title">Berita Global &amp; Prestasi Peserta Didik</div>
+            <div id="brListDesc" style="font-size:12.5px;color:#64748b;margin-top:2px;">Menampilkan kabar global dan prestasi terkini. Login untuk melihat berita internal sekolah Anda.</div>
           </div>
+          <div id="wrapScopeTabs" class="news-scope-tabs hidden">
+            <button type="button" class="news-scope-btn active" data-scope="semua" onclick="pilihScopeBerita('semua', this)">Semua</button>
+            <button type="button" class="news-scope-btn" data-scope="global" onclick="pilihScopeBerita('global', this)">Berita Global</button>
+            <button type="button" class="news-scope-btn" data-scope="internal" onclick="pilihScopeBerita('internal', this)">Internal Sekolah</button>
+          </div>
+        </div>
+
+        <div class="grid-3" style="align-items:end;">
           <div class="form-group" style="margin:0;">
-            <label>Kategori</label>
+            <label>Kategori Berita</label>
             <select id="fltKategori" class="input" onchange="muatDaftarBerita()">
               <option value="">Semua Kategori</option>
               <option value="Prestasi Siswa">Prestasi Siswa</option>
@@ -59,16 +69,16 @@
             </select>
           </div>
           <div class="form-group" style="margin:0;">
-            <label>Cari Berita / Nama Siswa</label>
-            <input id="fltCari" class="input" placeholder="Ketik judul / lomba / siswa..." onkeydown="if(event.key==='Enter') muatDaftarBerita();" />
+            <label>Cari Berita / Nama Siswa / Lomba</label>
+            <input id="fltCari" class="input" placeholder="Ketik kata kunci..." onkeydown="if(event.key==='Enter') muatDaftarBerita();" />
           </div>
           <div>
-            <button type="button" class="btn btn-yellow" style="width:100%;" onclick="muatDaftarBerita()">Tampilkan</button>
+            <button type="button" class="btn btn-yellow" style="width:100%;" onclick="muatDaftarBerita()">Tampilkan Berita</button>
           </div>
         </div>
       </div>
 
-      <div id="beritaListGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;"></div>
+      <div id="beritaListGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:16px;"></div>
     </section>
   </main>
 
@@ -83,23 +93,122 @@
 
   <script>
     const escHtml = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    let BR_STATE = {
+      scope: "semua",
+      mode: "publik",
+      role: "publik",
+      namaSekolah: "",
+      defaultFontPx: 16,
+      currentFontPx: Number(localStorage.getItem("sapa_reader_font_px")) || 0,
+      align: localStorage.getItem("sapa_reader_align") || "justify"
+    };
 
-    async function initBeritaPublik() {
+    function getOrtuCreds() {
       try {
-        const { data: sekols } = await window.sb.rpc("get_sekolah_aktif");
-        const sel = document.getElementById("fltSekolah");
-        (sekols || []).forEach(sk => {
-          const opt = document.createElement("option");
-          opt.value = sk.id;
-          opt.textContent = `${sk.nama_sekolah} (${sk.jenjang || "SMP"})`;
-          sel.appendChild(opt);
-        });
+        const raw = localStorage.getItem("ortu_session") || sessionStorage.getItem("ortu_session");
+        if (!raw) return {};
+        const obj = JSON.parse(raw);
+        if (obj && obj.nisn && obj.pin) return { p_ortu_nisn: obj.nisn, p_ortu_pin: obj.pin };
       } catch {}
+      return {};
+    }
 
-      const params = new URLSearchParams(window.location.search);
-      const id = params.get("id");
-      if (id) await bukaDetailBerita(id);
-      else await muatDaftarBerita();
+    function applyViewerHeader(meta) {
+      if (!meta) return;
+      BR_STATE.mode = meta.mode || "publik";
+      BR_STATE.role = meta.role || "publik";
+      BR_STATE.namaSekolah = meta.nama_sekolah || "";
+
+      const badge = document.getElementById("brModeBadge");
+      const btnBack = document.getElementById("btnBrBack");
+      const scopeTabs = document.getElementById("wrapScopeTabs");
+      const titleEl = document.getElementById("brListTitle");
+      const descEl = document.getElementById("brListDesc");
+      const hdrT = document.getElementById("brHeaderTitle");
+      const hdrS = document.getElementById("brHeaderSub");
+
+      if (BR_STATE.mode === "warga_sekolah") {
+        hdrT.textContent = "BERITA GLOBAL & INTERNAL";
+        hdrS.textContent = BR_STATE.namaSekolah || "Warga Sekolah";
+        badge.className = "badge badge-green";
+        badge.textContent = "Login: Global + Internal Sekolah";
+        scopeTabs.classList.remove("hidden");
+        titleEl.textContent = "Berita Global & Internal — " + (BR_STATE.namaSekolah || "Sekolah Anda");
+        descEl.textContent = "Menampilkan berita global SAPA SISWA serta berita internal khusus " + (BR_STATE.namaSekolah || "sekolah Anda") + ".";
+        btnBack.href = BR_STATE.role === "ortu" ? "ortu.html" : window.getDefaultRouteByRole(BR_STATE.role);
+        btnBack.innerHTML = "&larr; Kembali ke Dashboard";
+      } else if (BR_STATE.mode === "superadmin") {
+        hdrT.textContent = "PORTAL BERITA (SUPER ADMIN)";
+        hdrS.textContent = "Global + Semua Internal Sekolah";
+        badge.className = "badge badge-green";
+        badge.textContent = "Super Admin (Semua)";
+        scopeTabs.classList.remove("hidden");
+        titleEl.textContent = "Semua Berita Global & Internal";
+        descEl.textContent = "Anda masuk sebagai Super Admin sehingga dapat memantau berita global maupun internal sekolah.";
+        btnBack.href = "superadmin.html";
+        btnBack.innerHTML = "&larr; Dashboard Super Admin";
+      } else if (BR_STATE.mode === "logged_global") {
+        hdrT.textContent = "BERITA GLOBAL & PRESTASI";
+        hdrS.textContent = BR_STATE.namaSekolah || "SAPA SISWA";
+        badge.className = "badge badge-yellow";
+        badge.textContent = "Berita Global";
+        scopeTabs.classList.add("hidden");
+        btnBack.href = window.getDefaultRouteByRole(BR_STATE.role);
+        btnBack.innerHTML = "&larr; Kembali ke Dashboard";
+      } else {
+        hdrT.textContent = "BERITA GLOBAL & PRESTASI";
+        hdrS.textContent = "Portal Informasi SAPA SISWA";
+        badge.className = "badge badge-yellow";
+        badge.textContent = "Mode Publik (Global)";
+        scopeTabs.classList.add("hidden");
+        titleEl.textContent = "Berita Global & Prestasi Peserta Didik";
+        descEl.textContent = "Menampilkan berita global terpilih. Login sebagai Guru, Kepala Sekolah, Admin, atau Orang Tua untuk membaca berita internal sekolah Anda.";
+        btnBack.href = "index.html";
+        btnBack.innerHTML = "&larr; Beranda / Login";
+      }
+    }
+
+    function pilihScopeBerita(scope, btn) {
+      BR_STATE.scope = scope;
+      document.querySelectorAll(".news-scope-btn").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      muatDaftarBerita();
+    }
+
+    function applyArticleTypography() {
+      const px = BR_STATE.currentFontPx || BR_STATE.defaultFontPx || 16;
+      const bodyEl = document.getElementById("brArticleBody");
+      const ind = document.getElementById("brFontIndicator");
+      const alignBtn = document.getElementById("btnBrAlign");
+      if (bodyEl) {
+        bodyEl.style.fontSize = px + "px";
+        bodyEl.style.textAlign = BR_STATE.align === "justify" ? "justify" : "left";
+      }
+      if (ind) ind.textContent = px + "px";
+      if (alignBtn) {
+        alignBtn.textContent = BR_STATE.align === "justify" ? "Rata Kanan-Kiri ✓" : "Rata Kiri";
+        alignBtn.classList.toggle("active", BR_STATE.align === "justify");
+      }
+    }
+
+    function ubahFontBerita(delta) {
+      const base = BR_STATE.currentFontPx || BR_STATE.defaultFontPx || 16;
+      const next = Math.min(24, Math.max(13, base + delta));
+      BR_STATE.currentFontPx = next;
+      try { localStorage.setItem("sapa_reader_font_px", String(next)); } catch {}
+      applyArticleTypography();
+    }
+
+    function resetFontBerita() {
+      BR_STATE.currentFontPx = 0;
+      try { localStorage.removeItem("sapa_reader_font_px"); } catch {}
+      applyArticleTypography();
+    }
+
+    function toggleAlignBerita() {
+      BR_STATE.align = BR_STATE.align === "justify" ? "left" : "justify";
+      try { localStorage.setItem("sapa_reader_align", BR_STATE.align); } catch {}
+      applyArticleTypography();
     }
 
     async function muatDaftarBerita() {
@@ -108,40 +217,46 @@
       const wrap = document.getElementById("beritaListGrid");
       wrap.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:#64748b;">Memuat kabar &amp; prestasi terbaru...</div>`;
 
-      const { data, error } = await window.sb.rpc("get_berita_publik", {
-        p_sekolah_id: document.getElementById("fltSekolah").value || null,
+      const { data, error } = await window.sb.rpc("get_berita_pintar", {
+        ...getOrtuCreds(),
+        p_scope: BR_STATE.scope,
         p_kategori: document.getElementById("fltKategori").value || null,
         p_q: document.getElementById("fltCari").value.trim() || null,
         p_limit: 36
       });
-      if (error) {
-        wrap.innerHTML = `<div class="alert-box alert-error" style="grid-column:1/-1;">${escHtml(error.message)}</div>`;
+      if (error || !data) {
+        wrap.innerHTML = `<div class="alert-box alert-error" style="grid-column:1/-1;">${escHtml(error?.message || "Gagal memuat berita.")}</div>`;
         return;
       }
-      const list = data || [];
+      applyViewerHeader(data);
+
+      const list = data.list || [];
       if (!list.length) {
-        wrap.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:#64748b;">Belum ada berita publik yang sesuai filter.</div>`;
+        wrap.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:#64748b;">Belum ada berita yang sesuai filter.</div>`;
         return;
       }
+
       wrap.innerHTML = list.map(b => {
+        const isInternal = b.visibilitas === "internal";
         const cover = b.foto_url
           ? `<img src="${escHtml(b.foto_url)}" class="news-card-img" style="height:175px;" alt="${escHtml(b.judul)}" loading="lazy" />`
-          : `<div class="news-card-placeholder" style="height:175px;"><strong style="font-size:15px;">${escHtml(b.kategori)}</strong><span style="font-size:12px;color:#e4e4e7;margin-top:4px;">${escHtml(b.nama_sekolah || "SAPA SISWA")}</span></div>`;
+          : `<div class="news-card-placeholder" style="height:175px;"><strong style="font-size:15px;">${escHtml(b.kategori)}</strong><span style="font-size:12px;color:#e4e4e7;margin-top:4px;">${isInternal ? escHtml(b.nama_sekolah || "Internal Sekolah") : "Berita Global SAPA SISWA"}</span></div>`;
         const prestasiTag = b.nama_siswa_prestasi
           ? `<div class="prestasi-pill">&#9733; ${escHtml(b.nama_siswa_prestasi)}${b.tingkat_prestasi ? " • " + escHtml(b.tingkat_prestasi) : ""}</div>`
           : "";
         return `<a href="berita.html?id=${encodeURIComponent(b.id)}" class="news-card" onclick="event.preventDefault(); bukaDetailBerita('${b.id}');">
           ${cover}
           <div class="news-card-body">
-            <div class="flex" style="gap:6px;flex-wrap:wrap;margin-bottom:4px;">
-              ${b.is_hot ? '<span class="badge badge-yellow">HOT</span>' : ''}
+            <div class="flex" style="gap:5px;flex-wrap:wrap;margin-bottom:4px;">
+              ${isInternal ? '<span class="badge badge-blue">Internal Sekolah</span>' : '<span class="badge badge-green">Global</span>'}
+              ${b.is_hot && !isInternal ? '<span class="badge badge-yellow">HOT</span>' : ''}
               <span class="badge ${b.kategori==='Prestasi Siswa'?'badge-yellow':'badge-blue'}">${escHtml(b.kategori)}</span>
             </div>
             ${prestasiTag}
             <div class="news-card-title">${escHtml(b.judul)}</div>
             <div class="news-card-excerpt">${escHtml(b.ringkasan || "")}</div>
             <div style="font-size:11.5px;color:#64748b;display:flex;justify-content:space-between;gap:6px;border-top:1px solid #f1f5f9;padding-top:8px;">
-              <span><strong>${escHtml(b.nama_sekolah || "Berita Kecamatan")}</strong></span>
+              <strong>${isInternal ? escHtml(b.nama_sekolah || "Internal Sekolah") : "Berita Global"}</strong>
               <span>${window.formatTanggalID(b.created_at)}</span>
             </div>
           </div>
@@ -156,14 +271,21 @@
       const card = document.getElementById("detailCard");
       card.innerHTML = `<div style="padding:24px;text-align:center;color:#64748b;">Memuat artikel...</div>`;
 
-      const { data: b, error } = await window.sb.rpc("get_berita_publik", { p_id: id });
-      if (error || !b) {
+      const { data, error } = await window.sb.rpc("get_berita_pintar", {
+        ...getOrtuCreds(),
+        p_id: id
+      });
+      if (error || !data || !data.detail) {
         card.innerHTML = `<div style="padding:24px;"><div class="alert-box alert-error">${escHtml(error?.message || "Berita tidak ditemukan.")}</div></div>`;
         return;
       }
+      applyViewerHeader(data);
+      const b = data.detail;
+      const isInternal = b.visibilitas === "internal";
+      BR_STATE.defaultFontPx = Math.min(24, Math.max(13, Number(b.font_size) || 16));
 
       const shareUrl = window.location.href;
-      const waText = encodeURIComponent(`*${b.judul}*\n${b.nama_sekolah || "SAPA SISWA"}\n\nBaca selengkapnya:\n${shareUrl}`);
+      const waText = encodeURIComponent(`*${b.judul}*\nSAPA SISWA\n\nBaca selengkapnya:\n${shareUrl}`);
       const prestasiBox = (b.nama_siswa_prestasi || b.nama_lomba) ? `
         <div style="background:linear-gradient(135deg,#09090b,#18181b);color:#fff;border:2px solid #facc15;border-radius:14px;padding:14px 18px;margin:14px 0;">
           <div style="font-size:11.5px;color:#facc15;font-weight:800;letter-spacing:.5px;text-transform:uppercase;">&#9733; APRESIASI PRESTASI PESERTA DIDIK</div>
@@ -173,27 +295,35 @@
             ${b.tingkat_prestasi ? ` &bull; Tingkat: <span class="badge badge-yellow">${escHtml(b.tingkat_prestasi)}</span>` : ""}
           </div>
         </div>` : "";
-      const paragraf = String(b.isi || "").split(/\n+/).filter(Boolean).map(p => `<p style="margin:0 0 12px;line-height:1.8;font-size:15px;color:#1e293b;">${escHtml(p)}</p>`).join("");
+
+      const paragraf = String(b.isi || "").split(/\n+/).filter(Boolean).map(p => `<p>${escHtml(p)}</p>`).join("");
+      const shareSection = isInternal
+        ? `<div style="margin-top:20px;padding:10px 14px;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:12.5px;">
+             <strong>Berita Internal Sekolah:</strong> Informasi ini ditujukan khusus untuk Guru, Kepala Sekolah, dan Orang Tua di <strong>${escHtml(b.nama_sekolah || "sekolah Anda")}</strong>.
+           </div>`
+        : `<div style="margin-top:22px;padding-top:14px;border-top:1px solid #e2e8f0;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
+             <a href="https://wa.me/?text=${waText}" target="_blank" rel="noopener" class="btn btn-success btn-sm">Bagikan ke WhatsApp</a>
+             <button type="button" class="btn btn-outline btn-sm" onclick="navigator.clipboard.writeText(window.location.href).then(()=>alert('Link berita disalin!'))">Salin Link Berita</button>
+           </div>`;
 
       card.innerHTML = `
         ${b.foto_url ? `<img src="${escHtml(b.foto_url)}" alt="${escHtml(b.judul)}" style="width:100%;max-height:420px;object-fit:cover;display:block;background:#09090b;" />` : ""}
-        <div style="padding:24px;">
-          <div class="flex" style="gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-            ${b.is_hot ? '<span class="badge badge-yellow">BERITA HOT</span>' : ''}
+        <div style="padding:22px;">
+          <div class="flex" style="gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+            ${isInternal ? '<span class="badge badge-blue">Internal Sekolah</span>' : '<span class="badge badge-green">Berita Global</span>'}
+            ${b.is_hot && !isInternal ? '<span class="badge badge-yellow">BERITA HOT</span>' : ''}
             <span class="badge ${b.kategori==='Prestasi Siswa'?'badge-yellow':'badge-blue'}">${escHtml(b.kategori)}</span>
-            <span class="badge badge-green">${escHtml(b.nama_sekolah || "Global / Kecamatan")}</span>
+            ${isInternal && b.nama_sekolah ? `<span class="badge badge-blue">${escHtml(b.nama_sekolah)}</span>` : ''}
           </div>
-          <h1 style="font-size:24px;color:#09090b;line-height:1.3;margin:0 0 8px;">${escHtml(b.judul)}</h1>
+          <h1 style="font-size:23px;color:#09090b;line-height:1.32;margin:0 0 8px;">${escHtml(b.judul)}</h1>
           <div style="font-size:12.5px;color:#64748b;margin-bottom:14px;">
             Ditulis oleh <strong>${escHtml(b.penulis_nama || "Redaksi")}</strong> &bull; ${window.formatTanggalID(b.created_at)} &bull; Dibaca ${Number(b.views || 0) + 1} kali
           </div>
           ${prestasiBox}
-          <div style="margin-top:16px;">${paragraf}</div>
-          <div style="margin-top:22px;padding-top:14px;border-top:1px solid #e2e8f0;display:flex;gap:10px;flex-wrap:wrap;align-items:center;">
-            <a href="https://wa.me/?text=${waText}" target="_blank" rel="noopener" class="btn btn-success btn-sm">Bagikan ke WhatsApp</a>
-            <button type="button" class="btn btn-outline btn-sm" onclick="navigator.clipboard.writeText(window.location.href).then(()=>alert('Link berita disalin!'))">Salin Link Berita</button>
-          </div>
+          <div id="brArticleBody" class="news-article-body" style="margin-top:16px;">${paragraf}</div>
+          ${shareSection}
         </div>`;
+      applyArticleTypography();
     }
 
     function kembaliKeDaftarBerita() {
@@ -201,7 +331,13 @@
       muatDaftarBerita();
     }
 
-    initBeritaPublik();
+    async function initBeritaPintar() {
+      const params = new URLSearchParams(window.location.search);
+      const id = params.get("id");
+      if (id) await bukaDetailBerita(id);
+      else await muatDaftarBerita();
+    }
+    initBeritaPintar();
   </script>
 </body>
 </html>

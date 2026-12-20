@@ -2346,4 +2346,47 @@
     };
   };
 
+
+  // ============================================================================
+  // v3.8: GENERATOR BERITA OTOMATIS BERBANTUAN GEMINI AI (HUMAS / ADMIN / SUPERADMIN)
+  // ============================================================================
+  window.generateBeritaOtomatisAI = async function ({ apiKey, catatan, kategori, gaya, namaSekolah, visibilitas }) {
+    const key = String(apiKey || "").trim();
+    if (!key) throw new Error("Gemini API Key belum diisi. Simpan API Key di menu Pengaturan Akun terlebih dahulu.");
+    const raw = String(catatan || "").trim();
+    if (!raw || raw.length < 10) throw new Error("Tuliskan minimal 1-2 kalimat poin atau fakta kejadian agar AI dapat menyusun berita yang informatif.");
+
+    const gayaMap = {
+      formal: "jurnalistik resmi, informatif, objektif, dan profesional layaknya media pendidikan nasional",
+      inspiratif: "inspiratif, hangat, membanggakan, ramah dibaca orang tua dan masyarakat, namun tetap faktual",
+      padat: "ringkas, padat, lugas, dan langsung ke inti informasi penting (5W+1H)"
+    };
+    const gayaDesc = gayaMap[gaya] || gayaMap.formal;
+    const cakupan = visibilitas === "internal"
+      ? `Berita Internal khusus warga sekolah (${namaSekolah || "Sekolah"})`
+      : "Berita Global Publik Portal SAPA SISWA";
+
+    const sys = `Anda adalah jurnalis pendidikan profesional dan redaktur portal berita SAPA SISWA.
+Tugas Anda mengubah catatan fakta singkat menjadi berita yang sangat informatif, terstruktur (mengikuti kaidah 5W+1H: Apa, Siapa, Kapan, Di mana, Mengapa, Bagaimana), bebas typo, tanpa mengarang fakta palsu di luar catatan, dan menggunakan gaya bahasa ${gayaDesc}.
+WAJIB kembalikan HANYA JSON murni valid tanpa markdown di luar JSON.`;
+
+    const prompt = `Susun draf berita siap tayang untuk ${cakupan}.
+Kategori: ${kategori || "Kegiatan Sekolah"}
+Catatan / Fakta Lapangan dari Penulis:
+---
+${raw}
+---
+
+Kembalikan HANYA JSON valid dengan struktur PERSIS:
+{
+  "judul": "string (judul berita menarik, informatif, maksimal 110 karakter)",
+  "ringkasan": "string (ringkasan 1-2 kalimat padat untuk pratinjau kartu, maksimal 190 karakter)",
+  "isi": "string (artikel berita utuh 3 hingga 5 paragraf rapi dipisahkan baris kosong \\n\\n, informatif, mengalir enak dibaca, tanpa simbol markdown ** atau #)",
+  "nama_siswa_prestasi": "string (isi jika kategori Prestasi Siswa dan nama siswa/tim disebut di catatan, selain itu string kosong)",
+  "nama_lomba": "string (isi jika nama lomba/kejuaraan disebut di catatan, selain itu string kosong)",
+  "tingkat_prestasi": "string (pilih salah satu: '', 'Sekolah', 'Kecamatan', 'Kabupaten / Kota', 'Provinsi', 'Nasional' sesuai catatan)"
+}`;
+    return await window.callGeminiJsonClient(key, sys, prompt);
+  };
+
 })();

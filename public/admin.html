@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Panel Admin Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.7" />
-  <script src="assets/cf-client.js?v=3.7"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.8" />
+  <script src="assets/cf-client.js?v=3.8"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.7"></script>
+  <script src="assets/app-core.js?v=3.8"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -45,6 +45,7 @@
       <button class="nav-item" onclick="switchTab('adm-arsip', this)">Arsip &amp; Backup Tahunan</button>
       <button class="nav-item" onclick="switchTab('adm-pengaturan', this)">Pengaturan Akun</button>
           <div style="margin-top:14px;padding-top:10px;border-top:1px dashed #cbd5e1;display:flex;flex-direction:column;gap:4px;">
+        <a href="berita.html" target="_blank" style="font-size:12px;color:#09090b;text-decoration:none;padding:5px 10px;border-radius:8px;display:flex;align-items:center;gap:8px;font-weight:700;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/></svg> Berita Global &amp; Internal</a>
         <a href="terms.html" target="_blank" style="font-size:12px;color:#475569;text-decoration:none;padding:5px 10px;border-radius:8px;display:flex;align-items:center;gap:8px;font-weight:600;">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
           Syarat &amp; Ketentuan
@@ -460,6 +461,30 @@
           <p style="font-size:12.5px;color:#475569;margin-bottom:10px;">
             Berita yang dibuat oleh Admin Sekolah bersifat <strong>Internal Sekolah</strong> (tidak tampil di Beranda publik, khusus dilihat warga sekolah &amp; Portal Orang Tua). Untuk berita publik di Beranda &amp; Portal Berita, akun <strong>Pembuat Berita (Humas)</strong> dibuat dan dikelola secara eksklusif oleh <strong>Super Admin</strong>.
           </p>
+          <div class="ai-news-box">
+            <div class="flex-between" style="margin-bottom:8px;">
+              <div>
+                <div style="font-weight:900;font-size:13.5px;color:#facc15;">&#10024; Asisten AI Penulis Berita Internal</div>
+                <div style="font-size:11.5px;color:#d4d4d8;">Ketik catatan singkat informasi sekolah, AI menyusunnya menjadi berita rapi untuk Guru &amp; Orang Tua.</div>
+              </div>
+              <span class="badge badge-yellow">Model: <span class="js-active-gemini-model">gemini-3.5-flash-lite</span></span>
+            </div>
+            <div class="grid-3" style="gap:10px;align-items:end;">
+              <div class="form-group" style="grid-column:span 2;margin:0;">
+                <label>Catatan Singkat / Poin Berita Internal</label>
+                <textarea id="admBeritaAiPrompt" class="input" rows="2" placeholder="Contoh: Rapat wali murid pengambilan rapor semester ganjil hari Sabtu 27 Desember pukul 08.00 WIB di aula sekolah..."></textarea>
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label>Gaya Bahasa</label>
+                <select id="admBeritaAiGaya" class="input">
+                  <option value="formal">Resmi &amp; Informatif</option>
+                  <option value="inspiratif">Hangat &amp; Komunikatif</option>
+                  <option value="padat">Singkat &amp; Padat</option>
+                </select>
+                <button type="button" id="btnAiBeritaAdm" class="btn btn-yellow" style="width:100%;margin-top:8px;" onclick="buatBeritaAiAdm()">Buat Berita AI</button>
+              </div>
+            </div>
+          </div>
           <form id="formBeritaAdm">
             <input type="hidden" id="admBeritaEditId" />
             <div class="grid-2">
@@ -482,6 +507,14 @@
                   <button type="button" id="btnUpFotoAdm" class="btn btn-yellow btn-sm drive-oauth-only" onclick="uploadFotoBeritaAdm()">Upload Drive</button>
                 </div>
               </div>
+            </div>
+            <div class="form-group"><label>Ukuran Font Standar Artikel</label>
+              <select id="admBeritaFont" class="input" style="max-width:260px;">
+                <option value="14">Kecil (14px)</option>
+                <option value="16" selected>Normal (16px — Rekomendasi)</option>
+                <option value="18">Sedang (18px)</option>
+                <option value="20">Besar (20px)</option>
+              </select>
             </div>
             <div class="form-group"><label>Isi Berita Internal *</label><textarea id="admBeritaIsi" class="input" rows="5" placeholder="Tulis berita internal untuk guru &amp; orang tua sekolah ini..." required></textarea></div>
             <div class="flex" style="gap:8px;justify-content:flex-end;">
@@ -1652,6 +1685,34 @@
         </td>
       </tr>`).join("") || `<tr><td colspan="5" style="text-align:center;color:#64748b;">Belum ada berita internal sekolah.</td></tr>`;
     }
+
+    async function buatBeritaAiAdm() {
+      let key = (ADM.profil?.gemini_api_key || localStorage.getItem("adm_gemini_api_key") || "").trim();
+      if (!key) {
+        key = (prompt("Tempelkan Gemini API Key Anda (AIza...) untuk menggunakan Asisten Berita AI:") || "").trim();
+        if (!key) return;
+        try { localStorage.setItem("adm_gemini_api_key", key); } catch {}
+        window.sb.from("profil_pengguna").update({ gemini_api_key: key }).eq("id", ADM.profil.id);
+      }
+      const catatan = (document.getElementById("admBeritaAiPrompt")?.value || "").trim();
+      if (!catatan) return alert("Isi catatan singkat di kotak Asisten AI terlebih dahulu.");
+      const btn = document.getElementById("btnAiBeritaAdm");
+      btn.disabled = true; btn.textContent = "Menyusun...";
+      try {
+        const res = await window.generateBeritaOtomatisAI({
+          apiKey: key, catatan,
+          kategori: document.getElementById("admBeritaKat").value,
+          gaya: document.getElementById("admBeritaAiGaya").value,
+          namaSekolah: ADM.sekolah?.nama_sekolah || "Sekolah",
+          visibilitas: "internal"
+        });
+        if (res.judul) document.getElementById("admBeritaJudul").value = res.judul;
+        if (res.isi) document.getElementById("admBeritaIsi").value = res.isi;
+        alert("Draf Berita Internal berhasil dibuat AI! Silakan tinjau lalu klik Tayangkan.");
+      } catch (err) { alert("Gagal menyusun berita AI: " + err.message); }
+      finally { btn.disabled = false; btn.textContent = "Buat Berita AI"; }
+    }
+
     function resetFormBeritaAdm() {
       document.getElementById("admBeritaEditId").value = "";
       document.getElementById("admBeritaJudul").value = "";
@@ -1666,6 +1727,7 @@
       document.getElementById("admBeritaKat").value = b.kategori || "Kegiatan Sekolah";
       document.getElementById("admBeritaFoto").value = b.foto_url || "";
       document.getElementById("admBeritaIsi").value = b.isi || "";
+      if (document.getElementById("admBeritaFont")) document.getElementById("admBeritaFont").value = String(b.font_size || 16);
     }
     async function hapusBeritaAdm(id) {
       if (!confirm("Hapus berita internal ini?")) return;
@@ -1713,6 +1775,7 @@
           p_kategori: document.getElementById("admBeritaKat").value,
           p_foto_url: document.getElementById("admBeritaFoto").value.trim(),
           p_isi: document.getElementById("admBeritaIsi").value.trim(),
+          p_font_size: Number(document.getElementById("admBeritaFont")?.value) || 16,
           p_visibilitas: "internal",
           p_is_hot: false
         });

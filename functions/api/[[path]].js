@@ -423,7 +423,7 @@ export async function onRequest(context) {
       if (["admin", "pengawas", "humas"].includes(role) && caller.role !== "superadmin") {
         return jsonRes({ error: { message: "Hanya Super Admin yang dapat membuat akun Admin Sekolah, Pengawas Kecamatan, atau Pembuat Berita." } }, 403);
       }
-      const sekolahId = (role === "pengawas") ? null : (meta.sekolah_id !== undefined ? (meta.sekolah_id || null) : (caller ? caller.sekolah_id : null));
+      const sekolahId = (role === "pengawas" || role === "humas") ? null : (meta.sekolah_id !== undefined ? (meta.sekolah_id || null) : (caller ? caller.sekolah_id : null));
       const id = crypto.randomUUID();
       const hash = await hashPassword(password);
       const isNonGuru = ["admin", "kepsek", "superadmin", "humas", "pengawas"].includes(role);
@@ -1008,13 +1008,11 @@ async function handleRpc(env, user, name, p) {
         pengumuman: pgRaw.map(x => normRowOut(x, "pengumuman")),
         kalender: kal,
         berita: (await env.DB.prepare(`
-          SELECT b.id, b.sekolah_id, b.judul, b.ringkasan, b.isi, b.kategori, b.foto_url,
-                 b.nama_siswa_prestasi, b.nama_lomba, b.tingkat_prestasi, b.visibilitas, b.is_hot,
-                 b.penulis_nama, b.created_at, sk.nama_sekolah
+          SELECT b.*, sk.nama_sekolah
           FROM berita b
           LEFT JOIN sekolah sk ON sk.id = b.sekolah_id
           WHERE b.status = 'tayang'
-            AND (b.sekolah_id = ? OR (b.sekolah_id IS NULL AND b.visibilitas = 'publik'))
+            AND ((b.sekolah_id = ? AND b.visibilitas = 'internal') OR (b.sekolah_id IS NULL AND b.visibilitas = 'publik'))
           ORDER BY b.is_hot DESC, b.created_at DESC
           LIMIT 8
         `).bind(siswa.sekolah_id).all()).results || []
@@ -1213,16 +1211,15 @@ async function handleRpc(env, user, name, p) {
   }
 
 
-  // 5B. PUBLIK: BERITA HOT BERANDA (MAKS 5 RINGKAS — HEMAT D1) & HALAMAN BERITA PUBLIK
+  // 5B. v3.8: BERITA BERANDA (KHUSUS GLOBAL), BERITA PUBLIK (GLOBAL + KATEGORI), & BERITA PINTAR (GLOBAL + INTERNAL SAAT LOGIN)
   if (name === "get_berita_beranda") {
     const limit = Math.min(8, Math.max(1, Number(p.p_limit) || 5));
     const rows = (await env.DB.prepare(`
       SELECT b.id, b.sekolah_id, b.judul, b.ringkasan, b.kategori, b.foto_url,
              b.nama_siswa_prestasi, b.nama_lomba, b.tingkat_prestasi, b.is_hot,
-             b.penulis_nama, b.created_at, sk.nama_sekolah
+             b.penulis_nama, b.created_at, 'Berita Global' AS nama_sekolah
       FROM berita b
-      LEFT JOIN sekolah sk ON sk.id = b.sekolah_id
-      WHERE b.visibilitas = 'publik' AND b.status = 'tayang'
+      WHERE b.visibilitas = 'publik' AND b.sekolah_id IS NULL AND b.status = 'tayang'
       ORDER BY b.is_hot DESC, b.created_at DESC
       LIMIT ?
     `).bind(limit).all()).results || [];
@@ -1232,22 +1229,17 @@ async function handleRpc(env, user, name, p) {
   if (name === "get_berita_publik") {
     if (p.p_id) {
       const detail = await env.DB.prepare(`
-        SELECT b.*, sk.nama_sekolah, sk.kecamatan
+        SELECT b.*, 'Berita Global' AS nama_sekolah
         FROM berita b
-        LEFT JOIN sekolah sk ON sk.id = b.sekolah_id
-        WHERE b.id = ? AND b.visibilitas = 'publik' AND b.status = 'tayang'
+        WHERE b.id = ? AND b.visibilitas = 'publik' AND b.sekolah_id IS NULL AND b.status = 'tayang'
         LIMIT 1
       `).bind(String(p.p_id)).first();
-      if (!detail) return { data: null, error: { message: "Berita tidak ditemukan atau bersifat internal." } };
+      if (!detail) return { data: null, error: { message: "Berita tidak ditemukan atau bersifat internal sekolah (silakan login terlebih dahulu)." } };
       await env.DB.prepare("UPDATE berita SET views = COALESCE(views, 0) + 1 WHERE id = ?").bind(detail.id).run();
       return { data: normRowOut(detail, "berita"), error: null };
     }
-    const where = ["b.visibilitas = 'publik'", "b.status = 'tayang'"];
+    const where = ["b.visibilitas = 'publik'", "b.sekolah_id IS NULL", "b.status = 'tayang'"];
     const binds = [];
-    if (p.p_sekolah_id) {
-      if (p.p_sekolah_id === "GLOBAL") where.push("b.sekolah_id IS NULL");
-      else { where.push("b.sekolah_id = ?"); binds.push(String(p.p_sekolah_id)); }
-    }
     if (p.p_kategori) { where.push("b.kategori = ?"); binds.push(String(p.p_kategori)); }
     if (p.p_q && String(p.p_q).trim()) {
       const like = "%" + String(p.p_q).trim() + "%";
@@ -1257,7 +1249,106 @@ async function handleRpc(env, user, name, p) {
     const lim = Math.min(60, Math.max(1, Number(p.p_limit) || 24));
     const rows = (await env.DB.prepare(`
       SELECT b.id, b.sekolah_id, b.judul, b.ringkasan, b.kategori, b.foto_url,
-             b.nama_siswa_prestasi, b.nama_lomba, b.tingkat_prestasi, b.is_hot,
+             b.nama_siswa_prestasi, b.nama_lomba, b.tingkat_prestasi, b.visibilitas, b.is_hot,
+             b.penulis_nama, b.views, b.created_at, 'Berita Global' AS nama_sekolah
+      FROM berita b
+      WHERE ${where.join(" AND ")}
+      ORDER BY b.is_hot DESC, b.created_at DESC
+      LIMIT ?
+    `).bind(...binds, lim).all()).results || [];
+    return { data: rows.map(r => normRowOut(r, "berita")), error: null };
+  }
+
+  if (name === "get_berita_pintar") {
+    let viewerMode = "publik";
+    let viewerRole = "publik";
+    let viewerSekolahId = null;
+    let viewerNamaSekolah = "";
+    let viewerNama = "";
+
+    if (user) {
+      viewerRole = user.role;
+      viewerNama = user.nama_lengkap || "";
+      if (user.role === "superadmin") {
+        viewerMode = "superadmin";
+        viewerNamaSekolah = "Super Admin (Semua Cakupan)";
+      } else if (user.sekolah_id) {
+        viewerMode = "warga_sekolah";
+        viewerSekolahId = user.sekolah_id;
+        const sk = await env.DB.prepare("SELECT nama_sekolah FROM sekolah WHERE id = ?").bind(user.sekolah_id).first();
+        viewerNamaSekolah = sk?.nama_sekolah || "Sekolah Anda";
+      } else {
+        viewerMode = "logged_global";
+        viewerNamaSekolah = user.role === "pengawas" ? ("Pengawas " + (user.wilayah_kecamatan || "")) : "Redaksi Global";
+      }
+    } else if (p.p_ortu_nisn && p.p_ortu_pin) {
+      const sw = await env.DB.prepare("SELECT s.id, s.sekolah_id, s.nama_siswa, sk.nama_sekolah FROM siswa s JOIN sekolah sk ON sk.id = s.sekolah_id WHERE s.nisn = ? AND s.pin_ortu = ? LIMIT 1")
+        .bind(String(p.p_ortu_nisn).trim(), String(p.p_ortu_pin).trim()).first();
+      if (sw && sw.sekolah_id) {
+        viewerMode = "warga_sekolah";
+        viewerRole = "ortu";
+        viewerSekolahId = sw.sekolah_id;
+        viewerNamaSekolah = sw.nama_sekolah || "Sekolah Anak";
+        viewerNama = "Orang Tua " + (sw.nama_siswa || "");
+      }
+    }
+
+    if (p.p_id) {
+      const detail = await env.DB.prepare(`
+        SELECT b.*, sk.nama_sekolah, sk.kecamatan
+        FROM berita b
+        LEFT JOIN sekolah sk ON sk.id = b.sekolah_id
+        WHERE b.id = ? AND b.status = 'tayang'
+        LIMIT 1
+      `).bind(String(p.p_id)).first();
+      if (!detail) return { data: null, error: { message: "Berita tidak ditemukan." } };
+
+      const isGlobalPub = (detail.visibilitas === "publik" && !detail.sekolah_id);
+      const canReadInternal = (viewerMode === "superadmin") || (viewerSekolahId && detail.sekolah_id === viewerSekolahId);
+      if (!isGlobalPub && !canReadInternal) {
+        return { data: null, error: { message: "Berita ini bersifat Internal Sekolah. Silakan login terlebih dahulu sebagai warga sekolah terkait." } };
+      }
+      await env.DB.prepare("UPDATE berita SET views = COALESCE(views, 0) + 1 WHERE id = ?").bind(detail.id).run();
+      const outDet = normRowOut(detail, "berita");
+      if (!outDet.font_size) outDet.font_size = 16;
+      return {
+        data: { mode: viewerMode, role: viewerRole, nama_sekolah: viewerNamaSekolah, nama_user: viewerNama, detail: outDet },
+        error: null
+      };
+    }
+
+    const where = ["b.status = 'tayang'"];
+    const binds = [];
+    const scope = String(p.p_scope || "semua").toLowerCase();
+
+    if (viewerMode === "superadmin") {
+      if (scope === "global") where.push("(b.visibilitas = 'publik' AND b.sekolah_id IS NULL)");
+      else if (scope === "internal") where.push("b.visibilitas = 'internal'");
+    } else if (viewerMode === "warga_sekolah" && viewerSekolahId) {
+      if (scope === "global") {
+        where.push("(b.visibilitas = 'publik' AND b.sekolah_id IS NULL)");
+      } else if (scope === "internal") {
+        where.push("(b.sekolah_id = ? AND b.visibilitas = 'internal')");
+        binds.push(viewerSekolahId);
+      } else {
+        where.push("((b.visibilitas = 'publik' AND b.sekolah_id IS NULL) OR (b.sekolah_id = ? AND b.visibilitas = 'internal'))");
+        binds.push(viewerSekolahId);
+      }
+    } else {
+      where.push("(b.visibilitas = 'publik' AND b.sekolah_id IS NULL)");
+    }
+
+    if (p.p_kategori) { where.push("b.kategori = ?"); binds.push(String(p.p_kategori)); }
+    if (p.p_q && String(p.p_q).trim()) {
+      const like = "%" + String(p.p_q).trim() + "%";
+      where.push("(b.judul LIKE ? OR b.ringkasan LIKE ? OR b.nama_siswa_prestasi LIKE ? OR b.nama_lomba LIKE ?)");
+      binds.push(like, like, like, like);
+    }
+
+    const lim = Math.min(60, Math.max(1, Number(p.p_limit) || 30));
+    const rows = (await env.DB.prepare(`
+      SELECT b.id, b.sekolah_id, b.judul, b.ringkasan, b.kategori, b.foto_url,
+             b.nama_siswa_prestasi, b.nama_lomba, b.tingkat_prestasi, b.visibilitas, b.is_hot,
              b.penulis_nama, b.views, b.created_at, sk.nama_sekolah
       FROM berita b
       LEFT JOIN sekolah sk ON sk.id = b.sekolah_id
@@ -1265,7 +1356,17 @@ async function handleRpc(env, user, name, p) {
       ORDER BY b.is_hot DESC, b.created_at DESC
       LIMIT ?
     `).bind(...binds, lim).all()).results || [];
-    return { data: rows.map(r => normRowOut(r, "berita")), error: null };
+
+    return {
+      data: {
+        mode: viewerMode,
+        role: viewerRole,
+        nama_sekolah: viewerNamaSekolah,
+        nama_user: viewerNama,
+        list: rows.map(r => normRowOut(r, "berita"))
+      },
+      error: null
+    };
   }
 
   // --- AUTH REQUIRED RPCs BELOW ---
@@ -1746,11 +1847,7 @@ async function handleRpc(env, user, name, p) {
     } else if (user.role === "admin") {
       rows = (await env.DB.prepare("SELECT b.*, sk.nama_sekolah FROM berita b LEFT JOIN sekolah sk ON sk.id = b.sekolah_id WHERE b.sekolah_id = ? AND b.visibilitas = 'internal' ORDER BY b.created_at DESC LIMIT 80").bind(user.sekolah_id).all()).results || [];
     } else {
-      if (user.sekolah_id) {
-        rows = (await env.DB.prepare("SELECT b.*, sk.nama_sekolah FROM berita b LEFT JOIN sekolah sk ON sk.id = b.sekolah_id WHERE b.sekolah_id = ? ORDER BY b.created_at DESC LIMIT 80").bind(user.sekolah_id).all()).results || [];
-      } else {
-        rows = (await env.DB.prepare("SELECT b.*, sk.nama_sekolah FROM berita b LEFT JOIN sekolah sk ON sk.id = b.sekolah_id WHERE b.penulis_id = ? OR b.sekolah_id IS NULL ORDER BY b.created_at DESC LIMIT 80").bind(user.id).all()).results || [];
-      }
+      rows = (await env.DB.prepare("SELECT b.*, sk.nama_sekolah FROM berita b LEFT JOIN sekolah sk ON sk.id = b.sekolah_id WHERE b.visibilitas = 'publik' AND b.sekolah_id IS NULL ORDER BY b.created_at DESC LIMIT 80").all()).results || [];
     }
     return { data: rows.map(r => normRowOut(r, "berita")), error: null };
   }
@@ -1784,18 +1881,19 @@ async function handleRpc(env, user, name, p) {
     const namaLomba = String(p.p_nama_lomba || "").trim();
     const tingkat = String(p.p_tingkat_prestasi || "").trim();
     const statusVal = p.p_status === "arsip" ? "arsip" : "tayang";
+    const fontSize = Math.min(24, Math.max(13, Math.round(Number(p.p_font_size) || 16)));
 
     let visibilitas = "publik";
     let isHot = p.p_is_hot ? 1 : 0;
-    let sekolahId = user.sekolah_id || null;
+    let sekolahId = null;
 
     if (user.role === "admin") {
       visibilitas = "internal"; isHot = 0; sekolahId = user.sekolah_id;
     } else if (user.role === "humas") {
-      visibilitas = "publik"; sekolahId = user.sekolah_id || null;
+      visibilitas = "publik"; sekolahId = null;
     } else if (user.role === "superadmin") {
       visibilitas = p.p_visibilitas === "internal" ? "internal" : "publik";
-      sekolahId = p.p_sekolah_id || null;
+      sekolahId = visibilitas === "internal" ? (p.p_sekolah_id || null) : null;
     }
 
     const nowIso = nowWibDateTime().iso;
@@ -1805,31 +1903,55 @@ async function handleRpc(env, user, name, p) {
       if (user.role === "admin" && (existing.sekolah_id !== user.sekolah_id || existing.visibilitas !== "internal")) {
         return { data: { sukses: false, pesan: "Admin Sekolah hanya dapat mengedit berita internal sekolah sendiri." }, error: null };
       }
-      if (user.role === "humas" && user.sekolah_id && existing.sekolah_id !== user.sekolah_id) {
-        return { data: { sukses: false, pesan: "Tidak dapat mengedit berita sekolah lain." }, error: null };
+      if (user.role === "humas" && existing.visibilitas !== "publik") {
+        return { data: { sukses: false, pesan: "Pembuat Berita hanya dapat mengedit berita global." }, error: null };
       }
-      await env.DB.prepare(`
-        UPDATE berita SET judul = ?, ringkasan = ?, isi = ?, kategori = ?, foto_url = ?,
-          nama_siswa_prestasi = ?, nama_lomba = ?, tingkat_prestasi = ?,
-          visibilitas = ?, is_hot = ?, status = ?, updated_at = ?
-        WHERE id = ?
-      `).bind(judul, ringkasan, isi, kategori, fotoUrl, namaSiswa, namaLomba, tingkat, visibilitas, isHot, statusVal, nowIso, p.p_id).run();
+      try {
+        await env.DB.prepare(`
+          UPDATE berita SET judul = ?, ringkasan = ?, isi = ?, kategori = ?, foto_url = ?,
+            nama_siswa_prestasi = ?, nama_lomba = ?, tingkat_prestasi = ?,
+            visibilitas = ?, is_hot = ?, status = ?, font_size = ?, updated_at = ?
+          WHERE id = ?
+        `).bind(judul, ringkasan, isi, kategori, fotoUrl, namaSiswa, namaLomba, tingkat, visibilitas, isHot, statusVal, fontSize, nowIso, p.p_id).run();
+      } catch (colErr) {
+        if (/no such column:\s*font_size/i.test(String(colErr?.message || colErr))) {
+          await env.DB.prepare(`
+            UPDATE berita SET judul = ?, ringkasan = ?, isi = ?, kategori = ?, foto_url = ?,
+              nama_siswa_prestasi = ?, nama_lomba = ?, tingkat_prestasi = ?,
+              visibilitas = ?, is_hot = ?, status = ?, updated_at = ?
+            WHERE id = ?
+          `).bind(judul, ringkasan, isi, kategori, fotoUrl, namaSiswa, namaLomba, tingkat, visibilitas, isHot, statusVal, nowIso, p.p_id).run();
+        } else throw colErr;
+      }
       return { data: { sukses: true, id: p.p_id, pesan: "Berita berhasil diperbarui!" }, error: null };
     }
 
     const newId = crypto.randomUUID();
-    await env.DB.prepare(`
-      INSERT INTO berita (id, sekolah_id, penulis_id, penulis_nama, penulis_role, judul, ringkasan, isi, kategori, foto_url, nama_siswa_prestasi, nama_lomba, tingkat_prestasi, visibilitas, is_hot, status, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `).bind(
-      newId, sekolahId, user.id, user.nama_lengkap || "Redaksi", user.role,
-      judul, ringkasan, isi, kategori, fotoUrl, namaSiswa, namaLomba, tingkat,
-      visibilitas, isHot, statusVal, nowIso, nowIso
-    ).run();
+    try {
+      await env.DB.prepare(`
+        INSERT INTO berita (id, sekolah_id, penulis_id, penulis_nama, penulis_role, judul, ringkasan, isi, kategori, foto_url, nama_siswa_prestasi, nama_lomba, tingkat_prestasi, visibilitas, is_hot, status, font_size, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).bind(
+        newId, sekolahId, user.id, user.nama_lengkap || "Redaksi", user.role,
+        judul, ringkasan, isi, kategori, fotoUrl, namaSiswa, namaLomba, tingkat,
+        visibilitas, isHot, statusVal, fontSize, nowIso, nowIso
+      ).run();
+    } catch (colErr) {
+      if (/no such column:\s*font_size/i.test(String(colErr?.message || colErr))) {
+        await env.DB.prepare(`
+          INSERT INTO berita (id, sekolah_id, penulis_id, penulis_nama, penulis_role, judul, ringkasan, isi, kategori, foto_url, nama_siswa_prestasi, nama_lomba, tingkat_prestasi, visibilitas, is_hot, status, created_at, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `).bind(
+          newId, sekolahId, user.id, user.nama_lengkap || "Redaksi", user.role,
+          judul, ringkasan, isi, kategori, fotoUrl, namaSiswa, namaLomba, tingkat,
+          visibilitas, isHot, statusVal, nowIso, nowIso
+        ).run();
+      } else throw colErr;
+    }
 
     const ketTayang = visibilitas === "internal"
-      ? "Berita Internal Sekolah berhasil ditayangkan (khusus Guru & Orang Tua sekolah Anda)!"
-      : "Berita berhasil langsung ditayangkan ke publik!";
+      ? "Berita Internal Sekolah berhasil ditayangkan (khusus Guru, Kepsek & Orang Tua sekolah Anda)!"
+      : "Berita Global berhasil langsung ditayangkan ke Beranda & Portal Berita!";
     return { data: { sukses: true, id: newId, pesan: ketTayang }, error: null };
   }
 
