@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>SAPA SISWA — Portal Orang Tua</title>
+  <link rel="stylesheet" href="assets/style.css?v=3.6" />
+  <script src="assets/cf-client.js?v=3.6"></script>
+  <script src="config.js"></script>
+  <script src="assets/app-core.js?v=3.6"></script>
+</head>
+<body>
+  <header class="topbar no-print">
+    <div class="brand-wrap">
+      <img id="logoSekolah" class="brand-logo hidden" alt="Logo" />
+      <div style="min-width:0;">
+        <div id="namaSekolah" style="font-weight:800;font-size:15px;">SAPA SISWA</div>
+        <div id="infoSiswaTop" style="font-size:11.5px;color:#fef08a;">Memuat data peserta didik...</div>
+      </div>
+    </div>
+    <div class="flex" style="gap:6px;">
+      <button type="button" class="bell-btn" onclick="window.bukaModalNotifikasiLonceng()" title="Notifikasi Pengumuman">
+        &#128276;<span id="notifBellDot" class="bell-dot hidden"></span><span id="notifBellCount" class="bell-count hidden">0</span>
+      </button>
+      <button id="btnRefreshOrtu" class="btn btn-yellow btn-sm" onclick="refreshDataOrtu(false)">Refresh</button>
+      <button type="button" class="btn btn-outline btn-sm" style="background:#fff;" onclick="bukaModalGantiPin()">Ganti PIN</button>
+      <button class="btn btn-outline btn-sm" style="background:#fff;" onclick="cetakLaporanOrtu()">Cetak</button>
+      <button class="btn btn-danger btn-sm" onclick="logoutOrtu()">Keluar</button>
+    </div>
+  </header>
+
+  <main class="main-content no-print" style="max-width:1020px;margin:0 auto;">
+    <div id="ortuSyncErr" class="alert-box alert-error hidden"></div>
+    <div id="ortuPengumuman"></div>
+
+    <!-- STATUS KEHADIRAN HARI INI (REAL-TIME) -->
+    <div id="todayStatusCard" class="card" style="border-left:5px solid #18181b;background:linear-gradient(90deg,#ffffff 0%,#fefce8 100%);">
+      <div class="flex-between">
+        <div>
+          <div style="font-size:11.5px;font-weight:700;color:#64748b;text-transform:uppercase;">Status Kehadiran Hari Ini (<span id="lblTodayOrtu">-</span>)</div>
+          <div id="todayStatusText" style="font-size:18px;font-weight:800;color:#09090b;margin-top:2px;">Memeriksa data terbaru...</div>
+        </div>
+        <div style="text-align:right;">
+          <span id="todayStatusBadge" class="badge badge-blue">Memuat...</span>
+          <div id="lblLastSync" style="font-size:11px;color:#64748b;margin-top:4px;">Pembaruan otomatis tiap 30 dtk</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-3" style="margin-bottom:16px;">
+      <div class="stat-card"><div class="stat-label">Hadir (H)</div><div class="stat-val" id="statH">0</div></div>
+      <div class="stat-card yellow"><div class="stat-label">Sakit / Izin</div><div class="stat-val" id="statSI">0</div></div>
+      <div class="stat-card red"><div class="stat-label">Alpa (A)</div><div class="stat-val" id="statA">0</div></div>
+    </div>
+
+    <!-- FORM PENGAJUAN SAKIT / IZIN OLEH ORANG TUA -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Ajukan Keterangan Sakit / Izin Siswa</div>
+        <span class="badge badge-yellow">Langsung Tercatat ke Wali Kelas</span>
+      </div>
+      <div id="ortuLockAbsensiBanner" class="lock-banner hidden">
+        <strong>Absensi Sedang Dikunci:</strong> Fitur presensi &amp; pengajuan izin sekolah sedang dikunci oleh Super Admin. Anda tetap dapat melihat riwayat kehadiran.
+      </div>
+      <form id="formIzinOrtu" class="grid-3">
+        <div class="form-group">
+          <label>Tanggal *</label>
+          <input type="date" id="izTgl" class="input" required />
+        </div>
+        <div class="form-group">
+          <label>Jenis Pengajuan *</label>
+          <select id="izStatus" class="input" required>
+            <option value="S">Sakit (S)</option>
+            <option value="I">Izin (I)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Keterangan / Alasan *</label>
+          <input type="text" id="izKet" class="input" placeholder="Contoh: Demam sejak semalam / Ada acara keluarga" required />
+        </div>
+        <div id="izMsg" class="alert-box hidden" style="grid-column:1/-1;"></div>
+        <div style="grid-column:1/-1;">
+          <button type="submit" id="btnKirimIzin" class="btn btn-blue">Kirim Pengajuan Sakit / Izin</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Riwayat Kehadiran Peserta Didik</div>
+        <div class="flex" style="gap:8px;align-items:center;flex-wrap:wrap;">
+          <input type="month" id="ortuFltBulan" class="input" style="width:auto;min-height:36px;padding:4px 8px;" onchange="onOrtuBulanChange()" />
+          <button type="button" class="btn btn-outline btn-sm" onclick="resetOrtuBulan()">Semua Bulan</button>
+          <span class="badge badge-blue" id="badgeRfid">Nomor Kartu: -</span>
+        </div>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Tanggal</th><th>Sesi / Mapel</th><th>Status</th><th>Jam Presensi</th><th>Keterangan</th></tr></thead>
+          <tbody id="tbPresensi"></tbody>
+        </table>
+      </div>
+      <div id="ortuPresensiPagination"></div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header"><div class="card-title">Rekap Nilai Raport</div></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Mata Pelajaran</th><th>UTS 1</th><th>UAS 1</th><th>Raport 1</th><th>Raport 2</th></tr></thead>
+            <tbody id="tbNilai"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><div class="card-title">Catatan Guru &amp; Layanan BK</div></div>
+        <div id="listCatatan"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-header"><div class="card-title">Nilai Ekstrakurikuler &amp; Kokurikuler</div></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Jenis</th><th>Nama Kegiatan</th><th>Semester</th><th>Nilai</th><th>Predikat</th><th>Keterangan</th></tr></thead>
+          <tbody id="tbEskulOrtu"></tbody>
+        </table>
+      </div>
+    </div>
+        <div class="card">
+      <div class="card-header">
+        <div class="card-title">Kabar &amp; Berita Sekolah (Publik &amp; Internal)</div>
+        <a href="berita.html" target="_blank" class="btn btn-yellow btn-sm">Semua Berita &rarr;</a>
+      </div>
+      <div id="ortuBeritaWrap" class="hot-news-strip"></div>
+    </div>
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Kalender Pendidikan &amp; Agenda Sekolah</div>
+        <input type="month" id="ortuKalBulan" class="input" style="width:auto;min-height:36px;padding:4px 8px;" onchange="renderKalenderOrtu()" />
+      </div>
+      <div id="ortuKalenderWrap"></div>
+    </div>
+  </main>
+
+  <footer style="text-align:center;padding:16px 14px;color:#64748b;font-size:12px;">
+    &copy; 2026 <strong>SAPA SISWA</strong> &bull;
+    <a href="terms.html" style="color:#09090b;font-weight:700;text-decoration:none;margin:0 6px;">Syarat &amp; Ketentuan</a> &bull;
+    <a href="privacy.html" style="color:#09090b;font-weight:700;text-decoration:none;margin:0 6px;">Kebijakan Privasi</a>
+  </footer>
+
+  
+  <div id="modalBacaBeritaOrtu" class="modal-backdrop hidden" onclick="if(event.target===this) this.classList.add('hidden')">
+    <div class="modal-box" style="max-width:680px;max-height:85vh;overflow-y:auto;">
+      <div class="flex-between" style="margin-bottom:10px;">
+        <span id="mboBadge" class="badge badge-yellow">Berita</span>
+        <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('modalBacaBeritaOrtu').classList.add('hidden')">Tutup</button>
+      </div>
+      <div id="mboImgWrap" style="margin-bottom:10px;"></div>
+      <h3 id="mboJudul" style="margin:0 0 6px;color:#09090b;"></h3>
+      <div id="mboMeta" style="font-size:12px;color:#64748b;margin-bottom:12px;"></div>
+      <div id="mboIsi" style="font-size:14px;line-height:1.75;color:#1e293b;white-space:pre-line;"></div>
+    </div>
+  </div>
+
+  <!-- MODAL GANTI PIN WALI SISWA (v8.1) -->
+  <div id="modalGantiPin" class="modal-backdrop hidden">
+    <div class="modal-box" style="max-width:440px;">
+      <div class="flex-between" style="margin-bottom:12px;">
+        <h3 style="color:#09090b;">Ganti PIN Portal Wali Siswa</h3>
+        <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('modalGantiPin').classList.add('hidden')">Tutup</button>
+      </div>
+      <p style="font-size:13px;color:#64748b;margin-bottom:14px;">
+        Ubah PIN akses Anda (4–10 karakter tanpa spasi) untuk menjaga keamanan data kehadiran dan nilai putra/putri Anda.
+      </p>
+      <form id="formGantiPinOrtu" autocomplete="off">
+        <div class="form-group">
+          <label>PIN Lama *</label>
+          <input id="pinLamaOrtu" type="password" class="input" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" placeholder="Masukkan PIN saat ini" required />
+        </div>
+        <div class="form-group">
+          <label>PIN Baru (4–10 karakter) *</label>
+          <input id="pinBaruOrtu" type="password" minlength="4" maxlength="10" class="input" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" placeholder="Contoh: 246810" required />
+        </div>
+        <div class="form-group">
+          <label>Konfirmasi PIN Baru *</label>
+          <input id="pinBaruOrtu2" type="password" minlength="4" maxlength="10" class="input" autocomplete="new-password" readonly onfocus="this.removeAttribute('readonly')" placeholder="Ulangi PIN baru" required />
+        </div>
+        <div id="msgGantiPinOrtu" class="alert-box hidden"></div>
+        <button type="submit" id="btnSimpanPinOrtu" class="btn btn-blue" style="width:100%;">Simpan PIN Baru</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="print-area"></div>
+
+  <script>
+    let ortuState = null;
+
+    async function initOrtu() {
+      const raw = localStorage.getItem("ortu_session") || sessionStorage.getItem("ortu_session");
+      if (raw && !localStorage.getItem("ortu_session")) localStorage.setItem("ortu_session", raw);
+      if (!raw) { window.location.href = "index.html"; return; }
+      ortuState = JSON.parse(raw);
+      document.getElementById("izTgl").value = window.todayISO();
+      document.getElementById("lblTodayOrtu").textContent = window.formatTanggalID(window.todayISO());
+
+      // Tampilkan data sesi sementara, lalu LANGSUNG tarik data terbaru dari server
+      if (ortuState.data) renderOrtu(ortuState.data);
+      await refreshDataOrtu(true);
+
+      // Auto-refresh tiap 30 detik agar tap kartu langsung muncul di HP orang tua
+      setInterval(() => refreshDataOrtu(true), 30000);
+    }
+
+    async function refreshDataOrtu(silent = false) {
+      if (!ortuState) return;
+      const btn = document.getElementById("btnRefreshOrtu");
+      const errEl = document.getElementById("ortuSyncErr");
+      if (!silent && btn) { btn.disabled = true; btn.textContent = "Memuat..."; }
+      errEl.classList.add("hidden");
+
+      try {
+        const key = ortuState.nisn || ortuState.nipd;
+        // Gunakan p_nisn (v8.2); fallback ke p_nipd bila database belum menjalankan patch v8.2
+        let res = await window.sb.rpc("cek_data_anak", { p_nisn: key, p_pin: ortuState.pin });
+        if (res.error && /p_nisn|Could not find the function/i.test(res.error.message || "")) {
+          res = await window.sb.rpc("cek_data_anak", { p_nipd: key, p_pin: ortuState.pin });
+        }
+        if (res.error) throw res.error;
+        if (!res.data || !res.data.sukses) {
+          throw new Error(res.data?.pesan || "Gagal memperbarui data anak.");
+        }
+        ortuState.data = res.data;
+        localStorage.setItem("ortu_session", JSON.stringify(ortuState));
+        renderOrtu(res.data);
+
+        const now = new Date();
+        const jam = now.toTimeString().slice(0, 8);
+        document.getElementById("lblLastSync").textContent = "Diperbarui pukul " + jam;
+      } catch (err) {
+        if (!silent) {
+          errEl.textContent = "Gagal mengambil data terbaru dari server: " + err.message;
+          errEl.classList.remove("hidden");
+        }
+      } finally {
+        if (!silent && btn) { btn.disabled = false; btn.textContent = "Refresh"; }
+      }
+    }
+
+    document.getElementById("formIzinOrtu").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("btnKirimIzin");
+      const msg = document.getElementById("izMsg");
+      btn.disabled = true; btn.textContent = "Mengirim...";
+      msg.classList.add("hidden");
+      try {
+        const key = ortuState.nisn || ortuState.nipd;
+        let resIz = await window.sb.rpc("ajukan_izin_ortu", {
+          p_nisn: key,
+          p_pin: ortuState.pin,
+          p_tanggal: document.getElementById("izTgl").value,
+          p_status: document.getElementById("izStatus").value,
+          p_keterangan: document.getElementById("izKet").value.trim()
+        });
+        if (resIz.error && /p_nisn|Could not find the function/i.test(resIz.error.message || "")) {
+          resIz = await window.sb.rpc("ajukan_izin_ortu", {
+            p_nipd: key,
+            p_pin: ortuState.pin,
+            p_tanggal: document.getElementById("izTgl").value,
+            p_status: document.getElementById("izStatus").value,
+            p_keterangan: document.getElementById("izKet").value.trim()
+          });
+        }
+        const { data, error } = resIz;
+        if (error) throw error;
+        if (!data || !data.sukses) throw new Error(data?.pesan || "Gagal mengirim pengajuan.");
+        msg.className = "alert-box alert-success";
+        msg.textContent = data.pesan;
+        document.getElementById("izKet").value = "";
+        await refreshDataOrtu(true);
+      } catch (err) {
+        msg.className = "alert-box alert-error";
+        msg.textContent = err.message;
+      } finally {
+        btn.disabled = false; btn.textContent = "Kirim Pengajuan Sakit / Izin";
+      }
+    });
+
+    function renderOrtu(d) {
+      const s = d.siswa || {}, sek = d.sekolah || {};
+      document.getElementById("namaSekolah").textContent = sek.nama_sekolah || "SAPA SISWA";
+      document.getElementById("infoSiswaTop").textContent = `${s.nama_siswa || '-'} • Kls ${s.kelas || '-'} (NISN: ${s.nisn || s.nipd || '-'})`;
+      document.getElementById("badgeRfid").textContent = `Kartu: ${s.uid_rfid || "-"}`;
+      if (sek.logo_url) { const img = document.getElementById("logoSekolah"); img.src = sek.logo_url; img.classList.remove("hidden"); }
+
+      const pgs = d.pengumuman || [];
+      window.renderPengumumanTerpisah("ortuPengumuman", pgs, "ortu_" + (s.nisn || s.nipd || "anak"));
+      window.ORTU_KALENDER = Array.isArray(d.kalender) ? d.kalender : [];
+      const kalBln = document.getElementById("ortuKalBulan");
+      if (kalBln && !kalBln.value) kalBln.value = window.todayISO().slice(0, 7);
+      renderKalenderOrtu();
+        renderBeritaOrtu(data.berita || []);
+
+      const pres = Array.isArray(d.presensi) ? d.presensi : [];
+      const todayIso = window.todayISO();
+      const todayRec = pres.find(p => String(p.tanggal || "").slice(0, 10) === todayIso);
+      const tText = document.getElementById("todayStatusText");
+      const tBadge = document.getElementById("todayStatusBadge");
+
+      if (todayRec) {
+        const labelSt = todayRec.status === "H" ? "Hadir" : (todayRec.status === "S" ? "Sakit" : (todayRec.status === "I" ? "Izin" : "Alpa"));
+        tText.textContent = todayRec.status === "H"
+          ? `Hadir pukul ${todayRec.waktu_masuk || "-"} (${todayRec.keterangan || "Tepat Waktu"})`
+          : `${labelSt}${todayRec.keterangan ? " — " + todayRec.keterangan : ""}`;
+        tBadge.textContent = labelSt;
+        tBadge.className = "badge " + (todayRec.status === "H" ? "badge-green" : (todayRec.status === "A" ? "badge-red" : "badge-yellow"));
+      } else {
+        const libToday = d.libur_hari_ini || (window.isHariMingguISO(todayIso) ? { libur: true, jenis: "minggu", alasan: "Hari Minggu (Libur Sekolah)" } : { libur: false });
+        if (libToday && libToday.libur) {
+          tText.textContent = libToday.alasan || "Hari Libur / Absensi Dimatikan Sekolah";
+          tBadge.textContent = libToday.jenis === "minggu" ? "Hari Minggu" : "Libur / Nonaktif";
+          tBadge.className = "badge badge-yellow";
+        } else {
+          tText.textContent = "Belum Tap / Belum Ada Presensi Hari Ini";
+          tBadge.textContent = "Belum Tap";
+          tBadge.className = "badge badge-red";
+        }
+      }
+
+      // Cek Kunci Absensi dari Super Admin
+      const isAbsenLocked = !!sek.kunci_absensi;
+      document.getElementById("ortuLockAbsensiBanner").classList.toggle("hidden", !isAbsenLocked);
+      document.getElementById("btnKirimIzin").disabled = isAbsenLocked;
+      ["izTgl", "izStatus", "izKet"].forEach(id => { const el = document.getElementById(id); if (el) el.disabled = isAbsenLocked; });
+
+      window.ORTU_PRES_ALL = pres;
+      renderOrtuPresensiPaginated(window.ORTU_PRES_PAGE || 1);
+
+      const nilai = Array.isArray(d.nilai) ? d.nilai : [];
+      document.getElementById("tbNilai").innerHTML = nilai.length ? nilai.map(n => `
+        <tr><td><strong>${n.mapel}</strong></td><td>${n.uts_1 ?? "-"}</td><td>${n.uas_1 ?? "-"}</td>
+        <td><span class="badge badge-blue">${n.nilai_raport_1 ?? "-"}</span></td>
+        <td><span class="badge badge-yellow">${n.nilai_raport_2 ?? "-"}</span></td></tr>`).join("") : `<tr><td colspan="5" style="text-align:center;color:#64748b;">Belum ada data nilai.</td></tr>`;
+
+      const eskul = Array.isArray(d.eskul) ? d.eskul : [];
+      document.getElementById("tbEskulOrtu").innerHTML = eskul.length ? eskul.map(e => `
+        <tr>
+          <td><span class="badge ${e.jenis==='Ekstrakurikuler'?'badge-blue':'badge-yellow'}">${e.jenis}</span></td>
+          <td><strong>${e.nama_kegiatan}</strong></td>
+          <td>${e.semester || "-"}</td>
+          <td><strong>${e.nilai ?? "-"}</strong></td>
+          <td><span class="badge badge-green">${e.predikat || "-"}</span></td>
+          <td>${e.keterangan || "-"}</td>
+        </tr>`).join("") : `<tr><td colspan="6" style="text-align:center;color:#64748b;">Belum ada nilai Ekstrakurikuler / Kokurikuler.</td></tr>`;
+
+      const cat = Array.isArray(d.catatan) ? d.catatan : [];
+      document.getElementById("listCatatan").innerHTML = cat.length ? cat.map(c => `
+        <div style="padding:10px 12px;border-left:4px solid #18181b;background:#fefce8;border-radius:8px;margin-bottom:10px;">
+          <div style="font-size:12px;font-weight:700;color:#09090b;">${window.formatTanggalID(c.tanggal)} • ${c.bidang_bk}</div>
+          <div style="font-size:13.5px;margin-top:3px;white-space:pre-wrap;">${c.catatan}</div>
+        </div>`).join("") : `<p style="color:#64748b;font-size:13.5px;">Belum ada catatan khusus dari guru.</p>`;
+    }
+
+    function cetakLaporanOrtu() {
+      const d = ortuState.data;
+      const rows = (d.nilai || []).map(n => `<tr><td>${n.mapel}</td><td>${n.uts_1 ?? "-"}</td><td>${n.uas_1 ?? "-"}</td><td>${n.nilai_raport_1 ?? "-"}</td><td>${n.nilai_raport_2 ?? "-"}</td></tr>`).join("");
+      const eskulRows = (d.eskul || []).map(e => `<tr><td>${e.jenis || "-"}</td><td>${e.nama_kegiatan || "-"}</td><td>${e.semester || "-"}</td><td>${e.nilai ?? "-"}</td><td>${e.predikat || "-"}</td><td>${e.keterangan || "-"}</td></tr>`).join("");
+      const bln = document.getElementById("ortuFltBulan")?.value || "";
+      window.cetakDokumenResmi({
+        sekolah: d.sekolah, profil: { nama_lengkap: "Wali Kelas " + d.siswa.kelas, nip: "-" },
+        judul: "LAPORAN PERKEMBANGAN & KEHADIRAN PESERTA DIDIK",
+        subJudul: `Nama: ${d.siswa.nama_siswa} | NISN: ${d.siswa.nisn || d.siswa.nipd} | Kelas: ${d.siswa.kelas}${bln ? ' | Periode: ' + bln : ''}`,
+        kontenHTML: `<p style="margin-bottom:10px;"><strong>Rekap Kehadiran:</strong> Hadir ${document.getElementById("statH").textContent} | Sakit/Izin ${document.getElementById("statSI").textContent} | Alpa ${document.getElementById("statA").textContent}</p>
+          <p style="font-weight:bold;margin:8px 0 4px;">A. Nilai Mata Pelajaran</p>
+          <table><thead><tr><th>Mata Pelajaran</th><th>UTS 1</th><th>UAS 1</th><th>Raport 1</th><th>Raport 2</th></tr></thead><tbody>${rows || '<tr><td colspan="5">Belum ada nilai</td></tr>'}</tbody></table>
+          <p style="font-weight:bold;margin:12px 0 4px;">B. Nilai Ekstrakurikuler &amp; Kokurikuler</p>
+          <table><thead><tr><th>Jenis</th><th>Nama Kegiatan</th><th>Semester</th><th>Nilai</th><th>Predikat</th><th>Keterangan</th></tr></thead><tbody>${eskulRows || '<tr><td colspan="6">Belum ada nilai Ekstrakurikuler / Kokurikuler</td></tr>'}</tbody></table>`
+      });
+    }
+    
+    window.ORTU_PRES_ALL = [];
+    window.ORTU_PRES_PAGE = 1;
+    const ORTU_PAGE_SIZE = 10;
+
+    function onOrtuBulanChange() {
+      window.ORTU_PRES_PAGE = 1;
+      renderOrtuPresensiPaginated(1);
+    }
+    function resetOrtuBulan() {
+      document.getElementById("ortuFltBulan").value = "";
+      window.ORTU_PRES_PAGE = 1;
+      renderOrtuPresensiPaginated(1);
+    }
+    function renderOrtuPresensiPaginated(page) {
+      window.ORTU_PRES_PAGE = page || 1;
+      const bln = document.getElementById("ortuFltBulan").value;
+      const filtered = (window.ORTU_PRES_ALL || []).filter(p => !bln || String(p.tanggal || "").startsWith(bln));
+
+      let h = 0, si = 0, a = 0;
+      filtered.forEach(p => { if (p.status === "H") h++; else if (p.status === "S" || p.status === "I") si++; else if (p.status === "A") a++; });
+      document.getElementById("statH").textContent = h;
+      document.getElementById("statSI").textContent = si;
+      document.getElementById("statA").textContent = a;
+
+      const totalPages = Math.max(1, Math.ceil(filtered.length / ORTU_PAGE_SIZE));
+      if (window.ORTU_PRES_PAGE > totalPages) window.ORTU_PRES_PAGE = totalPages;
+      const start = (window.ORTU_PRES_PAGE - 1) * ORTU_PAGE_SIZE;
+      const pageRows = filtered.slice(start, start + ORTU_PAGE_SIZE);
+
+      document.getElementById("tbPresensi").innerHTML = pageRows.length ? pageRows.map(p => `
+        <tr><td>${window.formatTanggalID(p.tanggal)}</td><td>${(!p.mapel || p.mapel === 'Tematik') ? 'Presensi Harian' : p.mapel}</td>
+        <td><span class="badge ${p.status==='H'?'badge-green':(p.status==='A'?'badge-red':'badge-yellow')}">${p.status === 'H' ? 'Hadir' : (p.status==='S'?'Sakit':(p.status==='I'?'Izin':'Alpa'))}</span></td>
+        <td><strong>${p.waktu_masuk || "-"}</strong></td><td>${p.keterangan || p.sumber_input || "-"}</td></tr>`).join("") : `<tr><td colspan="5" style="text-align:center;color:#64748b;">Tidak ada data presensi pada periode ini.</td></tr>`;
+
+      window.renderPaginationBar("ortuPresensiPagination", filtered.length, window.ORTU_PRES_PAGE, ORTU_PAGE_SIZE, "renderOrtuPresensiPaginated");
+    }
+
+    
+    let ORTU_BERITA = [];
+    function renderBeritaOrtu(list) {
+      ORTU_BERITA = Array.isArray(list) ? list : [];
+      const wrap = document.getElementById("ortuBeritaWrap");
+      if (!wrap) return;
+      if (!ORTU_BERITA.length) {
+        wrap.innerHTML = `<p style="color:#64748b;font-size:13px;">Belum ada kabar atau berita sekolah terbaru.</p>`;
+        return;
+      }
+      const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+      wrap.innerHTML = ORTU_BERITA.slice(0, 6).map((b, i) => `
+        <a href="javascript:void(0)" class="news-card" onclick="bukaBeritaOrtu(${i})">
+          ${b.foto_url ? `<img src="${esc(b.foto_url)}" class="news-card-img" alt="${esc(b.judul)}" />` : `<div class="news-card-placeholder"><strong>${esc(b.kategori)}</strong></div>`}
+          <div class="news-card-body">
+            <div class="flex" style="gap:5px;flex-wrap:wrap;margin-bottom:3px;">
+              <span class="badge ${b.visibilitas==='internal'?'badge-blue':'badge-yellow'}">${b.visibilitas==='internal'?'Internal Sekolah':esc(b.kategori)}</span>
+            </div>
+            ${b.nama_siswa_prestasi ? `<div class="prestasi-pill">&#9733; ${esc(b.nama_siswa_prestasi)}</div>` : ''}
+            <div class="news-card-title">${esc(b.judul)}</div>
+            <div class="news-card-excerpt">${esc(b.ringkasan || "")}</div>
+            <div style="font-size:11px;color:#64748b;">${window.formatTanggalID(b.created_at)}</div>
+          </div>
+        </a>`).join("");
+    }
+    function bukaBeritaOrtu(idx) {
+      const b = ORTU_BERITA[idx]; if (!b) return;
+      document.getElementById("mboBadge").textContent = (b.visibilitas === "internal" ? "Internal Sekolah • " : "") + (b.kategori || "Berita");
+      document.getElementById("mboJudul").textContent = b.judul || "";
+      document.getElementById("mboMeta").textContent = `${b.nama_sekolah || "Sekolah"} • ${window.formatTanggalID(b.created_at)} • Oleh ${b.penulis_nama || "Redaksi"}`;
+      document.getElementById("mboImgWrap").innerHTML = b.foto_url ? `<img src="${b.foto_url}" style="width:100%;max-height:260px;object-fit:cover;border-radius:12px;" />` : "";
+      document.getElementById("mboIsi").textContent = b.isi || "";
+      document.getElementById("modalBacaBeritaOrtu").classList.remove("hidden");
+    }
+
+    function renderKalenderOrtu() {
+      const ym = document.getElementById("ortuKalBulan")?.value || window.todayISO().slice(0, 7);
+      window.renderKalenderPendidikan("ortuKalenderWrap", window.ORTU_KALENDER || [], ym, {});
+    }
+
+    function bukaModalGantiPin() {
+      ["pinLamaOrtu", "pinBaruOrtu", "pinBaruOrtu2"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+      document.getElementById("msgGantiPinOrtu").classList.add("hidden");
+      document.getElementById("modalGantiPin").classList.remove("hidden");
+    }
+
+    document.getElementById("formGantiPinOrtu").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pinLama = document.getElementById("pinLamaOrtu").value.trim();
+      const pinBaru = document.getElementById("pinBaruOrtu").value.trim();
+      const pinBaru2 = document.getElementById("pinBaruOrtu2").value.trim();
+      const msg = document.getElementById("msgGantiPinOrtu");
+      const btn = document.getElementById("btnSimpanPinOrtu");
+      msg.classList.add("hidden");
+      if (pinBaru.length < 4 || pinBaru.length > 10 || /\s/.test(pinBaru)) {
+        msg.className = "alert-box alert-error"; msg.textContent = "PIN baru harus 4–10 karakter tanpa spasi."; msg.classList.remove("hidden"); return;
+      }
+      if (pinBaru !== pinBaru2) {
+        msg.className = "alert-box alert-error"; msg.textContent = "Konfirmasi PIN baru tidak cocok."; msg.classList.remove("hidden"); return;
+      }
+      btn.disabled = true; btn.textContent = "Menyimpan...";
+      try {
+        const key = ortuState.nisn || ortuState.nipd;
+        let resPin = await window.sb.rpc("ganti_pin_ortu", {
+          p_nisn: key,
+          p_pin_lama: pinLama,
+          p_pin_baru: pinBaru
+        });
+        if (resPin.error && /p_nisn|Could not find the function/i.test(resPin.error.message || "")) {
+          resPin = await window.sb.rpc("ganti_pin_ortu", {
+            p_nipd: key,
+            p_pin_lama: pinLama,
+            p_pin_baru: pinBaru
+          });
+        }
+        const { data, error } = resPin;
+        if (error) throw error;
+        if (!data || !data.sukses) throw new Error(data?.pesan || "Gagal mengganti PIN.");
+        ortuState.pin = data.pin_baru || pinBaru;
+        localStorage.setItem("ortu_session", JSON.stringify(ortuState));
+        ["pinLamaOrtu", "pinBaruOrtu", "pinBaruOrtu2"].forEach(id => document.getElementById(id).value = "");
+        msg.className = "alert-box alert-success";
+        msg.textContent = data.pesan + " PIN baru langsung aktif untuk login berikutnya.";
+        msg.classList.remove("hidden");
+      } catch (err) {
+        msg.className = "alert-box alert-error";
+        msg.textContent = err.message;
+        msg.classList.remove("hidden");
+      } finally {
+        btn.disabled = false; btn.textContent = "Simpan PIN Baru";
+      }
+    });
+
+    function logoutOrtu() { localStorage.removeItem("ortu_session"); sessionStorage.removeItem("ortu_session"); window.location.href = "index.html"; }
+    initOrtu();
+  </script>
+</body>
+</html>

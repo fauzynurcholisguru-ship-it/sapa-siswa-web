@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Redaksi Berita &amp; Prestasi — SAPA SISWA</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#09090b" />
+  <link rel="stylesheet" href="assets/style.css?v=3.6" />
+  <script src="assets/cf-client.js?v=3.6"></script>
+  <script src="config.js"></script>
+  <script src="assets/app-core.js?v=3.6"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand-wrap">
+      <button class="hamburger-btn" onclick="toggleMobileSidebar()">&#9776;</button>
+      <div>
+        <div style="font-weight:800;font-size:15px;color:#facc15;">REDAKSI BERITA — SAPA SISWA</div>
+        <div id="hmSub" style="font-size:11.5px;color:#e4e4e7;">Memuat profil pembuat berita...</div>
+      </div>
+    </div>
+    <div class="flex" style="gap:8px;flex-wrap:wrap;">
+      <button type="button" class="oauth-pill-btn js-oauth-btn" onclick="window.GDriveOAuth.toggle()">Hubungkan Drive</button>
+      <a href="berita.html" target="_blank" class="btn btn-yellow btn-sm">Lihat Portal Berita</a>
+      <button class="btn btn-danger btn-sm" onclick="logoutHumas()">Keluar</button>
+    </div>
+  </header>
+
+  <div id="sidebarOverlay" class="sidebar-overlay" onclick="toggleMobileSidebar(true)"></div>
+
+  <div class="dashboard-layout">
+    <aside class="sidebar">
+      <div class="nav-title">Redaksi Publikasi</div>
+      <button class="nav-item active" onclick="switchTab('hm-tulis', this)">Tulis Berita &amp; Prestasi</button>
+      <button class="nav-item" onclick="switchTab('hm-daftar', this); loadDaftarBeritaHumas();">Daftar Berita Tayang</button>
+      <button class="nav-item" onclick="switchTab('hm-pengaturan', this)">Pengaturan Akun</button>
+      <div style="margin-top:14px;padding-top:10px;border-top:1px dashed #cbd5e1;display:flex;flex-direction:column;gap:4px;">
+        <a href="terms.html" target="_blank" style="font-size:12px;color:#475569;text-decoration:none;padding:5px 10px;border-radius:8px;font-weight:600;">Syarat &amp; Ketentuan</a>
+        <a href="privacy.html" target="_blank" style="font-size:12px;color:#475569;text-decoration:none;padding:5px 10px;border-radius:8px;font-weight:600;">Kebijakan Privasi</a>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <section id="hm-tulis" class="tab-panel">
+        <div class="card" style="border-left:5px solid #facc15;">
+          <div class="card-header">
+            <div class="card-title" id="hmFormTitle">Publikasikan Berita Baru (Langsung Tayang di Beranda &amp; Portal Berita)</div>
+            <span class="badge badge-green">Publik • Langsung Tayang</span>
+          </div>
+
+          <div class="oauth-lock-notice js-oauth-notice">
+            <span><strong>Google Drive Belum Terhubung:</strong> Anda tetap dapat menerbitkan berita memakai tautan URL gambar atau tanpa foto. Hubungkan Google Drive (OAuth permanen) untuk mengunggah foto sampul langsung dari HP/Laptop.</span>
+            <button type="button" class="btn btn-yellow btn-sm" onclick="window.GDriveOAuth.connect()">Hubungkan Drive</button>
+          </div>
+
+          <form id="formBeritaHumas">
+            <input type="hidden" id="hmEditId" />
+            <div class="grid-2">
+              <div class="form-group">
+                <label>Judul Berita / Prestasi *</label>
+                <input id="hmJudul" class="input" placeholder="Contoh: Peserta Didik Raih Juara 1 Olimpiade Sains Tingkat Kabupaten" required />
+              </div>
+              <div class="form-group">
+                <label>Kategori *</label>
+                <select id="hmKategori" class="input" onchange="togglePrestasiFieldsHumas()">
+                  <option value="Prestasi Siswa">Prestasi Siswa</option>
+                  <option value="Kegiatan Sekolah">Kegiatan Sekolah</option>
+                  <option value="Pengumuman Umum">Pengumuman Umum</option>
+                  <option value="Artikel Edukasi">Artikel Edukasi</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="boxPrestasiHumas" style="background:#fefce8;border:1.5px solid #facc15;border-radius:12px;padding:12px 14px;margin-bottom:12px;">
+              <div style="font-size:12px;font-weight:800;color:#854d0e;margin-bottom:8px;">DATA PRESTASI SISWA (TAMPIL DENGAN LENCANA EMAS)</div>
+              <div class="grid-3">
+                <div class="form-group" style="margin:0;"><label>Nama Siswa / Tim</label><input id="hmSiswa" class="input" placeholder="Contoh: Aisyah Putri (Kelas 5A)" /></div>
+                <div class="form-group" style="margin:0;"><label>Nama Lomba / Kejuaraan</label><input id="hmLomba" class="input" placeholder="Contoh: Juara 1 OSN IPA" /></div>
+                <div class="form-group" style="margin:0;"><label>Tingkat</label>
+                  <select id="hmTingkat" class="input">
+                    <option value="">-- Pilih Tingkat --</option>
+                    <option>Sekolah</option>
+                    <option>Kecamatan</option>
+                    <option>Kabupaten / Kota</option>
+                    <option>Provinsi</option>
+                    <option>Nasional</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid-2" style="align-items:end;">
+              <div class="form-group">
+                <label>URL Foto Sampul (Opsional — atau upload ke Drive di sebelah)</label>
+                <input id="hmFotoUrl" class="input" placeholder="https://..." oninput="previewFotoHumas()" />
+              </div>
+              <div class="form-group">
+                <label>Upload Foto ke Google Drive Saya (OAuth)</label>
+                <div class="flex" style="gap:8px;">
+                  <input type="file" id="hmFotoFile" class="input" accept="image/*" style="padding:7px;flex:1;" />
+                  <button type="button" id="btnUpFotoHumas" class="btn btn-yellow btn-sm drive-oauth-only" onclick="uploadFotoSampulHumas()">Upload Drive</button>
+                </div>
+              </div>
+            </div>
+            <div id="hmFotoPreviewWrap" class="hidden" style="margin-bottom:12px;">
+              <img id="hmFotoPreview" src="" alt="Preview" style="max-height:180px;border-radius:12px;border:2px solid #facc15;" />
+            </div>
+
+            <div class="form-group">
+              <label>Ringkasan Singkat (Tampil di kartu Beranda — opsional, otomatis diambil dari isi jika kosong)</label>
+              <input id="hmRingkasan" class="input" maxlength="220" placeholder="Ringkasan 1-2 kalimat..." />
+            </div>
+
+            <div class="form-group">
+              <label>Isi Lengkap Berita *</label>
+              <textarea id="hmIsi" class="input" rows="7" placeholder="Tulis kronologi prestasi, nama pembimbing, dan pesan membanggakan..." required></textarea>
+            </div>
+
+            <div class="flex-between" style="margin-bottom:14px;flex-wrap:wrap;gap:10px;">
+              <label style="display:inline-flex;align-items:center;gap:8px;font-size:13.5px;font-weight:700;cursor:pointer;">
+                <input type="checkbox" id="hmIsHot" checked style="width:auto;min-height:auto;" />
+                Tandai sebagai <strong>Berita Hot</strong> (Sematkan di 4–5 sorotan utama Beranda)
+              </label>
+              <div class="flex" style="gap:8px;">
+                <button type="button" class="btn btn-outline" onclick="resetFormHumas()">Reset Form</button>
+                <button type="submit" id="btnPublishHumas" class="btn btn-yellow">Tayangkan Berita Sekarang</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section id="hm-daftar" class="tab-panel hidden">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Daftar Berita &amp; Prestasi</div>
+            <button type="button" class="btn btn-yellow btn-sm" onclick="loadDaftarBeritaHumas()">Refresh</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Tanggal</th><th>Judul &amp; Prestasi</th><th>Kategori</th><th>Hot</th><th>Dibaca</th><th>Aksi</th></tr></thead>
+              <tbody id="tbBeritaHumas"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section id="hm-pengaturan" class="tab-panel hidden">
+        <div class="card" style="max-width:560px;border-left:5px solid #18181b;">
+          <div class="card-header"><div class="card-title">Pengaturan Akun Pembuat Berita</div></div>
+          <div class="alert-box" style="margin-bottom:12px;">Email saat ini: <strong id="hmEmailNow">-</strong></div>
+          <form id="formAkunHumas" autocomplete="off">
+            <div class="form-group"><label>Email Baru (Opsional)</label><input id="hmNewEmail" type="email" class="input" autocomplete="off" /></div>
+            <div class="form-group"><label>Password Baru (min. 6 karakter)</label><input id="hmNewPass" type="password" minlength="6" class="input" autocomplete="new-password" /></div>
+            <button type="submit" class="btn btn-yellow" style="width:100%;">Simpan Perubahan Akun</button>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    let HM = { profil: null, sekolah: null, list: [] };
+
+    function switchTab(id, btn) {
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+      document.getElementById(id)?.classList.remove("hidden");
+      document.querySelectorAll(".sidebar .nav-item").forEach(b => b.classList.remove("active"));
+      if (btn) btn.classList.add("active");
+      window.toggleMobileSidebar(true);
+    }
+
+    function togglePrestasiFieldsHumas() {
+      const isP = document.getElementById("hmKategori").value === "Prestasi Siswa";
+      document.getElementById("boxPrestasiHumas").classList.toggle("hidden", !isP);
+    }
+
+    function previewFotoHumas() {
+      const url = document.getElementById("hmFotoUrl").value.trim();
+      const wrap = document.getElementById("hmFotoPreviewWrap");
+      const img = document.getElementById("hmFotoPreview");
+      if (url) { img.src = url; wrap.classList.remove("hidden"); }
+      else { wrap.classList.add("hidden"); }
+    }
+
+    async function compressCoverImg(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const im = new Image();
+          im.onload = () => {
+            const maxW = 1080;
+            const scale = im.width > maxW ? (maxW / im.width) : 1;
+            const c = document.createElement("canvas");
+            c.width = Math.round(im.width * scale);
+            c.height = Math.round(im.height * scale);
+            c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+            resolve(c.toDataURL("image/jpeg", 0.8));
+          };
+          im.onerror = () => reject(new Error("Gambar tidak valid."));
+          im.src = ev.target.result;
+        };
+        reader.onerror = () => reject(new Error("Gagal membaca file gambar."));
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function uploadFotoSampulHumas() {
+      const inp = document.getElementById("hmFotoFile");
+      const file = inp?.files?.[0];
+      if (!file) return alert("Pilih file foto terlebih dahulu.");
+      const btn = document.getElementById("btnUpFotoHumas");
+      btn.disabled = true; btn.textContent = "Mengunggah...";
+      try {
+        const b64 = await compressCoverImg(file);
+        const up = await window.uploadFotoBeritaKeDrive({ sekolah: HM.sekolah, base64DataUrl: b64, fileName: `berita_${Date.now()}.jpg` });
+        document.getElementById("hmFotoUrl").value = up.url;
+        previewFotoHumas();
+        inp.value = "";
+        alert("Foto sampul berhasil diunggah ke Google Drive Anda!");
+      } catch (e) {
+        alert("Gagal upload foto: " + e.message);
+      } finally {
+        btn.textContent = "Upload Drive";
+        if (window.GDriveOAuth) window.GDriveOAuth.syncUi();
+      }
+    }
+
+    function resetFormHumas() {
+      document.getElementById("hmEditId").value = "";
+      document.getElementById("hmFormTitle").textContent = "Publikasikan Berita Baru (Langsung Tayang di Beranda & Portal Berita)";
+      document.getElementById("hmJudul").value = "";
+      document.getElementById("hmKategori").value = "Prestasi Siswa";
+      document.getElementById("hmSiswa").value = "";
+      document.getElementById("hmLomba").value = "";
+      document.getElementById("hmTingkat").value = "";
+      document.getElementById("hmFotoUrl").value = "";
+      document.getElementById("hmRingkasan").value = "";
+      document.getElementById("hmIsi").value = "";
+      document.getElementById("hmIsHot").checked = true;
+      togglePrestasiFieldsHumas();
+      previewFotoHumas();
+    }
+
+    document.getElementById("formBeritaHumas").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = document.getElementById("btnPublishHumas");
+      btn.disabled = true; btn.textContent = "Menayangkan...";
+      try {
+        const { data, error } = await window.sb.rpc("simpan_berita", {
+          p_id: document.getElementById("hmEditId").value || null,
+          p_judul: document.getElementById("hmJudul").value.trim(),
+          p_kategori: document.getElementById("hmKategori").value,
+          p_nama_siswa_prestasi: document.getElementById("hmSiswa").value.trim(),
+          p_nama_lomba: document.getElementById("hmLomba").value.trim(),
+          p_tingkat_prestasi: document.getElementById("hmTingkat").value,
+          p_foto_url: document.getElementById("hmFotoUrl").value.trim(),
+          p_ringkasan: document.getElementById("hmRingkasan").value.trim(),
+          p_isi: document.getElementById("hmIsi").value.trim(),
+          p_is_hot: document.getElementById("hmIsHot").checked
+        });
+        if (error || !data?.sukses) throw new Error(error?.message || data?.pesan || "Gagal menyimpan berita.");
+        alert(data.pesan);
+        resetFormHumas();
+        await loadDaftarBeritaHumas();
+      } catch (err) {
+        alert(err.message);
+      } finally {
+        btn.disabled = false; btn.textContent = "Tayangkan Berita Sekarang";
+      }
+    });
+
+    async function loadDaftarBeritaHumas() {
+      const { data } = await window.sb.rpc("get_berita_kelola", {});
+      HM.list = data || [];
+      const tb = document.getElementById("tbBeritaHumas");
+      tb.innerHTML = HM.list.map(b => `<tr>
+        <td>${window.formatTanggalID(b.created_at)}</td>
+        <td>
+          <strong>${b.judul}</strong>
+          ${b.nama_siswa_prestasi ? `<div style="font-size:11.5px;color:#854d0e;">&#9733; ${b.nama_siswa_prestasi} ${b.tingkat_prestasi ? "(" + b.tingkat_prestasi + ")" : ""}</div>` : ""}
+        </td>
+        <td><span class="badge ${b.kategori==='Prestasi Siswa'?'badge-yellow':'badge-blue'}">${b.kategori}</span></td>
+        <td>${b.is_hot ? '<span class="badge badge-yellow">HOT</span>' : '-'}</td>
+        <td>${b.views || 0}</td>
+        <td>
+          <div class="flex" style="gap:6px;flex-wrap:wrap;">
+            <a href="berita.html?id=${encodeURIComponent(b.id)}" target="_blank" class="btn btn-outline btn-sm">Buka</a>
+            <button type="button" class="btn btn-yellow btn-sm" onclick="editBeritaHumas('${b.id}')">Edit</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="hapusBeritaHumas('${b.id}')">Hapus</button>
+          </div>
+        </td>
+      </tr>`).join("") || `<tr><td colspan="6" style="text-align:center;color:#64748b;">Belum ada berita yang diterbitkan.</td></tr>`;
+    }
+
+    function editBeritaHumas(id) {
+      const b = HM.list.find(x => x.id === id); if (!b) return;
+      document.getElementById("hmEditId").value = b.id;
+      document.getElementById("hmFormTitle").textContent = "Edit Berita: " + b.judul;
+      document.getElementById("hmJudul").value = b.judul || "";
+      document.getElementById("hmKategori").value = b.kategori || "Kegiatan Sekolah";
+      document.getElementById("hmSiswa").value = b.nama_siswa_prestasi || "";
+      document.getElementById("hmLomba").value = b.nama_lomba || "";
+      document.getElementById("hmTingkat").value = b.tingkat_prestasi || "";
+      document.getElementById("hmFotoUrl").value = b.foto_url || "";
+      document.getElementById("hmRingkasan").value = b.ringkasan || "";
+      document.getElementById("hmIsi").value = b.isi || "";
+      document.getElementById("hmIsHot").checked = !!b.is_hot;
+      togglePrestasiFieldsHumas();
+      previewFotoHumas();
+      switchTab("hm-tulis", document.querySelector(".sidebar .nav-item"));
+    }
+
+    async function hapusBeritaHumas(id) {
+      if (!confirm("Hapus berita ini secara permanen?")) return;
+      const { data, error } = await window.sb.rpc("hapus_berita", { p_id: id });
+      if (error || !data?.sukses) return alert(error?.message || data?.pesan);
+      await loadDaftarBeritaHumas();
+    }
+
+    document.getElementById("formAkunHumas").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const { data, error } = await window.sb.rpc("ubah_kredensial_sendiri", {
+        p_email_baru: document.getElementById("hmNewEmail").value.trim(),
+        p_password_baru: document.getElementById("hmNewPass").value
+      });
+      if (error || !data?.sukses) return alert(error?.message || data?.pesan || "Gagal memperbarui akun.");
+      alert(data.pesan);
+      document.getElementById("hmNewEmail").value = "";
+      document.getElementById("hmNewPass").value = "";
+    });
+
+    async function logoutHumas() { await window.sb.auth.signOut(); window.location.href = "index.html"; }
+
+    async function initHumas() {
+      const auth = await window.requireAuthRole(["humas", "superadmin"]);
+      if (!auth) return;
+      HM.profil = auth.profil;
+      HM.sekolah = auth.sekolah;
+      document.getElementById("hmSub").textContent = `${HM.profil.nama_lengkap} • ${HM.sekolah?.nama_sekolah || "Redaksi Global Kecamatan"}`;
+      document.getElementById("hmEmailNow").textContent = HM.profil.email || "-";
+      togglePrestasiFieldsHumas();
+      await loadDaftarBeritaHumas();
+      if (window.GDriveOAuth) await window.GDriveOAuth.init();
+    }
+    initHumas();
+  </script>
+</body>
+</html>
