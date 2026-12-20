@@ -4,66 +4,108 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Kebijakan Privasi (Privacy Policy) — SAPA SISWA</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.1" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#09090b" />
+  <link rel="stylesheet" href="assets/style.css?v=3.4" />
+  <style>
+    .legal-wrap { max-width: 920px; margin: 24px auto 40px; padding: 0 16px; }
+    .legal-hero {
+      background: linear-gradient(135deg, #09090b 0%, #18181b 70%, #27272a 100%);
+      color: #fff; border-radius: 18px; padding: 26px 24px; margin-bottom: 18px;
+      border-bottom: 4px solid #facc15; box-shadow: 0 10px 28px rgba(9,9,11,0.22);
+    }
+    .legal-hero h1 { color: #facc15; font-size: 24px; margin: 0 0 6px; }
+    .legal-hero p { color: #e4e4e7; font-size: 13.5px; margin: 0; line-height: 1.6; }
+    .legal-meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .legal-section { background: #fff; border-radius: 16px; padding: 22px 24px; margin-bottom: 14px; border: 1px solid #e2e8f0; box-shadow: 0 4px 14px rgba(15,23,42,0.04); }
+    .legal-section h2 { font-size: 16.5px; color: #09090b; border-left: 4px solid #facc15; padding-left: 10px; margin: 0 0 10px; }
+    .legal-section p, .legal-section li { font-size: 14px; color: #334155; line-height: 1.7; }
+    .legal-section ul, .legal-section ol { padding-left: 20px; margin: 6px 0 0; }
+    .legal-section li { margin-bottom: 6px; }
+    .oauth-highlight { background: #fefce8; border: 1.5px solid #facc15; border-radius: 12px; padding: 14px 16px; margin-top: 8px; }
+    .legal-nav { display: flex; gap: 8px; flex-wrap: wrap; }
+    @media print { .no-print { display: none !important; } body { background: #fff !important; } }
+  </style>
 </head>
 <body>
-  <header class="topbar">
+  <header class="topbar no-print">
     <div class="brand-wrap">
-      <div style="width:40px;height:40px;border-radius:10px;background:#facc15;color:#09090b;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:17px;">SS</div>
+      <div style="width:36px;height:36px;border-radius:10px;background:#facc15;color:#09090b;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:15px;">SS</div>
       <div>
         <div style="font-weight:800;font-size:15px;color:#facc15;">SAPA SISWA</div>
         <div style="font-size:11.5px;color:#e4e4e7;">Sistem Administrasi, Presensi &amp; Asesmen Siswa</div>
       </div>
     </div>
-    <a href="index.html" class="btn btn-yellow btn-sm">Kembali ke Beranda</a>
+    <div class="legal-nav">
+      <a href="terms.html" class="btn btn-outline btn-sm" style="color:#fef08a;border-color:rgba(250,204,21,0.5);">Syarat &amp; Ketentuan</a>
+      <button type="button" class="btn btn-outline btn-sm" style="color:#fff;border-color:rgba(255,255,255,0.3);" onclick="window.print()">Cetak</button>
+      <a href="index.html" class="btn btn-yellow btn-sm">&larr; Kembali ke Beranda</a>
+    </div>
   </header>
 
-  <main style="max-width:920px;margin:22px auto;padding:0 14px 40px;">
-    <div class="card" style="border-top:5px solid #facc15;">
-      <h1 style="font-size:22px;color:#09090b;margin-bottom:6px;">Kebijakan Privasi &amp; Penggunaan Data Google (Privacy Policy)</h1>
-      <p style="font-size:13px;color:#64748b;margin-bottom:16px;">Terakhir diperbarui: 18 Desember 2026 &bull; Berlaku untuk aplikasi web PWA &amp; Android <strong>SAPA SISWA (Sistem Administrasi, Presensi &amp; Asesmen Siswa)</strong>.</p>
-
-      <h2 style="font-size:16px;color:#09090b;margin:16px 0 6px;border-bottom:2px solid #facc15;padding-bottom:4px;">1. Identitas &amp; Tujuan Aplikasi</h2>
-      <p style="font-size:14px;color:#334155;margin-bottom:10px;">
-        <strong>SAPA SISWA</strong> adalah platform pendidikan digital untuk jenjang SD/MI dan SMP/MTs yang digunakan oleh sekolah/madrasah untuk mengelola presensi peserta didik, jurnal dan administrasi pembelajaran guru, layanan bimbingan konseling, laporan nilai kepada orang tua/wali murid, serta asesmen berbasis komputer (CBT) offline.
-      </p>
-
-      <h2 style="font-size:16px;color:#09090b;margin:16px 0 6px;border-bottom:2px solid #facc15;padding-bottom:4px;">2. Data yang Dikumpulkan &amp; Cara Penggunaannya</h2>
-      <ul style="margin:0 0 12px 20px;font-size:14px;color:#334155;">
-        <li><strong>Data Akun Pendidik &amp; Pengelola Sekolah:</strong> Nama lengkap, NIP, alamat email, peran jabatan, kelas/mata pelajaran yang diampu, serta kata sandi terenkripsi (PBKDF2-SHA256) untuk autentikasi internal sekolah.</li>
-        <li><strong>Data Akademik &amp; Presensi Peserta Didik:</strong> NISN, nama siswa, kelas/rombel, UID kartu RFID, riwayat kehadiran, nilai, dan hasil asesmen CBT yang dikelola oleh sekolah dan hanya dapat diakses oleh pihak berwenang (Admin Sekolah, Kepala Sekolah, Guru terkait, serta Orang Tua/Wali melalui NISN + PIN).</li>
-        <li><strong>Penyimpanan Offline (IndexedDB &amp; Cache PWA):</strong> Khusus untuk pelaksanaan CBT Offline, paket soal dan jawaban sementara disimpan secara lokal di perangkat siswa selama ujian berlangsung dan dikirim ke server sekolah setelah ujian selesai.</li>
-      </ul>
-
-      <h2 style="font-size:16px;color:#09090b;margin:16px 0 6px;border-bottom:2px solid #facc15;padding-bottom:4px;">3. Integrasi Google Drive OAuth (Google API Services User Data Policy)</h2>
-      <p style="font-size:14px;color:#334155;margin-bottom:8px;">
-        SAPA SISWA menyediakan fitur opsional <strong>Hubungkan Google Drive Pribadi Guru</strong> menggunakan Google Identity Services (OAuth 2.0) dengan cakupan izin terbatas (<em>non-sensitive scope</em>):
-      </p>
-      <div class="alert-box" style="margin-bottom:12px;">
-        <strong>Scope yang diminta:</strong> <code>https://www.googleapis.com/auth/drive.file</code><br>
-        SAPA SISWA <strong>HANYA</strong> dapat membuat, melihat, dan menghapus file/folder yang secara eksplisit dibuat oleh aplikasi SAPA SISWA sendiri (seperti arsip dokumen administrasi guru dan gambar soal CBT). SAPA SISWA <strong>tidak pernah membaca, mengakses, menyalin, atau mengubah</strong> file pribadi lain yang sudah ada di Google Drive Anda.
+  <main class="legal-wrap">
+    <section class="legal-hero">
+      <h1>Kebijakan Privasi (Privacy Policy)</h1>
+      <p>SAPA SISWA berkomitmen melindungi privasi dan keamanan data pribadi peserta didik, orang tua/wali, pendidik, dan tenaga kependidikan sesuai prinsip <strong>UU No. 27 Tahun 2022 tentang Pelindungan Data Pribadi (UU PDP)</strong> serta <strong>Google API Services User Data Policy</strong>.</p>
+      <div class="legal-meta">
+        <span class="badge badge-yellow">Versi Dokumen: 3.4</span>
+        <span class="badge badge-green">Zero Ads • Zero Data Selling</span>
+        <span class="badge badge-blue">Google Drive Limited Use Compliant</span>
       </div>
-      <p style="font-size:14px;color:#334155;margin-bottom:10px;">
-        <strong>Google Limited Use Disclosure (English Summary for Verification):</strong><br>
-        <em>SAPA SISWA's use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>, including the Limited Use requirements. We do not sell user data, do not use Google user data for advertising, and do not use Google Workspace APIs to develop, improve, or train generalized AI and/or ML models.</em>
-      </p>
+    </section>
 
-      <h2 style="font-size:16px;color:#09090b;margin:16px 0 6px;border-bottom:2px solid #facc15;padding-bottom:4px;">4. Keamanan, Penyimpanan &amp; Penghapusan Data</h2>
-      <ul style="margin:0 0 12px 20px;font-size:14px;color:#334155;">
-        <li>Seluruh lalu lintas data dienkripsi menggunakan protokol HTTPS/TLS pada infrastruktur Cloudflare.</li>
-        <li>Token akses Google Drive OAuth disimpan secara sementara hanya pada sesi browser guru (tidak disimpan di server kami) dan dapat diputuskan kapan saja melalui tombol <strong>Putuskan Drive Pribadi</strong> di halaman Pengaturan Guru atau melalui halaman <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">Keamanan Akun Google</a>.</li>
-        <li>Permintaan penghapusan data akun atau arsip sekolah dapat diajukan langsung kepada Admin Sekolah / Operator resmi lembaga Anda.</li>
+    <section class="legal-section">
+      <h2>1. Data yang Dikumpulkan &amp; Tujuannya</h2>
+      <p>Kami hanya mengumpulkan data yang benar-benar diperlukan untuk operasional administrasi, presensi, dan asesmen sekolah:</p>
+      <ul>
+        <li><strong>Data Akun Pendidik &amp; Pengelola:</strong> Nama lengkap, NIP, alamat email, kata sandi terenkripsi (PBKDF2-SHA256), peran tugas, serta penugasan kelas/mata pelajaran.</li>
+        <li><strong>Data Peserta Didik (diinput oleh Sekolah):</strong> NISN, NIPD, nama, rombel/kelas, biodata pokok sekolah, nomor UID kartu RFID (untuk absensi), dan PIN akses Portal Orang Tua/CBT.</li>
+        <li><strong>Data Akademik &amp; Kehadiran:</strong> Riwayat presensi, jurnal mengajar, nilai raport, ekstrakurikuler, catatan bimbingan/BK, jawaban &amp; skor ujian CBT, serta catatan pelanggaran mode offline saat ujian.</li>
+        <li><strong>Data Perangkat Lokal (Offline):</strong> Paket soal CBT dan progres jawaban sementara disimpan secara lokal di <code>IndexedDB</code> perangkat siswa agar ujian tetap berjalan lancar dalam Mode Pesawat, dan otomatis dibersihkan setelah terkirim ke server.</li>
       </ul>
+    </section>
 
-      <h2 style="font-size:16px;color:#09090b;margin:16px 0 6px;border-bottom:2px solid #facc15;padding-bottom:4px;">5. Kontak Pengelola</h2>
-      <p style="font-size:14px;color:#334155;margin:0;">
-        Jika Anda memiliki pertanyaan terkait kebijakan privasi ini atau penggunaan data pada SAPA SISWA, silakan hubungi pengelola sistem sekolah/madrasah Anda atau melalui email resmi administrator yang terdaftar di portal sekolah.
-      </p>
-    </div>
+    <section class="legal-section">
+      <h2>2. Transparansi Penggunaan Google Drive API (OAuth 2.0)</h2>
+      <p>Integrasi Google Drive bersifat <strong>opsional</strong> dan hanya aktif ketika Guru, Admin Sekolah, atau Super Admin secara sadar menekan tombol <em>Hubungkan Drive</em>.</p>
+      <div class="oauth-highlight">
+        <strong>Kepatuhan Google API Services User Data Policy (Limited Use):</strong>
+        <ul style="margin-top:6px;">
+          <li>SAPA SISWA hanya meminta izin minimal <code>https://www.googleapis.com/auth/drive.file</code>.</li>
+          <li>Aplikasi <strong>TIDAK</strong> dapat membaca, mengubah, atau menghapus file pribadi lain di Google Drive Anda yang tidak dibuat oleh SAPA SISWA.</li>
+          <li>Token akses OAuth hanya disimpan sementara di memori sesi browser (<code>sessionStorage</code>), tidak pernah disimpan permanen di server kami, dan langsung terhapus saat sesi berakhir atau Anda klik <em>Putuskan Drive</em>.</li>
+          <li>Data yang dikirim ke Google Drive semata-mata adalah dokumen arsip administrasi guru, gambar soal CBT, atau cadangan Excel milik pengguna sendiri, dan <strong>tidak pernah digunakan untuk melatih model AI</strong> maupun dibagikan ke pihak iklan.</li>
+        </ul>
+      </div>
+    </section>
+
+    <section class="legal-section">
+      <h2>3. Keamanan &amp; Penyimpanan Data</h2>
+      <ul>
+        <li>Seluruh komunikasi antara web/APK/perangkat RFID dan server dilindungi enkripsi <strong>HTTPS (TLS)</strong> melalui jaringan Cloudflare.</li>
+        <li>Kata sandi disimpan menggunakan algoritma hashing <strong>PBKDF2-SHA256 (100.000 iterasi + salt unik)</strong>; otorisasi sesi menggunakan token <strong>JWT HMAC-SHA256</strong> dengan isolasi hak akses per sekolah (<em>multi-tenant isolation</em>).</li>
+        <li>Aplikasi Android CBT hanya memerlukan izin <code>INTERNET</code> dan <code>ACCESS_NETWORK_STATE</code> untuk validasi mode offline anti-curang, serta mengaktifkan proteksi layar (<code>FLAG_SECURE</code>) khusus saat ujian berlangsung. Aplikasi <strong>tidak mengakses</strong> kamera, mikrofon, lokasi GPS, kontak, maupun galeri HP siswa.</li>
+      </ul>
+    </section>
+
+    <section class="legal-section">
+      <h2>4. Pembagian Data kepada Pihak Ketiga</h2>
+      <p>SAPA SISWA <strong>tidak menjual, menyewakan, atau memperdagangkan</strong> data pribadi kepada pihak mana pun. Data hanya diproses melalui penyedia infrastruktur teknis yang dibutuhkan agar aplikasi beroperasi (Cloudflare sebagai penyedia hosting &amp; database D1, Google Drive apabila pengguna mengaktifkan OAuth, serta Google Gemini API apabila guru mengisi API Key pribadi untuk generator perangkat ajar/soal).</p>
+    </section>
+
+    <section class="legal-section">
+      <h2>5. Hak Pengguna &amp; Penghapusan Data</h2>
+      <p>Satuan pendidikan, orang tua/wali, dan pendidik berhak meminta perbaikan data yang tidak akurat, mengunduh salinan data (ekspor Excel/PDF), mencabut izin Google Drive OAuth kapan saja melalui tombol <em>Hubungkan Drive</em> atau halaman <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener" style="color:#b45309;font-weight:700;">Keamanan Akun Google</a>, serta mengajukan penghapusan akun/data melalui Admin Sekolah atau Super Admin SAPA SISWA.</p>
+    </section>
   </main>
 
-  <footer style="text-align:center;padding:14px;color:#475569;font-size:12px;">
-    &copy; 2026 SAPA SISWA — Sistem Administrasi, Presensi &amp; Asesmen Siswa
+  <footer style="text-align:center;padding:18px;background:#09090b;color:#e4e4e7;font-size:12.5px;border-top:3px solid #facc15;" class="no-print">
+    <div>&copy; 2026 <strong style="color:#facc15;">SAPA SISWA</strong> — Sistem Administrasi, Presensi &amp; Asesmen Siswa</div>
+    <div style="margin-top:6px;">
+      <a href="index.html" style="color:#fef08a;text-decoration:none;margin:0 8px;">Beranda</a> &bull;
+      <a href="terms.html" style="color:#fef08a;text-decoration:none;margin:0 8px;">Syarat &amp; Ketentuan</a> &bull;
+      <a href="privacy.html" style="color:#facc15;font-weight:700;text-decoration:none;margin:0 8px;">Kebijakan Privasi</a>
+    </div>
   </footer>
 </body>
 </html>
