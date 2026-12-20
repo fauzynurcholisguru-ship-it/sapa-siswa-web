@@ -1,1 +1,0 @@
-ALTER TABLE sekolah ADD COLUMN daftar_rombel TEXT NOT NULL DEFAULT '';
