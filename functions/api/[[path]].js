@@ -160,8 +160,30 @@ function normalizeRecordForIndex(table, item) {
   if (table === "siswa") {
     if (out.nisn !== undefined && out.nisn !== null) out.nisn = String(out.nisn).trim().toUpperCase();
     if (out.nipd !== undefined && out.nipd !== null) out.nipd = String(out.nipd).trim().toUpperCase();
+    if (out.nik !== undefined && out.nik !== null) out.nik = String(out.nik).trim();
+    if (out.rt !== undefined && out.rt !== null) out.rt = String(out.rt).trim();
+    if (out.rw !== undefined && out.rw !== null) out.rw = String(out.rw).trim();
+    if (out.kode_pos !== undefined && out.kode_pos !== null) out.kode_pos = String(out.kode_pos).trim();
+    if (out.jk !== undefined && out.jk !== null) {
+      const j = String(out.jk).trim().toUpperCase();
+      out.jk = (j === "P" || j.startsWith("PEREMPUAN") || j === "W") ? "P" : "L";
+    }
+    if (out.status !== undefined && out.status !== null) {
+      const st = String(out.status).trim().toUpperCase();
+      out.status = ["AKTIF", "NONAKTIF", "LULUS", "PINDAH"].includes(st) ? st : "AKTIF";
+    }
+    if (out.tinggi_badan !== undefined) {
+      const rawT = String(out.tinggi_badan ?? "").trim().replace(",", ".").replace(/[^0-9.]/g, "");
+      const numT = rawT ? parseFloat(rawT) : NaN;
+      out.tinggi_badan = Number.isFinite(numT) ? numT : null;
+    }
+    if (out.berat_badan !== undefined) {
+      const rawB = String(out.berat_badan ?? "").trim().replace(",", ".").replace(/[^0-9.]/g, "");
+      const numB = rawB ? parseFloat(rawB) : NaN;
+      out.berat_badan = Number.isFinite(numB) ? numB : null;
+    }
     if (out.uid_rfid !== undefined) {
-      const u = String(out.uid_rfid || "").trim().toUpperCase();
+      const u = String(out.uid_rfid || "").replace(/[:\s-]/g, "").trim().toUpperCase();
       out.uid_rfid = u || null;
     }
     if (out.pin_ortu !== undefined) {
@@ -169,6 +191,7 @@ function normalizeRecordForIndex(table, item) {
       out.pin_ortu = p || "123456";
     }
     if (out.kelas !== undefined && out.kelas !== null) out.kelas = String(out.kelas).trim().toUpperCase();
+    if (out.fase !== undefined && out.fase !== null) out.fase = String(out.fase).replace(/^fase\s*/i, "").trim().toUpperCase();
   } else if (table === "profil_pengguna") {
     if (out.email !== undefined && out.email !== null) out.email = String(out.email).trim().toLowerCase();
     if (out.wali_kelas_rombel !== undefined && out.wali_kelas_rombel !== null) {
