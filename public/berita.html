@@ -7,10 +7,10 @@
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#ffffff" />
   <link rel="apple-touch-icon" href="assets/icon-192.png" />
-  <link rel="stylesheet" href="assets/style.css?v=3.8" />
-  <script src="assets/cf-client.js?v=3.8"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.9" />
+  <script src="assets/cf-client.js?v=3.9"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.8"></script>
+  <script src="assets/app-core.js?v=3.9"></script>
 </head>
 <body style="background:#f8fafc;">
   <header class="portal-header-white">
@@ -81,6 +81,20 @@
       <div id="beritaListGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(275px,1fr));gap:16px;"></div>
     </section>
   </main>
+
+
+  <!-- LIGHTBOX ZOOM GALERI FOTO BERITA -->
+  <div id="modalLightboxBerita" class="modal-backdrop hidden" style="background:rgba(9,9,11,0.92);z-index:200;" onclick="if(event.target===this) tutupLightboxBerita()">
+    <div style="position:relative;max-width:94vw;max-height:90vh;display:flex;flex-direction:column;align-items:center;gap:10px;">
+      <img id="lbBeritaImg" src="" alt="Zoom Foto Berita" style="max-width:92vw;max-height:76vh;object-fit:contain;border-radius:12px;border:2px solid #facc15;background:#09090b;" />
+      <div class="flex" style="gap:10px;align-items:center;">
+        <button type="button" id="btnLbPrev" class="btn btn-yellow btn-sm" onclick="geserLightboxBerita(-1)">&larr; Sebelumnya</button>
+        <span id="lbBeritaCounter" class="badge badge-yellow">1 / 1</span>
+        <button type="button" id="btnLbNext" class="btn btn-yellow btn-sm" onclick="geserLightboxBerita(1)">Berikutnya &rarr;</button>
+        <button type="button" class="btn btn-danger btn-sm" onclick="tutupLightboxBerita()">Tutup</button>
+      </div>
+    </div>
+  </div>
 
   <footer style="text-align:center;padding:18px;background:#09090b;color:#e4e4e7;font-size:12px;border-top:3px solid #facc15;">
     <div>&copy; 2026 <strong style="color:#facc15;">SAPA SISWA</strong> — Sistem Administrasi, Presensi &amp; Asesmen Siswa</div>
@@ -231,6 +245,11 @@
       applyViewerHeader(data);
 
       const list = data.list || [];
+      if (list.length && typeof window.markBeritaAsSeen === "function") {
+        const newestAt = list.reduce((mx, it) => (it.created_at && it.created_at > mx ? it.created_at : mx), list[0].created_at || "");
+        const sk = data.mode === "superadmin" ? "superadmin" : (data.mode === "warga_sekolah" ? (localStorage.getItem("sapa_berita_last_scope") || "publik") : "publik");
+        if (newestAt) window.markBeritaAsSeen(newestAt, sk);
+      }
       if (!list.length) {
         wrap.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:#64748b;">Belum ada berita yang sesuai filter.</div>`;
         return;
@@ -238,8 +257,10 @@
 
       wrap.innerHTML = list.map(b => {
         const isInternal = b.visibilitas === "internal";
-        const cover = b.foto_url
-          ? `<img src="${escHtml(b.foto_url)}" class="news-card-img" style="height:175px;" alt="${escHtml(b.judul)}" loading="lazy" />`
+        const fotos = window.getBeritaFotoList(b);
+        const fotoBadge = fotos.length > 1 ? `<span class="news-photo-count-badge">${fotos.length} Foto</span>` : "";
+        const cover = fotos.length
+          ? `<div class="news-card-media-wrap"><img src="${escHtml(fotos[0])}" class="news-card-img" style="height:175px;" alt="${escHtml(b.judul)}" loading="lazy" />${fotoBadge}</div>`
           : `<div class="news-card-placeholder" style="height:175px;"><strong style="font-size:15px;">${escHtml(b.kategori)}</strong><span style="font-size:12px;color:#e4e4e7;margin-top:4px;">${isInternal ? escHtml(b.nama_sekolah || "Internal Sekolah") : "Berita Global SAPA SISWA"}</span></div>`;
         const prestasiTag = b.nama_siswa_prestasi
           ? `<div class="prestasi-pill">&#9733; ${escHtml(b.nama_siswa_prestasi)}${b.tingkat_prestasi ? " • " + escHtml(b.tingkat_prestasi) : ""}</div>`
@@ -281,6 +302,11 @@
       }
       applyViewerHeader(data);
       const b = data.detail;
+      BR_LIGHTBOX_FOTOS = window.getBeritaFotoList(b);
+      if (b.created_at && typeof window.markBeritaAsSeen === "function") {
+        const sk = data.mode === "superadmin" ? "superadmin" : (data.mode === "warga_sekolah" ? (localStorage.getItem("sapa_berita_last_scope") || "publik") : "publik");
+        window.markBeritaAsSeen(b.created_at, sk);
+      }
       const isInternal = b.visibilitas === "internal";
       BR_STATE.defaultFontPx = Math.min(24, Math.max(13, Number(b.font_size) || 16));
 
@@ -307,7 +333,7 @@
            </div>`;
 
       card.innerHTML = `
-        ${b.foto_url ? `<img src="${escHtml(b.foto_url)}" alt="${escHtml(b.judul)}" style="width:100%;max-height:420px;object-fit:cover;display:block;background:#09090b;" />` : ""}
+        ${window.renderBeritaGalleryHtml(BR_LIGHTBOX_FOTOS, b.judul, "bukaLightboxBerita")}
         <div style="padding:22px;">
           <div class="flex" style="gap:6px;flex-wrap:wrap;margin-bottom:10px;">
             ${isInternal ? '<span class="badge badge-blue">Internal Sekolah</span>' : '<span class="badge badge-green">Berita Global</span>'}
@@ -324,6 +350,35 @@
           ${shareSection}
         </div>`;
       applyArticleTypography();
+    }
+
+
+    let BR_LIGHTBOX_FOTOS = [];
+    let BR_LIGHTBOX_IDX = 0;
+    function bukaLightboxBerita(idx) {
+      if (!BR_LIGHTBOX_FOTOS.length) return;
+      BR_LIGHTBOX_IDX = Math.max(0, Math.min(BR_LIGHTBOX_FOTOS.length - 1, Number(idx) || 0));
+      renderLightboxBerita();
+      document.getElementById("modalLightboxBerita").classList.remove("hidden");
+    }
+    function renderLightboxBerita() {
+      const img = document.getElementById("lbBeritaImg");
+      const cnt = document.getElementById("lbBeritaCounter");
+      const prev = document.getElementById("btnLbPrev");
+      const next = document.getElementById("btnLbNext");
+      if (img) img.src = BR_LIGHTBOX_FOTOS[BR_LIGHTBOX_IDX] || "";
+      if (cnt) cnt.textContent = `${BR_LIGHTBOX_IDX + 1} / ${BR_LIGHTBOX_FOTOS.length}`;
+      const multi = BR_LIGHTBOX_FOTOS.length > 1;
+      if (prev) prev.classList.toggle("hidden", !multi);
+      if (next) next.classList.toggle("hidden", !multi);
+    }
+    function geserLightboxBerita(step) {
+      if (BR_LIGHTBOX_FOTOS.length <= 1) return;
+      BR_LIGHTBOX_IDX = (BR_LIGHTBOX_IDX + step + BR_LIGHTBOX_FOTOS.length) % BR_LIGHTBOX_FOTOS.length;
+      renderLightboxBerita();
+    }
+    function tutupLightboxBerita() {
+      document.getElementById("modalLightboxBerita").classList.add("hidden");
     }
 
     function kembaliKeDaftarBerita() {

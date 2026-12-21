@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Panel Admin Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.8" />
-  <script src="assets/cf-client.js?v=3.8"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.9" />
+  <script src="assets/cf-client.js?v=3.9"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.8"></script>
+  <script src="assets/app-core.js?v=3.9"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -45,7 +45,7 @@
       <button class="nav-item" onclick="switchTab('adm-arsip', this)">Arsip &amp; Backup Tahunan</button>
       <button class="nav-item" onclick="switchTab('adm-pengaturan', this)">Pengaturan Akun</button>
           <div style="margin-top:14px;padding-top:10px;border-top:1px dashed #cbd5e1;display:flex;flex-direction:column;gap:4px;">
-        <a href="berita.html" target="_blank" style="font-size:12px;color:#09090b;text-decoration:none;padding:5px 10px;border-radius:8px;display:flex;align-items:center;gap:8px;font-weight:700;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/></svg> Berita Global &amp; Internal</a>
+        <a href="berita.html" target="_blank" style="font-size:12px;color:#09090b;text-decoration:none;padding:5px 10px;border-radius:8px;display:flex;align-items:center;gap:8px;font-weight:700;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/></svg> <span>Berita Global &amp; Internal</span><span class="news-unread-inline js-berita-balloon hidden">0</span></a>
         <a href="terms.html" target="_blank" style="font-size:12px;color:#475569;text-decoration:none;padding:5px 10px;border-radius:8px;display:flex;align-items:center;gap:8px;font-weight:600;">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
           Syarat &amp; Ketentuan
@@ -77,11 +77,52 @@
             <div class="form-group"><label>Tahun Ajaran</label><input id="skTa" class="input" placeholder="2026/2027" /></div>
             <div class="form-group"><label>Semester</label><select id="skSmt" class="input"><option>Ganjil</option><option>Genap</option></select></div>
             <div class="form-group"><label>Batas Jam Masuk</label><input id="skMasuk" type="time" class="input" /></div>
-            <div class="form-group">
-              <label>Logo Sekolah (Maks 5 MB — PNG Transparan / JPG Bulat)</label>
-              <div class="flex" style="gap:8px;align-items:center;flex-wrap:wrap;">
-                <input id="skLogoFile" type="file" accept="image/*" onchange="konversiLogoBase64(this)" />
-                <input id="skLogoUrl" class="input" placeholder="https://... atau otomatis terisi" />
+            <!-- PENGATURAN KOP SURAT RESMI (5 BARIS CUSTOM + 2 LOGO KIRI & KANAN) -->
+            <div class="form-group" style="grid-column:1/-1;background:#f8fafc;border:1.5px solid #18181b;border-radius:14px;padding:14px 16px;">
+              <div class="flex-between" style="margin-bottom:10px;gap:8px;flex-wrap:wrap;">
+                <div>
+                  <strong style="font-size:14px;color:#09090b;">Pengaturan Kop Surat Resmi (5 Baris + 2 Logo Kiri &amp; Kanan)</strong>
+                  <div style="font-size:12px;color:#64748b;">Logo kiri &amp; kanan otomatis menempel proporsional di samping tulisan kop baik pada cetak Portrait maupun Landscape.</div>
+                </div>
+                <button type="button" class="btn btn-outline btn-sm" onclick="isiKopOtomatisDariIdentitas()">Isi Otomatis dari Identitas</button>
+              </div>
+
+              <div class="grid-2" style="gap:12px;margin-bottom:12px;">
+                <div style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px;">
+                  <label style="font-size:12.5px;font-weight:800;color:#09090b;">Logo Kop Kiri (Utama / Pemda / Sekolah — Maks 5 MB)</label>
+                  <input id="skLogoFile" type="file" accept="image/*" class="input" style="padding:6px;margin-bottom:6px;" onchange="konversiLogoBase64(this)" />
+                  <div class="flex" style="gap:6px;">
+                    <input id="skLogoUrl" class="input" placeholder="https://... atau otomatis terisi" oninput="renderPreviewKopAdmin()" style="flex:1;" />
+                    <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('skLogoUrl').value='';renderPreviewKopAdmin();" title="Hapus Logo Kiri">&times;</button>
+                  </div>
+                </div>
+                <div style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:10px;">
+                  <label style="font-size:12.5px;font-weight:800;color:#09090b;">Logo Kop Kanan (Opsional — Sekolah / Tut Wuri — Maks 5 MB)</label>
+                  <input id="skLogoKananFile" type="file" accept="image/*" class="input" style="padding:6px;margin-bottom:6px;" onchange="konversiLogoKananBase64(this)" />
+                  <div class="flex" style="gap:6px;">
+                    <input id="skLogoKananUrl" class="input" placeholder="https://... atau otomatis terisi" oninput="renderPreviewKopAdmin()" style="flex:1;" />
+                    <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('skLogoKananUrl').value='';renderPreviewKopAdmin();" title="Hapus Logo Kanan">&times;</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid-2" style="gap:10px;">
+                <div class="form-group" style="margin:0;"><label>Baris 1 Kop (Contoh: PEMERINTAH KABUPATEN CIREBON)</label><input id="skKop1" class="input" placeholder="PEMERINTAH KABUPATEN CIREBON" oninput="renderPreviewKopAdmin()" /></div>
+                <div class="form-group" style="margin:0;"><label>Baris 2 Kop (Contoh: DINAS PENDIDIKAN)</label><input id="skKop2" class="input" placeholder="DINAS PENDIDIKAN" oninput="renderPreviewKopAdmin()" /></div>
+                <div class="form-group" style="margin:0;"><label>Baris 3 Kop — Nama Satuan Pendidikan (Tebal Besar)</label><input id="skKop3" class="input" placeholder="SD NEGERI 2 GREGED" oninput="renderPreviewKopAdmin()" /></div>
+                <div class="form-group" style="margin:0;"><label>Baris 4 Kop (Contoh: KECAMATAN GREGED)</label><input id="skKop4" class="input" placeholder="KECAMATAN GREGED" oninput="renderPreviewKopAdmin()" /></div>
+                <div class="form-group" style="grid-column:1/-1;margin:0;"><label>Baris 5 Kop (Alamat Lengkap / Kode Pos / Email)</label><input id="skKop5" class="input" placeholder="Jl. Raya Greged No. 1, Kec. Greged, Kab. Cirebon" oninput="renderPreviewKopAdmin()" /></div>
+              </div>
+
+              <div style="margin-top:12px;">
+                <div class="flex-between" style="margin-bottom:4px;">
+                  <span style="font-size:12px;font-weight:800;color:#475569;">PRATINJAU KOP SURAT (2 LOGO DEKAT TULISAN)</span>
+                  <div class="flex" style="gap:6px;">
+                    <button type="button" id="btnKopPrevPort" class="font-ctrl-btn active" onclick="setKopPreviewMode('portrait')">Portrait</button>
+                    <button type="button" id="btnKopPrevLand" class="font-ctrl-btn" onclick="setKopPreviewMode('landscape')">Landscape</button>
+                  </div>
+                </div>
+                <div id="kopPreviewSheet" class="kop-preview-sheet portrait"></div>
               </div>
             </div>
             <div class="form-group" style="grid-column:1/-1;background:#fefce8;border:1.5px solid #facc15;border-radius:12px;padding:12px 14px;">
@@ -498,13 +539,41 @@
                 </select>
               </div>
             </div>
-            <div class="grid-2" style="align-items:end;">
-              <div class="form-group"><label>URL Foto Sampul (Opsional)</label><input id="admBeritaFoto" class="input" placeholder="https://..." /></div>
-              <div class="form-group">
-                <label>Upload Foto ke Google Drive Saya (OAuth)</label>
-                <div class="flex" style="gap:8px;">
-                  <input type="file" id="admBeritaFile" class="input" accept="image/*" style="padding:7px;flex:1;" />
-                  <button type="button" id="btnUpFotoAdm" class="btn btn-yellow btn-sm drive-oauth-only" onclick="uploadFotoBeritaAdm()">Upload Drive</button>
+            <div style="margin-bottom:12px;">
+              <div class="flex-between" style="margin-bottom:6px;">
+                <label style="font-size:13px;font-weight:700;color:#09090b;margin:0;">Foto Berita (Bisa isi 1, 2, atau 3 Foto Sekaligus)</label>
+                <span class="badge badge-yellow" id="admFotoCountBadge">0 / 3 Foto</span>
+              </div>
+              <div class="foto-slot-grid">
+                <div class="foto-slot-card">
+                  <strong style="font-size:12px;color:#09090b;">Foto 1 (Sampul Utama)</strong>
+                  <img id="admFotoThumb1" class="foto-slot-thumb hidden" alt="Foto 1" />
+                  <input id="admBeritaFoto1" class="input" placeholder="URL Foto 1..." oninput="syncFotoSlotsAdm()" style="min-height:36px;font-size:12.5px;" />
+                  <div class="flex" style="gap:5px;">
+                    <input type="file" id="admBeritaFile1" class="input" accept="image/*" style="padding:5px;flex:1;min-height:34px;font-size:11.5px;" />
+                    <button type="button" id="btnUpFotoAdm1" class="btn btn-yellow btn-sm drive-oauth-only" onclick="uploadFotoBeritaAdm(1)">Upload</button>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="clearFotoSlotAdm(1)" title="Hapus">&times;</button>
+                  </div>
+                </div>
+                <div class="foto-slot-card">
+                  <strong style="font-size:12px;color:#09090b;">Foto 2 (Opsional)</strong>
+                  <img id="admFotoThumb2" class="foto-slot-thumb hidden" alt="Foto 2" />
+                  <input id="admBeritaFoto2" class="input" placeholder="URL Foto 2..." oninput="syncFotoSlotsAdm()" style="min-height:36px;font-size:12.5px;" />
+                  <div class="flex" style="gap:5px;">
+                    <input type="file" id="admBeritaFile2" class="input" accept="image/*" style="padding:5px;flex:1;min-height:34px;font-size:11.5px;" />
+                    <button type="button" id="btnUpFotoAdm2" class="btn btn-yellow btn-sm drive-oauth-only" onclick="uploadFotoBeritaAdm(2)">Upload</button>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="clearFotoSlotAdm(2)" title="Hapus">&times;</button>
+                  </div>
+                </div>
+                <div class="foto-slot-card">
+                  <strong style="font-size:12px;color:#09090b;">Foto 3 (Opsional)</strong>
+                  <img id="admFotoThumb3" class="foto-slot-thumb hidden" alt="Foto 3" />
+                  <input id="admBeritaFoto3" class="input" placeholder="URL Foto 3..." oninput="syncFotoSlotsAdm()" style="min-height:36px;font-size:12.5px;" />
+                  <div class="flex" style="gap:5px;">
+                    <input type="file" id="admBeritaFile3" class="input" accept="image/*" style="padding:5px;flex:1;min-height:34px;font-size:11.5px;" />
+                    <button type="button" id="btnUpFotoAdm3" class="btn btn-yellow btn-sm drive-oauth-only" onclick="uploadFotoBeritaAdm(3)">Upload</button>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="clearFotoSlotAdm(3)" title="Hapus">&times;</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -797,6 +866,15 @@
       document.getElementById("skNipKs").value = s.nip_kepala_sekolah || ""; document.getElementById("skTa").value = s.tahun_ajaran || "2026/2027";
       document.getElementById("skSmt").value = s.semester || "Ganjil"; document.getElementById("skMasuk").value = (s.jam_masuk_batas || "07:15").slice(0, 5);
       document.getElementById("skLogoUrl").value = s.logo_url || "";
+      if (document.getElementById("skLogoKananUrl")) document.getElementById("skLogoKananUrl").value = s.logo_kop_kanan_url || "";
+      const defB1 = s.kabupaten ? ("PEMERINTAH " + s.kabupaten.toUpperCase()) : "";
+      const defB4 = s.kecamatan ? (s.kecamatan.toUpperCase().startsWith("KECAMATAN") ? s.kecamatan.toUpperCase() : ("KECAMATAN " + s.kecamatan.toUpperCase())) : "";
+      if (document.getElementById("skKop1")) document.getElementById("skKop1").value = s.kop_baris1 || defB1;
+      if (document.getElementById("skKop2")) document.getElementById("skKop2").value = s.kop_baris2 || "DINAS PENDIDIKAN";
+      if (document.getElementById("skKop3")) document.getElementById("skKop3").value = s.kop_baris3 || (s.nama_sekolah || "").toUpperCase();
+      if (document.getElementById("skKop4")) document.getElementById("skKop4").value = s.kop_baris4 || defB4;
+      if (document.getElementById("skKop5")) document.getElementById("skKop5").value = s.kop_baris5 || s.alamat_sekolah || "";
+      renderPreviewKopAdmin();
       if (document.getElementById("skDaftarRombel")) {
         document.getElementById("skDaftarRombel").value = s.daftar_rombel || "";
         previewDaftarRombelSekolah();
@@ -808,7 +886,52 @@
       const file = input.files[0]; if (!file) return;
       try {
         document.getElementById("skLogoUrl").value = await window.processLogoFileToCircle(file, 5);
+        renderPreviewKopAdmin();
       } catch (err) { alert(err.message); input.value = ""; }
+    }
+    async function konversiLogoKananBase64(input) {
+      const file = input.files[0]; if (!file) return;
+      try {
+        document.getElementById("skLogoKananUrl").value = await window.processLogoFileToCircle(file, 5);
+        renderPreviewKopAdmin();
+      } catch (err) { alert(err.message); input.value = ""; }
+    }
+    function isiKopOtomatisDariIdentitas() {
+      const kab = (document.getElementById("skKab")?.value || "").trim();
+      const kec = (document.getElementById("skKec")?.value || "").trim();
+      const nama = (document.getElementById("skNama")?.value || "").trim();
+      const almt = (document.getElementById("skAlamat")?.value || "").trim();
+      document.getElementById("skKop1").value = kab ? ("PEMERINTAH " + kab.toUpperCase()) : "PEMERINTAH KABUPATEN CIREBON";
+      document.getElementById("skKop2").value = "DINAS PENDIDIKAN";
+      document.getElementById("skKop3").value = nama.toUpperCase();
+      document.getElementById("skKop4").value = kec ? (kec.toUpperCase().startsWith("KECAMATAN") ? kec.toUpperCase() : ("KECAMATAN " + kec.toUpperCase())) : "";
+      document.getElementById("skKop5").value = almt;
+      renderPreviewKopAdmin();
+    }
+    function setKopPreviewMode(mode) {
+      const sheet = document.getElementById("kopPreviewSheet");
+      if (!sheet) return;
+      sheet.classList.toggle("portrait", mode === "portrait");
+      sheet.classList.toggle("landscape", mode === "landscape");
+      document.getElementById("btnKopPrevPort")?.classList.toggle("active", mode === "portrait");
+      document.getElementById("btnKopPrevLand")?.classList.toggle("active", mode === "landscape");
+    }
+    function renderPreviewKopAdmin() {
+      const sheet = document.getElementById("kopPreviewSheet");
+      if (!sheet || typeof window.buildKopSuratHTML !== "function") return;
+      sheet.innerHTML = window.buildKopSuratHTML({
+        nama_sekolah: document.getElementById("skNama")?.value || ADM.sekolah?.nama_sekolah || "",
+        kabupaten: document.getElementById("skKab")?.value || "",
+        kecamatan: document.getElementById("skKec")?.value || "",
+        alamat_sekolah: document.getElementById("skAlamat")?.value || "",
+        logo_url: document.getElementById("skLogoUrl")?.value.trim() || "",
+        logo_kop_kanan_url: document.getElementById("skLogoKananUrl")?.value.trim() || "",
+        kop_baris1: document.getElementById("skKop1")?.value.trim() || "",
+        kop_baris2: document.getElementById("skKop2")?.value.trim() || "",
+        kop_baris3: document.getElementById("skKop3")?.value.trim() || "",
+        kop_baris4: document.getElementById("skKop4")?.value.trim() || "",
+        kop_baris5: document.getElementById("skKop5")?.value.trim() || ""
+      });
     }
     document.getElementById("formSekolah").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -823,6 +946,12 @@
         semester: document.getElementById("skSmt").value,
         jam_masuk_batas: document.getElementById("skMasuk").value,
         logo_url: document.getElementById("skLogoUrl").value.trim(),
+        logo_kop_kanan_url: (document.getElementById("skLogoKananUrl")?.value || "").trim(),
+        kop_baris1: (document.getElementById("skKop1")?.value || "").trim(),
+        kop_baris2: (document.getElementById("skKop2")?.value || "").trim(),
+        kop_baris3: (document.getElementById("skKop3")?.value || "").trim(),
+        kop_baris4: (document.getElementById("skKop4")?.value || "").trim(),
+        kop_baris5: (document.getElementById("skKop5")?.value || "").trim(),
         daftar_rombel: rombelNorm
       };
       const { error } = await window.sb.from("sekolah").update(payload).eq("id", ADM.sekolah.id);
@@ -1713,19 +1842,46 @@
       finally { btn.disabled = false; btn.textContent = "Buat Berita AI"; }
     }
 
+    function getFotoListAdm() {
+      return [1, 2, 3].map(n => (document.getElementById("admBeritaFoto" + n)?.value || "").trim()).filter(Boolean);
+    }
+    function syncFotoSlotsAdm() {
+      let cnt = 0;
+      [1, 2, 3].forEach(n => {
+        const u = (document.getElementById("admBeritaFoto" + n)?.value || "").trim();
+        const img = document.getElementById("admFotoThumb" + n);
+        if (u) { cnt++; if (img) { img.src = u; img.classList.remove("hidden"); } }
+        else if (img) { img.src = ""; img.classList.add("hidden"); }
+      });
+      const bdg = document.getElementById("admFotoCountBadge");
+      if (bdg) bdg.textContent = `${cnt} / 3 Foto`;
+    }
+    function clearFotoSlotAdm(n) {
+      const inp = document.getElementById("admBeritaFoto" + n);
+      if (inp) inp.value = "";
+      const f = document.getElementById("admBeritaFile" + n);
+      if (f) f.value = "";
+      syncFotoSlotsAdm();
+    }
     function resetFormBeritaAdm() {
       document.getElementById("admBeritaEditId").value = "";
       document.getElementById("admBeritaJudul").value = "";
       document.getElementById("admBeritaKat").value = "Kegiatan Sekolah";
-      document.getElementById("admBeritaFoto").value = "";
+      [1, 2, 3].forEach(n => clearFotoSlotAdm(n));
       document.getElementById("admBeritaIsi").value = "";
+      if (document.getElementById("admBeritaFont")) document.getElementById("admBeritaFont").value = "16";
     }
     function editBeritaAdm(id) {
       const b = ADM_BERITA_LIST.find(x => x.id === id); if (!b) return;
       document.getElementById("admBeritaEditId").value = b.id;
       document.getElementById("admBeritaJudul").value = b.judul || "";
       document.getElementById("admBeritaKat").value = b.kategori || "Kegiatan Sekolah";
-      document.getElementById("admBeritaFoto").value = b.foto_url || "";
+      const fotos = window.getBeritaFotoList(b);
+      [1, 2, 3].forEach((n, idx) => {
+        const el = document.getElementById("admBeritaFoto" + n);
+        if (el) el.value = fotos[idx] || "";
+      });
+      syncFotoSlotsAdm();
       document.getElementById("admBeritaIsi").value = b.isi || "";
       if (document.getElementById("admBeritaFont")) document.getElementById("admBeritaFont").value = String(b.font_size || 16);
     }
@@ -1735,11 +1891,11 @@
       if (error || !data?.sukses) return alert(error?.message || data?.pesan);
       await loadBeritaInternalAdm();
     }
-    async function uploadFotoBeritaAdm() {
-      const inp = document.getElementById("admBeritaFile");
-      const file = inp?.files?.[0]; if (!file) return alert("Pilih file gambar terlebih dahulu.");
-      const btn = document.getElementById("btnUpFotoAdm");
-      btn.disabled = true; btn.textContent = "Mengunggah...";
+    async function uploadFotoBeritaAdm(slotNum = 1) {
+      const inp = document.getElementById("admBeritaFile" + slotNum);
+      const file = inp?.files?.[0]; if (!file) return alert(`Pilih file gambar untuk Foto ${slotNum} terlebih dahulu.`);
+      const btn = document.getElementById("btnUpFotoAdm" + slotNum);
+      btn.disabled = true; btn.textContent = "Upload...";
       try {
         const b64 = await new Promise((res, rej) => {
           const r = new FileReader();
@@ -1757,23 +1913,26 @@
           };
           r.readAsDataURL(file);
         });
-        const up = await window.uploadFotoBeritaKeDrive({ sekolah: ADM.sekolah, base64DataUrl: b64, fileName: `internal_${Date.now()}.jpg` });
-        document.getElementById("admBeritaFoto").value = up.url;
+        const up = await window.uploadFotoBeritaKeDrive({ sekolah: ADM.sekolah, base64DataUrl: b64, fileName: `internal_${slotNum}_${Date.now()}.jpg` });
+        document.getElementById("admBeritaFoto" + slotNum).value = up.url;
         inp.value = "";
-        alert("Foto berhasil diunggah ke Google Drive Anda!");
+        syncFotoSlotsAdm();
+        alert(`Foto ${slotNum} berhasil diunggah ke Google Drive Anda!`);
       } catch (e) { alert("Gagal upload foto: " + e.message); }
-      finally { btn.textContent = "Upload Drive"; if (window.GDriveOAuth) window.GDriveOAuth.syncUi(); }
+      finally { btn.textContent = "Upload"; if (window.GDriveOAuth) window.GDriveOAuth.syncUi(); }
     }
     document.getElementById("formBeritaAdm")?.addEventListener("submit", async (e) => {
       e.preventDefault();
       const btn = document.getElementById("btnSaveBeritaAdm");
       btn.disabled = true; btn.textContent = "Menyimpan...";
       try {
+        const fotos = getFotoListAdm();
         const { data, error } = await window.sb.rpc("simpan_berita", {
           p_id: document.getElementById("admBeritaEditId").value || null,
           p_judul: document.getElementById("admBeritaJudul").value.trim(),
           p_kategori: document.getElementById("admBeritaKat").value,
-          p_foto_url: document.getElementById("admBeritaFoto").value.trim(),
+          p_foto_url: fotos[0] || "",
+          p_foto_urls: fotos,
           p_isi: document.getElementById("admBeritaIsi").value.trim(),
           p_font_size: Number(document.getElementById("admBeritaFont")?.value) || 16,
           p_visibilitas: "internal",

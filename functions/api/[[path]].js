@@ -15,7 +15,7 @@ const ALLOWED_TABLES = new Set([
 
 const JSON_COLS = new Set([
   "logo_sekolah_list", "target_roles", "kelas_list", "ringkasan",
-  "data_snapshot", "soal_json", "jawaban_json"
+  "data_snapshot", "soal_json", "jawaban_json", "foto_urls"
 ]);
 
 const BOOL_COLS = new Set([
@@ -262,6 +262,16 @@ function normRowOut(row, table) {
     if (BOOL_COLS.has(k) && (out[k] === 0 || out[k] === 1)) {
       out[k] = out[k] === 1;
     }
+  }
+  if (table === "berita") {
+    let arr = [];
+    if (Array.isArray(out.foto_urls)) arr = out.foto_urls.map(u => String(u || "").trim()).filter(Boolean);
+    else if (typeof out.foto_urls === "string" && out.foto_urls.trim().startsWith("[")) {
+      try { const parsed = JSON.parse(out.foto_urls); if (Array.isArray(parsed)) arr = parsed.map(u => String(u || "").trim()).filter(Boolean); } catch {}
+    }
+    if (!arr.length && out.foto_url && String(out.foto_url).trim()) arr = [String(out.foto_url).trim()];
+    out.foto_urls = arr.slice(0, 3);
+    if (!out.foto_url && out.foto_urls.length) out.foto_url = out.foto_urls[0];
   }
   return out;
 }
@@ -1215,9 +1225,7 @@ async function handleRpc(env, user, name, p) {
   if (name === "get_berita_beranda") {
     const limit = Math.min(8, Math.max(1, Number(p.p_limit) || 5));
     const rows = (await env.DB.prepare(`
-      SELECT b.id, b.sekolah_id, b.judul, b.ringkasan, b.kategori, b.foto_url,
-             b.nama_siswa_prestasi, b.nama_lomba, b.tingkat_prestasi, b.is_hot,
-             b.penulis_nama, b.created_at, 'Berita Global' AS nama_sekolah
+      SELECT b.*, 'Berita Global' AS nama_sekolah
       FROM berita b
       WHERE b.visibilitas = 'publik' AND b.sekolah_id IS NULL AND b.status = 'tayang'
       ORDER BY b.is_hot DESC, b.created_at DESC
@@ -1248,9 +1256,7 @@ async function handleRpc(env, user, name, p) {
     }
     const lim = Math.min(60, Math.max(1, Number(p.p_limit) || 24));
     const rows = (await env.DB.prepare(`
-      SELECT b.id, b.sekolah_id, b.judul, b.ringkasan, b.kategori, b.foto_url,
-             b.nama_siswa_prestasi, b.nama_lomba, b.tingkat_prestasi, b.visibilitas, b.is_hot,
-             b.penulis_nama, b.views, b.created_at, 'Berita Global' AS nama_sekolah
+      SELECT b.*, 'Berita Global' AS nama_sekolah
       FROM berita b
       WHERE ${where.join(" AND ")}
       ORDER BY b.is_hot DESC, b.created_at DESC
@@ -1347,9 +1353,7 @@ async function handleRpc(env, user, name, p) {
 
     const lim = Math.min(60, Math.max(1, Number(p.p_limit) || 30));
     const rows = (await env.DB.prepare(`
-      SELECT b.id, b.sekolah_id, b.judul, b.ringkasan, b.kategori, b.foto_url,
-             b.nama_siswa_prestasi, b.nama_lomba, b.tingkat_prestasi, b.visibilitas, b.is_hot,
-             b.penulis_nama, b.views, b.created_at, sk.nama_sekolah
+      SELECT b.*, sk.nama_sekolah
       FROM berita b
       LEFT JOIN sekolah sk ON sk.id = b.sekolah_id
       WHERE ${where.join(" AND ")}
@@ -1364,6 +1368,60 @@ async function handleRpc(env, user, name, p) {
         nama_sekolah: viewerNamaSekolah,
         nama_user: viewerNama,
         list: rows.map(r => normRowOut(r, "berita"))
+      },
+      error: null
+    };
+  }
+
+
+  // 5C. v3.9: METADATA NOTIFIKASI BERITA BARU (TITIK MERAH / BALON — SEBELUM & SESUDAH LOGIN)
+  if (name === "get_berita_notif_meta") {
+    let scopeKey = "publik";
+    let whereSql = "status = 'tayang' AND visibilitas = 'publik' AND sekolah_id IS NULL";
+    let binds = [];
+
+    if (user) {
+      if (user.role === "superadmin") {
+        scopeKey = "superadmin";
+        whereSql = "status = 'tayang'";
+      } else if (user.sekolah_id) {
+        scopeKey = "sek_" + user.sekolah_id;
+        whereSql = "status = 'tayang' AND ((visibilitas = 'publik' AND sekolah_id IS NULL) OR (sekolah_id = ? AND visibilitas = 'internal'))";
+        binds = [user.sekolah_id];
+      }
+    } else if (p.p_ortu_nisn && p.p_ortu_pin) {
+      const sw = await env.DB.prepare("SELECT sekolah_id FROM siswa WHERE nisn = ? AND pin_ortu = ? LIMIT 1")
+        .bind(String(p.p_ortu_nisn).trim(), String(p.p_ortu_pin).trim()).first();
+      if (sw && sw.sekolah_id) {
+        scopeKey = "sek_" + sw.sekolah_id;
+        whereSql = "status = 'tayang' AND ((visibilitas = 'publik' AND sekolah_id IS NULL) OR (sekolah_id = ? AND visibilitas = 'internal'))";
+        binds = [sw.sekolah_id];
+      }
+    }
+
+    const latestRow = await env.DB.prepare(`SELECT id, judul, created_at FROM berita WHERE ${whereSql} ORDER BY created_at DESC LIMIT 1`).bind(...binds).first();
+    const totalRow = await env.DB.prepare(`SELECT COUNT(*) AS cnt FROM berita WHERE ${whereSql}`).bind(...binds).first();
+    const totalCount = Number(totalRow?.cnt) || 0;
+
+    const lastSeen = String(p.p_last_seen || "").trim();
+    let unreadCount = 0;
+    if (totalCount > 0) {
+      if (!lastSeen) {
+        unreadCount = totalCount;
+      } else {
+        const uRow = await env.DB.prepare(`SELECT COUNT(*) AS cnt FROM berita WHERE ${whereSql} AND created_at > ?`).bind(...binds, lastSeen).first();
+        unreadCount = Number(uRow?.cnt) || 0;
+      }
+    }
+
+    return {
+      data: {
+        scope_key: scopeKey,
+        total_count: totalCount,
+        unread_count: unreadCount,
+        latest_at: latestRow?.created_at || "",
+        latest_id: latestRow?.id || "",
+        latest_judul: latestRow?.judul || ""
       },
       error: null
     };
@@ -1876,7 +1934,14 @@ async function handleRpc(env, user, name, p) {
 
     const kategori = String(p.p_kategori || "Kegiatan Sekolah").trim();
     const ringkasan = String(p.p_ringkasan || "").trim() || isi.replace(/\s+/g, " ").slice(0, 175);
-    const fotoUrl = String(p.p_foto_url || "").trim();
+    let fotoArr = [];
+    if (Array.isArray(p.p_foto_urls)) {
+      fotoArr = p.p_foto_urls.map(u => String(u || "").trim()).filter(Boolean).slice(0, 3);
+    }
+    const rawSingleFoto = String(p.p_foto_url || "").trim();
+    if (!fotoArr.length && rawSingleFoto) fotoArr = [rawSingleFoto];
+    const fotoUrl = fotoArr[0] || "";
+    const fotoUrlsJson = JSON.stringify(fotoArr);
     const namaSiswa = String(p.p_nama_siswa_prestasi || "").trim();
     const namaLomba = String(p.p_nama_lomba || "").trim();
     const tingkat = String(p.p_tingkat_prestasi || "").trim();
@@ -1908,13 +1973,13 @@ async function handleRpc(env, user, name, p) {
       }
       try {
         await env.DB.prepare(`
-          UPDATE berita SET judul = ?, ringkasan = ?, isi = ?, kategori = ?, foto_url = ?,
+          UPDATE berita SET judul = ?, ringkasan = ?, isi = ?, kategori = ?, foto_url = ?, foto_urls = ?,
             nama_siswa_prestasi = ?, nama_lomba = ?, tingkat_prestasi = ?,
             visibilitas = ?, is_hot = ?, status = ?, font_size = ?, updated_at = ?
           WHERE id = ?
-        `).bind(judul, ringkasan, isi, kategori, fotoUrl, namaSiswa, namaLomba, tingkat, visibilitas, isHot, statusVal, fontSize, nowIso, p.p_id).run();
+        `).bind(judul, ringkasan, isi, kategori, fotoUrl, fotoUrlsJson, namaSiswa, namaLomba, tingkat, visibilitas, isHot, statusVal, fontSize, nowIso, p.p_id).run();
       } catch (colErr) {
-        if (/no such column:\s*font_size/i.test(String(colErr?.message || colErr))) {
+        if (/no such column:\s*(font_size|foto_urls)/i.test(String(colErr?.message || colErr))) {
           await env.DB.prepare(`
             UPDATE berita SET judul = ?, ringkasan = ?, isi = ?, kategori = ?, foto_url = ?,
               nama_siswa_prestasi = ?, nama_lomba = ?, tingkat_prestasi = ?,
@@ -1929,15 +1994,15 @@ async function handleRpc(env, user, name, p) {
     const newId = crypto.randomUUID();
     try {
       await env.DB.prepare(`
-        INSERT INTO berita (id, sekolah_id, penulis_id, penulis_nama, penulis_role, judul, ringkasan, isi, kategori, foto_url, nama_siswa_prestasi, nama_lomba, tingkat_prestasi, visibilitas, is_hot, status, font_size, created_at, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO berita (id, sekolah_id, penulis_id, penulis_nama, penulis_role, judul, ringkasan, isi, kategori, foto_url, foto_urls, nama_siswa_prestasi, nama_lomba, tingkat_prestasi, visibilitas, is_hot, status, font_size, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).bind(
         newId, sekolahId, user.id, user.nama_lengkap || "Redaksi", user.role,
-        judul, ringkasan, isi, kategori, fotoUrl, namaSiswa, namaLomba, tingkat,
+        judul, ringkasan, isi, kategori, fotoUrl, fotoUrlsJson, namaSiswa, namaLomba, tingkat,
         visibilitas, isHot, statusVal, fontSize, nowIso, nowIso
       ).run();
     } catch (colErr) {
-      if (/no such column:\s*font_size/i.test(String(colErr?.message || colErr))) {
+      if (/no such column:\s*(font_size|foto_urls)/i.test(String(colErr?.message || colErr))) {
         await env.DB.prepare(`
           INSERT INTO berita (id, sekolah_id, penulis_id, penulis_nama, penulis_role, judul, ringkasan, isi, kategori, foto_url, nama_siswa_prestasi, nama_lomba, tingkat_prestasi, visibilitas, is_hot, status, created_at, updated_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)

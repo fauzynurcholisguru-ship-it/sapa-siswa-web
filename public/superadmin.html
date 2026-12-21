@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Dashboard Super Admin Pusat</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.8" />
-  <script src="assets/cf-client.js?v=3.8"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.9" />
+  <script src="assets/cf-client.js?v=3.9"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.8"></script>
+  <script src="assets/app-core.js?v=3.9"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -36,7 +36,7 @@
       <button class="nav-item" onclick="switchTab('sa-sekolah', this)">Kelola Sekolah (NPSN &amp; Nama)</button>
       <button class="nav-item" onclick="switchTab('sa-admin', this)">Kelola Akun Admin Sekolah</button>
       <button class="nav-item" onclick="switchTab('sa-pengawas', this); loadPengawasSa();">Kelola Pengawas Kecamatan</button>
-      <button class="nav-item" onclick="switchTab('sa-berita', this); loadBeritaSa();">Portal Berita &amp; Akun Humas</button>
+      <button class="nav-item" onclick="switchTab('sa-berita', this); loadBeritaSa();"><span>Portal Berita &amp; Akun Humas</span><span class="news-unread-inline js-berita-balloon hidden">0</span></button>
       <button class="nav-item" onclick="switchTab('sa-guru', this); loadGuruPerSekolahSa();">Kelola Guru Per Sekolah</button>
       <button class="nav-item" onclick="switchTab('sa-nfc', this); loadNfcSiswaSuperAdmin();">Daftar Kartu NFC Siswa</button>
       <button class="nav-item" onclick="switchTab('sa-atp', this)">Master Materi Global (Bab &amp; Topik)</button>
@@ -264,7 +264,35 @@
               <div class="form-group"><label>Tingkat</label>
                 <select id="saBeritaTingkat" class="input"><option value="">-</option><option>Kecamatan</option><option>Kabupaten / Kota</option><option>Provinsi</option><option>Nasional</option></select>
               </div>
-              <div class="form-group" style="grid-column:span 2;"><label>URL Foto Sampul (Opsional)</label><input id="saBeritaFoto" class="input" placeholder="https://..." /></div>
+              <div class="form-group" style="grid-column:1/-1;">
+                <label>Foto Berita (Bisa 1, 2, atau 3 Foto Sekaligus — URL atau Upload Drive)</label>
+                <div class="foto-slot-grid">
+                  <div class="foto-slot-card">
+                    <strong style="font-size:12px;">Foto 1 (Utama)</strong>
+                    <input id="saBeritaFoto1" class="input" placeholder="URL Foto 1..." style="min-height:36px;font-size:12.5px;" />
+                    <div class="flex" style="gap:5px;">
+                      <input type="file" id="saBeritaFile1" class="input" accept="image/*" style="padding:5px;flex:1;min-height:34px;font-size:11.5px;" />
+                      <button type="button" id="btnUpFotoSa1" class="btn btn-yellow btn-sm drive-oauth-only" onclick="uploadFotoBeritaSa(1)">Upload</button>
+                    </div>
+                  </div>
+                  <div class="foto-slot-card">
+                    <strong style="font-size:12px;">Foto 2 (Opsional)</strong>
+                    <input id="saBeritaFoto2" class="input" placeholder="URL Foto 2..." style="min-height:36px;font-size:12.5px;" />
+                    <div class="flex" style="gap:5px;">
+                      <input type="file" id="saBeritaFile2" class="input" accept="image/*" style="padding:5px;flex:1;min-height:34px;font-size:11.5px;" />
+                      <button type="button" id="btnUpFotoSa2" class="btn btn-yellow btn-sm drive-oauth-only" onclick="uploadFotoBeritaSa(2)">Upload</button>
+                    </div>
+                  </div>
+                  <div class="foto-slot-card">
+                    <strong style="font-size:12px;">Foto 3 (Opsional)</strong>
+                    <input id="saBeritaFoto3" class="input" placeholder="URL Foto 3..." style="min-height:36px;font-size:12.5px;" />
+                    <div class="flex" style="gap:5px;">
+                      <input type="file" id="saBeritaFile3" class="input" accept="image/*" style="padding:5px;flex:1;min-height:34px;font-size:11.5px;" />
+                      <button type="button" id="btnUpFotoSa3" class="btn btn-yellow btn-sm drive-oauth-only" onclick="uploadFotoBeritaSa(3)">Upload</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
               <div class="form-group"><label>Tandai Berita Hot?</label>
                 <select id="saBeritaHot" class="input"><option value="1" selected>Ya (Tampil di Beranda)</option><option value="0">Normal</option></select>
               </div>
@@ -2214,9 +2242,39 @@
       finally { btn.disabled = false; btn.textContent = "Buat Berita AI"; }
     }
 
+    async function uploadFotoBeritaSa(slotNum = 1) {
+      const inp = document.getElementById("saBeritaFile" + slotNum);
+      const file = inp?.files?.[0]; if (!file) return alert(`Pilih file gambar Foto ${slotNum} terlebih dahulu.`);
+      const btn = document.getElementById("btnUpFotoSa" + slotNum);
+      btn.disabled = true; btn.textContent = "Upload...";
+      try {
+        const b64 = await new Promise((res, rej) => {
+          const r = new FileReader();
+          r.onload = (ev) => {
+            const im = new Image();
+            im.onload = () => {
+              const s = im.width > 1080 ? (1080 / im.width) : 1;
+              const c = document.createElement("canvas");
+              c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
+              c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+              res(c.toDataURL("image/jpeg", 0.8));
+            };
+            im.onerror = () => rej(new Error("Gambar tidak valid."));
+            im.src = ev.target.result;
+          };
+          r.readAsDataURL(file);
+        });
+        const up = await window.uploadFotoBeritaKeDrive({ sekolah: null, base64DataUrl: b64, fileName: `global_${slotNum}_${Date.now()}.jpg` });
+        document.getElementById("saBeritaFoto" + slotNum).value = up.url;
+        inp.value = "";
+        alert(`Foto ${slotNum} berhasil diunggah ke Google Drive!`);
+      } catch (e) { alert("Gagal upload: " + e.message); }
+      finally { btn.textContent = "Upload"; if (window.GDriveOAuth) window.GDriveOAuth.syncUi(); }
+    }
+
     function resetFormBeritaSa() {
       document.getElementById("saBeritaEditId").value = "";
-      ["saBeritaJudul","saBeritaSiswa","saBeritaLomba","saBeritaFoto","saBeritaIsi"].forEach(id => document.getElementById(id).value = "");
+      ["saBeritaJudul","saBeritaSiswa","saBeritaLomba","saBeritaFoto1","saBeritaFoto2","saBeritaFoto3","saBeritaIsi"].forEach(id => document.getElementById(id).value = "");
     }
     document.getElementById("formBeritaSa")?.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -2227,7 +2285,8 @@
         p_nama_siswa_prestasi: document.getElementById("saBeritaSiswa").value.trim(),
         p_nama_lomba: document.getElementById("saBeritaLomba").value.trim(),
         p_tingkat_prestasi: document.getElementById("saBeritaTingkat").value,
-        p_foto_url: document.getElementById("saBeritaFoto").value.trim(),
+        p_foto_url: [1,2,3].map(n => (document.getElementById("saBeritaFoto"+n)?.value||"").trim()).filter(Boolean)[0] || "",
+        p_foto_urls: [1,2,3].map(n => (document.getElementById("saBeritaFoto"+n)?.value||"").trim()).filter(Boolean),
         p_isi: document.getElementById("saBeritaIsi").value.trim(),
         p_visibilitas: "publik",
         p_font_size: Number(document.getElementById("saBeritaFont")?.value) || 16,

@@ -7,10 +7,10 @@
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#ffffff" />
   <link rel="apple-touch-icon" href="assets/icon-192.png" />
-  <link rel="stylesheet" href="assets/style.css?v=3.8" />
-  <script src="assets/cf-client.js?v=3.8"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.9" />
+  <script src="assets/cf-client.js?v=3.9"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.8"></script>
+  <script src="assets/app-core.js?v=3.9"></script>
 </head>
 <body class="portal-page">
   <header class="portal-header-white">
@@ -22,9 +22,10 @@
       </div>
     </div>
     <div class="flex" style="gap:8px;align-items:center;flex-wrap:wrap;">
-      <a href="berita.html" class="btn btn-yellow btn-sm" style="display:inline-flex;align-items:center;gap:6px;">
+      <a href="berita.html" class="btn btn-yellow btn-sm news-notif-anchor" style="display:inline-flex;align-items:center;gap:6px;">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>
         Berita &amp; Prestasi
+        <span class="news-unread-balloon js-berita-balloon hidden">0</span>
       </a>
       <span class="badge" style="background:#09090b;color:#facc15;font-weight:800;">SD/MI &amp; SMP/MTs</span>
     </div>
@@ -124,7 +125,7 @@
           <div style="font-size:11.5px;font-weight:800;color:#facc15;letter-spacing:.6px;text-transform:uppercase;">&#9733; KABAR &amp; PRESTASI TERKINI</div>
           <h2 style="font-size:18px;font-weight:900;color:#ffffff;margin:2px 0 0;">Berita Global &amp; Prestasi Terkini</h2>
         </div>
-        <a href="berita.html" class="btn btn-yellow btn-sm">Lihat Semua Berita &rarr;</a>
+        <a href="berita.html" class="btn btn-yellow btn-sm news-notif-anchor">Lihat Semua Berita &rarr;<span class="news-unread-balloon js-berita-balloon hidden">0</span></a>
       </div>
       <div id="hotNewsStrip" class="hot-news-strip"></div>
     </section>
@@ -275,9 +276,11 @@
         const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
         const wrap = document.getElementById("hotNewsStrip");
         wrap.innerHTML = list.map(b => {
-          const cover = b.foto_url
-            ? `<img src="${esc(b.foto_url)}" class="news-card-img" alt="${esc(b.judul)}" loading="lazy" />`
-            : `<div class="news-card-placeholder"><strong style="font-size:13.5px;">${esc(b.kategori)}</strong><span style="font-size:11px;color:#e4e4e7;margin-top:4px;">${esc(b.nama_sekolah || "SAPA SISWA")}</span></div>`;
+          const fotos = window.getBeritaFotoList(b);
+          const fotoBadge = fotos.length > 1 ? `<span class="news-photo-count-badge">${fotos.length} Foto</span>` : "";
+          const cover = fotos.length
+            ? `<div class="news-card-media-wrap"><img src="${esc(fotos[0])}" class="news-card-img" alt="${esc(b.judul)}" loading="lazy" />${fotoBadge}</div>`
+            : `<div class="news-card-placeholder"><strong style="font-size:13.5px;">${esc(b.kategori)}</strong><span style="font-size:11px;color:#e4e4e7;margin-top:4px;">Berita Global</span></div>`;
           const pPill = b.nama_siswa_prestasi
             ? `<div class="prestasi-pill">&#9733; ${esc(b.nama_siswa_prestasi)}${b.tingkat_prestasi ? " • " + esc(b.tingkat_prestasi) : ""}</div>`
             : "";

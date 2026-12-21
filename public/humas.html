@@ -6,10 +6,10 @@
   <title>Redaksi Berita Global — SAPA SISWA</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#09090b" />
-  <link rel="stylesheet" href="assets/style.css?v=3.8" />
-  <script src="assets/cf-client.js?v=3.8"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.9" />
+  <script src="assets/cf-client.js?v=3.9"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.8"></script>
+  <script src="assets/app-core.js?v=3.9"></script>
 </head>
 <body>
   <header class="topbar">
@@ -115,30 +115,51 @@
               </div>
             </div>
 
-            <div class="grid-3" style="align-items:end;">
-              <div class="form-group">
-                <label>URL Foto Sampul (Opsional)</label>
-                <input id="hmFotoUrl" class="input" placeholder="https://..." oninput="previewFotoHumas()" />
-              </div>
-              <div class="form-group">
-                <label>Upload Foto ke Google Drive (OAuth)</label>
-                <div class="flex" style="gap:6px;">
-                  <input type="file" id="hmFotoFile" class="input" accept="image/*" style="padding:7px;flex:1;" />
-                  <button type="button" id="btnUpFotoHumas" class="btn btn-yellow btn-sm drive-oauth-only" onclick="uploadFotoSampulHumas()">Upload</button>
+            <div style="margin-bottom:12px;">
+              <div class="flex-between" style="margin-bottom:6px;gap:8px;flex-wrap:wrap;">
+                <label style="font-size:13px;font-weight:800;color:#09090b;margin:0;">Galeri Foto Berita (Atur 1, 2, atau 3 Foto Sekaligus)</label>
+                <div class="flex" style="gap:6px;align-items:center;">
+                  <span class="badge badge-yellow" id="hmFotoCountBadge">0 / 3 Foto</span>
+                  <select id="hmFontSize" class="input" onchange="updateLivePreviewHumas()" style="width:auto;min-height:34px;padding:4px 8px;font-size:12.5px;">
+                    <option value="14">Font Kecil (14px)</option>
+                    <option value="16" selected>Font Normal (16px)</option>
+                    <option value="18">Font Sedang (18px)</option>
+                    <option value="20">Font Besar (20px)</option>
+                  </select>
                 </div>
               </div>
-              <div class="form-group">
-                <label>Ukuran Font Standar Artikel (Rapi)</label>
-                <select id="hmFontSize" class="input" onchange="updateLivePreviewHumas()">
-                  <option value="14">Kecil — 14px (Padat)</option>
-                  <option value="16" selected>Normal — 16px (Rekomendasi)</option>
-                  <option value="18">Sedang — 18px (Nyaman Baca)</option>
-                  <option value="20">Besar — 20px (Lega / Presentasi)</option>
-                </select>
+              <div class="foto-slot-grid">
+                <div class="foto-slot-card">
+                  <strong style="font-size:12px;color:#09090b;">Foto 1 (Sampul Utama)</strong>
+                  <img id="hmFotoThumb1" class="foto-slot-thumb hidden" alt="Foto 1" />
+                  <input id="hmFotoUrl1" class="input" placeholder="URL Foto 1..." oninput="syncFotoSlotsHumas()" style="min-height:36px;font-size:12.5px;" />
+                  <div class="flex" style="gap:5px;">
+                    <input type="file" id="hmFotoFile1" class="input" accept="image/*" style="padding:5px;flex:1;min-height:34px;font-size:11.5px;" />
+                    <button type="button" id="btnUpFotoHumas1" class="btn btn-yellow btn-sm drive-oauth-only" onclick="uploadFotoSampulHumas(1)">Upload</button>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="clearFotoSlotHumas(1)" title="Hapus">&times;</button>
+                  </div>
+                </div>
+                <div class="foto-slot-card">
+                  <strong style="font-size:12px;color:#09090b;">Foto 2 (Opsional)</strong>
+                  <img id="hmFotoThumb2" class="foto-slot-thumb hidden" alt="Foto 2" />
+                  <input id="hmFotoUrl2" class="input" placeholder="URL Foto 2..." oninput="syncFotoSlotsHumas()" style="min-height:36px;font-size:12.5px;" />
+                  <div class="flex" style="gap:5px;">
+                    <input type="file" id="hmFotoFile2" class="input" accept="image/*" style="padding:5px;flex:1;min-height:34px;font-size:11.5px;" />
+                    <button type="button" id="btnUpFotoHumas2" class="btn btn-yellow btn-sm drive-oauth-only" onclick="uploadFotoSampulHumas(2)">Upload</button>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="clearFotoSlotHumas(2)" title="Hapus">&times;</button>
+                  </div>
+                </div>
+                <div class="foto-slot-card">
+                  <strong style="font-size:12px;color:#09090b;">Foto 3 (Opsional)</strong>
+                  <img id="hmFotoThumb3" class="foto-slot-thumb hidden" alt="Foto 3" />
+                  <input id="hmFotoUrl3" class="input" placeholder="URL Foto 3..." oninput="syncFotoSlotsHumas()" style="min-height:36px;font-size:12.5px;" />
+                  <div class="flex" style="gap:5px;">
+                    <input type="file" id="hmFotoFile3" class="input" accept="image/*" style="padding:5px;flex:1;min-height:34px;font-size:11.5px;" />
+                    <button type="button" id="btnUpFotoHumas3" class="btn btn-yellow btn-sm drive-oauth-only" onclick="uploadFotoSampulHumas(3)">Upload</button>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="clearFotoSlotHumas(3)" title="Hapus">&times;</button>
+                  </div>
+                </div>
               </div>
-            </div>
-            <div id="hmFotoPreviewWrap" class="hidden" style="margin-bottom:12px;">
-              <img id="hmFotoPreview" src="" alt="Preview" style="max-height:180px;border-radius:12px;border:2px solid #facc15;" />
             </div>
 
             <div class="form-group">
@@ -159,6 +180,7 @@
                 <strong style="font-size:12px;color:#854d0e;">PRATINJAU TAMPILAN ARTIKEL</strong>
                 <span id="hmPrevFontLbl" class="badge badge-yellow">16px</span>
               </div>
+              <div id="hmPrevGallery" style="margin-bottom:10px;"></div>
               <h3 id="hmPrevJudul" style="margin:0 0 10px;color:#09090b;"></h3>
               <div id="hmPrevIsi" class="news-article-body" style="text-align:justify;"></div>
             </div>
@@ -234,12 +256,25 @@
       document.getElementById("boxPrestasiHumas").classList.toggle("hidden", !isP);
     }
 
-    function previewFotoHumas() {
-      const url = document.getElementById("hmFotoUrl").value.trim();
-      const wrap = document.getElementById("hmFotoPreviewWrap");
-      const img = document.getElementById("hmFotoPreview");
-      if (url) { img.src = url; wrap.classList.remove("hidden"); }
-      else { wrap.classList.add("hidden"); }
+    function getFotoListHumas() {
+      return [1, 2, 3].map(n => (document.getElementById("hmFotoUrl" + n)?.value || "").trim()).filter(Boolean);
+    }
+    function syncFotoSlotsHumas() {
+      let cnt = 0;
+      [1, 2, 3].forEach(n => {
+        const u = (document.getElementById("hmFotoUrl" + n)?.value || "").trim();
+        const img = document.getElementById("hmFotoThumb" + n);
+        if (u) { cnt++; if (img) { img.src = u; img.classList.remove("hidden"); } }
+        else if (img) { img.src = ""; img.classList.add("hidden"); }
+      });
+      const bdg = document.getElementById("hmFotoCountBadge");
+      if (bdg) bdg.textContent = `${cnt} / 3 Foto`;
+      updateLivePreviewHumas();
+    }
+    function clearFotoSlotHumas(n) {
+      const inp = document.getElementById("hmFotoUrl" + n); if (inp) inp.value = "";
+      const f = document.getElementById("hmFotoFile" + n); if (f) f.value = "";
+      syncFotoSlotsHumas();
     }
 
     function togglePreviewPanelHumas() {
@@ -254,6 +289,7 @@
       const fs = Number(document.getElementById("hmFontSize")?.value) || 16;
       const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
       document.getElementById("hmPrevFontLbl").textContent = fs + "px";
+      const gPrev = document.getElementById("hmPrevGallery"); if (gPrev) gPrev.innerHTML = window.renderBeritaGalleryHtml(getFotoListHumas(), "Pratinjau");
       document.getElementById("hmPrevJudul").textContent = document.getElementById("hmJudul").value.trim() || "(Judul berita belum diisi)";
       const isi = document.getElementById("hmIsi").value.trim();
       const prevEl = document.getElementById("hmPrevIsi");
@@ -329,19 +365,19 @@
       });
     }
 
-    async function uploadFotoSampulHumas() {
-      const inp = document.getElementById("hmFotoFile");
+    async function uploadFotoSampulHumas(slotNum = 1) {
+      const inp = document.getElementById("hmFotoFile" + slotNum);
       const file = inp?.files?.[0];
-      if (!file) return alert("Pilih file foto terlebih dahulu.");
-      const btn = document.getElementById("btnUpFotoHumas");
-      btn.disabled = true; btn.textContent = "Mengunggah...";
+      if (!file) return alert(`Pilih file foto untuk Slot ${slotNum} terlebih dahulu.`);
+      const btn = document.getElementById("btnUpFotoHumas" + slotNum);
+      btn.disabled = true; btn.textContent = "Upload...";
       try {
         const b64 = await compressCoverImg(file);
-        const up = await window.uploadFotoBeritaKeDrive({ sekolah: null, base64DataUrl: b64, fileName: `berita_${Date.now()}.jpg` });
-        document.getElementById("hmFotoUrl").value = up.url;
-        previewFotoHumas();
+        const up = await window.uploadFotoBeritaKeDrive({ sekolah: null, base64DataUrl: b64, fileName: `berita_${slotNum}_${Date.now()}.jpg` });
+        document.getElementById("hmFotoUrl" + slotNum).value = up.url;
         inp.value = "";
-        alert("Foto sampul berhasil diunggah ke Google Drive Anda!");
+        syncFotoSlotsHumas();
+        alert(`Foto ${slotNum} berhasil diunggah ke Google Drive Anda!`);
       } catch (e) {
         alert("Gagal upload foto: " + e.message);
       } finally {
@@ -359,14 +395,14 @@
       document.getElementById("hmSiswa").value = "";
       document.getElementById("hmLomba").value = "";
       document.getElementById("hmTingkat").value = "";
-      document.getElementById("hmFotoUrl").value = "";
+      [1, 2, 3].forEach(n => clearFotoSlotHumas(n));
       document.getElementById("hmRingkasan").value = "";
       document.getElementById("hmIsi").value = "";
       document.getElementById("hmFontSize").value = "16";
       document.getElementById("hmIsHot").checked = true;
       document.getElementById("hmLivePreviewBox").classList.add("hidden");
       togglePrestasiFieldsHumas();
-      previewFotoHumas();
+      syncFotoSlotsHumas();
     }
 
     document.getElementById("formBeritaHumas").addEventListener("submit", async (e) => {
@@ -381,7 +417,8 @@
           p_nama_siswa_prestasi: document.getElementById("hmSiswa").value.trim(),
           p_nama_lomba: document.getElementById("hmLomba").value.trim(),
           p_tingkat_prestasi: document.getElementById("hmTingkat").value,
-          p_foto_url: document.getElementById("hmFotoUrl").value.trim(),
+          p_foto_url: getFotoListHumas()[0] || "",
+          p_foto_urls: getFotoListHumas(),
           p_ringkasan: document.getElementById("hmRingkasan").value.trim(),
           p_isi: document.getElementById("hmIsi").value.trim(),
           p_font_size: Number(document.getElementById("hmFontSize").value) || 16,
@@ -431,13 +468,13 @@
       document.getElementById("hmSiswa").value = b.nama_siswa_prestasi || "";
       document.getElementById("hmLomba").value = b.nama_lomba || "";
       document.getElementById("hmTingkat").value = b.tingkat_prestasi || "";
-      document.getElementById("hmFotoUrl").value = b.foto_url || "";
+      const fList = window.getBeritaFotoList(b); [1,2,3].forEach((n,i)=>{ const el=document.getElementById("hmFotoUrl"+n); if(el) el.value = fList[i] || ""; });
       document.getElementById("hmRingkasan").value = b.ringkasan || "";
       document.getElementById("hmIsi").value = b.isi || "";
       document.getElementById("hmFontSize").value = String(b.font_size || 16);
       document.getElementById("hmIsHot").checked = !!b.is_hot;
       togglePrestasiFieldsHumas();
-      previewFotoHumas();
+      syncFotoSlotsHumas();
       switchTab("hm-tulis", document.querySelector(".sidebar .nav-item"));
     }
 

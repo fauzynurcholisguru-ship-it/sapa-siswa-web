@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Portal Orang Tua</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.8" />
-  <script src="assets/cf-client.js?v=3.8"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.9" />
+  <script src="assets/cf-client.js?v=3.9"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.8"></script>
+  <script src="assets/app-core.js?v=3.9"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -132,7 +132,7 @@
         <div class="card">
       <div class="card-header">
         <div class="card-title">Kabar &amp; Berita Sekolah (Publik &amp; Internal)</div>
-        <a href="berita.html" target="_blank" class="btn btn-yellow btn-sm">Semua Berita &rarr;</a>
+        <a href="berita.html" target="_blank" class="btn btn-yellow btn-sm news-notif-anchor">Semua Berita &rarr;<span class="news-unread-balloon js-berita-balloon hidden">0</span></a>
       </div>
       <div id="ortuBeritaWrap" class="hot-news-strip"></div>
     </div>
@@ -440,7 +440,7 @@
       const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
       wrap.innerHTML = ORTU_BERITA.slice(0, 6).map((b, i) => `
         <a href="javascript:void(0)" class="news-card" onclick="bukaBeritaOrtu(${i})">
-          ${b.foto_url ? `<img src="${esc(b.foto_url)}" class="news-card-img" alt="${esc(b.judul)}" />` : `<div class="news-card-placeholder"><strong>${esc(b.kategori)}</strong></div>`}
+          ${(() => { const fs = window.getBeritaFotoList(b); return fs.length ? `<div class="news-card-media-wrap"><img src="${esc(fs[0])}" class="news-card-img" alt="${esc(b.judul)}" />${fs.length > 1 ? `<span class="news-photo-count-badge">${fs.length} Foto</span>` : ""}</div>` : `<div class="news-card-placeholder"><strong>${esc(b.kategori)}</strong></div>`; })()}
           <div class="news-card-body">
             <div class="flex" style="gap:5px;flex-wrap:wrap;margin-bottom:3px;">
               <span class="badge ${b.visibilitas==='internal'?'badge-blue':'badge-yellow'}">${b.visibilitas==='internal'?'Internal Sekolah':esc(b.kategori)}</span>
@@ -481,7 +481,8 @@
       document.getElementById("mboBadge").textContent = (b.visibilitas === "internal" ? "Internal Sekolah • " : "Berita Global • ") + (b.kategori || "Berita");
       document.getElementById("mboJudul").textContent = b.judul || "";
       document.getElementById("mboMeta").textContent = `${b.visibilitas === "internal" ? (b.nama_sekolah || "Sekolah") : "Berita Global"} • ${window.formatTanggalID(b.created_at)} • Oleh ${b.penulis_nama || "Redaksi"}`;
-      document.getElementById("mboImgWrap").innerHTML = b.foto_url ? `<img src="${b.foto_url}" style="width:100%;max-height:260px;object-fit:cover;border-radius:12px;" />` : "";
+      document.getElementById("mboImgWrap").innerHTML = window.renderBeritaGalleryHtml(window.getBeritaFotoList(b), b.judul || "");
+      if (b.created_at && typeof window.markBeritaAsSeen === "function") window.markBeritaAsSeen(b.created_at, window._SAPA_BERITA_NOTIF?.scopeKey || "publik");
       document.getElementById("mboIsi").textContent = b.isi || "";
       applyFontBeritaOrtu();
       document.getElementById("modalBacaBeritaOrtu").classList.remove("hidden");

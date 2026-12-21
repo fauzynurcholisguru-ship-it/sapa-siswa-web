@@ -209,14 +209,50 @@
   };
 
   // Bangun HTML Dokumen Resmi (dipakai untuk Cetak F4 maupun Simpan PDF ke Google Drive)
+  window.buildKopSuratHTML = function (sekolah) {
+    const s = sekolah || {};
+    const esc = (v) => String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+    const kab = String(s.kabupaten || "").trim();
+    const kec = String(s.kecamatan || "").trim();
+    const namaSek = String(s.nama_sekolah || "SATUAN PENDIDIKAN").trim();
+    const alamat = String(s.alamat_sekolah || "").trim();
+
+    const b1 = String(s.kop_baris1 || "").trim() || (kab ? ("PEMERINTAH " + kab.toUpperCase()) : "PEMERINTAH KABUPATEN");
+    const b2 = String(s.kop_baris2 || "").trim() || "DINAS PENDIDIKAN";
+    const b3 = String(s.kop_baris3 || "").trim() || namaSek.toUpperCase();
+    const b4 = String(s.kop_baris4 || "").trim() || (kec ? (kec.toUpperCase().startsWith("KECAMATAN") ? kec.toUpperCase() : ("KECAMATAN " + kec.toUpperCase())) : "");
+    const b5 = String(s.kop_baris5 || "").trim() || alamat || [kec, kab].filter(Boolean).join(" - ");
+
+    const logoKiriUrl = String(s.logo_url || "").trim();
+    const logoKananUrl = String(s.logo_kop_kanan_url || "").trim();
+
+    const cellStyle = "border:none !important;background:transparent !important;vertical-align:middle;text-align:center;";
+    const kiriCell = logoKiriUrl
+      ? `<td class="kop-logo-cell" style="${cellStyle}width:76px;padding:0 14px 0 0;"><img src="${esc(logoKiriUrl)}" alt="Logo Kiri" class="kop-logo-img" style="width:66px;height:66px;object-fit:contain;display:block;margin:0 auto;" /></td>`
+      : (logoKananUrl ? `<td class="kop-logo-cell" style="${cellStyle}width:76px;padding:0 14px 0 0;"></td>` : "");
+    const kananCell = logoKananUrl
+      ? `<td class="kop-logo-cell" style="${cellStyle}width:76px;padding:0 0 0 14px;"><img src="${esc(logoKananUrl)}" alt="Logo Kanan" class="kop-logo-img" style="width:66px;height:66px;object-fit:contain;display:block;margin:0 auto;" /></td>`
+      : (logoKiriUrl ? `<td class="kop-logo-cell" style="${cellStyle}width:76px;padding:0 0 0 14px;"></td>` : "");
+
+    return `
+      <div class="kop-surat" style="width:100%;border-bottom:3px double #000;padding-bottom:8px;margin-bottom:14px;text-align:center;">
+        <table class="kop-table" style="width:auto !important;max-width:100%;margin:0 auto !important;border-collapse:collapse;border:none !important;">
+          <tr>
+            ${kiriCell}
+            <td class="kop-text-cell" style="${cellStyle}padding:0 8px;">
+              ${b1 ? `<div class="kop-b1" style="font-size:12pt;font-weight:bold;line-height:1.22;letter-spacing:.3px;">${esc(b1)}</div>` : ""}
+              ${b2 ? `<div class="kop-b2" style="font-size:12.5pt;font-weight:bold;line-height:1.22;letter-spacing:.3px;">${esc(b2)}</div>` : ""}
+              ${b3 ? `<div class="kop-b3" style="font-size:15pt;font-weight:bold;line-height:1.25;margin:1px 0;">${esc(b3)}</div>` : ""}
+              ${b4 ? `<div class="kop-b4" style="font-size:11.5pt;font-weight:bold;line-height:1.22;">${esc(b4)}</div>` : ""}
+              ${b5 ? `<div class="kop-b5" style="font-size:9.5pt;font-weight:normal;line-height:1.3;margin-top:2px;">${esc(b5)}</div>` : ""}
+            </td>
+            ${kananCell}
+          </tr>
+        </table>
+      </div>`;
+  };
+
   window.buildDokumenResmiHTML = function ({ sekolah, profil, judul, subJudul, kontenHTML, jabatanKanan }) {
-    const logoHtml = sekolah && sekolah.logo_url
-      ? `<img src="${sekolah.logo_url}" alt="Logo Sekolah" style="width:68px;height:68px;object-fit:contain;" />`
-      : `<div style="width:64px;height:64px;border:1px solid #000;display:flex;align-items:center;justify-content:center;font-size:10px;">LOGO</div>`;
-    const namaSekolah = (sekolah && sekolah.nama_sekolah) || "MTs / SMP";
-    const kec = (sekolah && sekolah.kecamatan) || "";
-    const kab = (sekolah && sekolah.kabupaten) || "";
-    const alamat = (sekolah && sekolah.alamat_sekolah) || "";
     const namaKs = (sekolah && sekolah.nama_kepala_sekolah) || "............................";
     const nipKs = (sekolah && sekolah.nip_kepala_sekolah) || "............................";
     const namaGuru = (profil && profil.nama_lengkap) || "............................";
@@ -224,15 +260,7 @@
     const tglCetak = window.formatTanggalID(window.todayISO());
 
     return `
-      <div class="kop-surat">
-        ${logoHtml}
-        <div class="kop-text">
-          <p style="font-weight:bold;">PEMERINTAH ${kab.toUpperCase()}</p>
-          <p style="font-weight:bold;">DINAS PENDIDIKAN - ${kec.toUpperCase()}</p>
-          <h2>${namaSekolah}</h2>
-          <p>${alamat || (kec + " - " + kab)}</p>
-        </div>
-      </div>
+      ${window.buildKopSuratHTML(sekolah)}
       <div class="print-title">${judul}${subJudul ? `<div style="font-size:10.5pt;font-weight:normal;margin-top:3px;">${subJudul}</div>` : ""}</div>
       <div>${kontenHTML}</div>
       <div class="ttd-grid">
@@ -483,6 +511,8 @@
         th, td { border: 1px solid #000; padding: 5px 7px; vertical-align: top; }
         th { background-color: #e2e8f0; font-weight: bold; text-align: left; }
         .kop-surat { text-align: center; border-bottom: 3px double #000; padding-bottom: 8px; margin-bottom: 12px; }
+        .kop-table, .kop-table td { border: none !important; background: transparent !important; }
+        .kop-table { width: auto !important; margin: 0 auto !important; }
         .print-title { text-align: center; font-weight: bold; font-size: 13pt; margin: 10px 0 14px; text-transform: uppercase; }
         .doc-h2 { font-size: 11.5pt; font-weight: bold; text-transform: uppercase; background-color: #f1f5f9; border-left: 4px solid #09090b; padding: 5px 8px; margin: 14px 0 8px; }
         .doc-h3 { font-size: 11pt; font-weight: bold; margin: 10px 0 5px; color: #0f172a; }
@@ -2014,7 +2044,7 @@
       table{width:100%;border-collapse:collapse;margin:8px 0;}
       th,td{border:1px solid #000;padding:5px 7px;vertical-align:top;}
       th{background:#f1f5f9;font-weight:bold;}
-      .kop-surat{text-align:center;border-bottom:3px double #000;padding-bottom:8px;margin-bottom:12px;}
+      .kop-surat{text-align:center;border-bottom:3px double #000;padding-bottom:8px;margin-bottom:12px;}.kop-table,.kop-table td{border:none !important;background:transparent !important;}.kop-table{width:auto !important;margin:0 auto !important;}
       .print-title{text-align:center;font-weight:bold;font-size:13pt;margin:10px 0 12px;}
     </style></head><body>${htmlDoc || ""}</body></html>`;
 
@@ -2203,6 +2233,7 @@
     window.decorateMenuIcons();
     if (window.GDriveOAuth) window.GDriveOAuth.init();
     if (window.getActiveGeminiModel) window.getActiveGeminiModel();
+    if (window.initBeritaNotifBadge && !window.location.pathname.toLowerCase().includes("berita.html")) window.initBeritaNotifBadge();
   });
 
 
@@ -2387,6 +2418,133 @@ Kembalikan HANYA JSON valid dengan struktur PERSIS:
   "tingkat_prestasi": "string (pilih salah satu: '', 'Sekolah', 'Kecamatan', 'Kabupaten / Kota', 'Provinsi', 'Nasional' sesuai catatan)"
 }`;
     return await window.callGeminiJsonClient(key, sys, prompt);
+  };
+
+
+  // ============================================================================
+  // v3.9: GALERI MULTI-FOTO BERITA (1, 2, ATAU 3 FOTO) & BALON NOTIFIKASI BERITA BARU
+  // ============================================================================
+  window.getBeritaFotoList = function (beritaObj) {
+    if (!beritaObj) return [];
+    let arr = [];
+    if (Array.isArray(beritaObj.foto_urls)) {
+      arr = beritaObj.foto_urls.map(u => String(u || "").trim()).filter(Boolean);
+    } else if (typeof beritaObj.foto_urls === "string" && beritaObj.foto_urls.trim().startsWith("[")) {
+      try {
+        const parsed = JSON.parse(beritaObj.foto_urls);
+        if (Array.isArray(parsed)) arr = parsed.map(u => String(u || "").trim()).filter(Boolean);
+      } catch {}
+    }
+    if (!arr.length && beritaObj.foto_url && String(beritaObj.foto_url).trim()) {
+      arr = [String(beritaObj.foto_url).trim()];
+    }
+    return arr.slice(0, 3);
+  };
+
+  window.renderBeritaGalleryHtml = function (fotoUrls, judul = "", onClickFn = "") {
+    const list = (Array.isArray(fotoUrls) ? fotoUrls : []).map(u => String(u || "").trim()).filter(Boolean).slice(0, 3);
+    if (!list.length) return "";
+    const esc = (s) => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    const cls = list.length === 1 ? "news-gallery-1" : (list.length === 2 ? "news-gallery-2" : "news-gallery-3");
+    const imgs = list.map((u, idx) => {
+      const clickAttr = onClickFn ? ` onclick="${onClickFn}(${idx})"` : "";
+      return `<div class="news-gallery-item${idx === 0 && list.length === 3 ? ' featured' : ''}"${clickAttr}>
+        <img src="${esc(u)}" alt="${esc(judul || 'Foto Berita')} (${idx + 1})" loading="lazy" />
+      </div>`;
+    }).join("");
+    return `<div class="news-gallery ${cls}">${imgs}</div>`;
+  };
+
+  window._SAPA_BERITA_NOTIF = { scopeKey: "publik", latestAt: "", unreadCount: 0 };
+
+  function _getOrtuCredsForNotif() {
+    try {
+      const raw = localStorage.getItem("ortu_session") || sessionStorage.getItem("ortu_session");
+      if (!raw) return {};
+      const obj = JSON.parse(raw);
+      if (obj && obj.nisn && obj.pin) return { p_ortu_nisn: obj.nisn, p_ortu_pin: obj.pin };
+    } catch {}
+    return {};
+  }
+
+  window.applyBeritaNotifUi = function (unreadCount) {
+    const cnt = Math.max(0, Number(unreadCount) || 0);
+    const hasNew = cnt > 0;
+    const label = cnt > 9 ? "9+" : String(cnt);
+
+    document.querySelectorAll(".js-berita-balloon").forEach(el => {
+      el.textContent = label;
+      el.classList.toggle("hidden", !hasNew);
+    });
+    document.querySelectorAll(".js-berita-dot").forEach(el => {
+      el.classList.toggle("hidden", !hasNew);
+    });
+
+    const hasSidebarNews = !!document.querySelector(".sidebar .js-berita-balloon, .sidebar .js-berita-dot");
+    if (hasSidebarNews) {
+      document.querySelectorAll(".menu-toggle-btn").forEach(btn => {
+        btn.style.position = "relative";
+        let d = btn.querySelector(".menu-news-dot");
+        if (!d) {
+          d = document.createElement("span");
+          d.className = "news-unread-dot menu-news-dot hidden";
+          btn.appendChild(d);
+        }
+        d.classList.toggle("hidden", !hasNew);
+      });
+    }
+  };
+
+  window.markBeritaAsSeen = function (latestAt, scopeKey) {
+    const ts = String(latestAt || window._SAPA_BERITA_NOTIF.latestAt || new Date().toISOString());
+    const sk = String(scopeKey || window._SAPA_BERITA_NOTIF.scopeKey || "publik");
+    try {
+      localStorage.setItem("sapa_berita_seen_" + sk, ts);
+      localStorage.setItem("sapa_berita_seen_publik", ts);
+    } catch {}
+    window._SAPA_BERITA_NOTIF.unreadCount = 0;
+    window.applyBeritaNotifUi(0);
+  };
+
+  window.initBeritaNotifBadge = async function () {
+    if (!window.sb) return;
+    const path = String(window.location.pathname || "").toLowerCase();
+    if (path.includes("cbt.html") || path.includes("terms.html") || path.includes("privacy.html")) return;
+
+    try {
+      const ortuCreds = _getOrtuCredsForNotif();
+      const cachedScope = (() => { try { return localStorage.getItem("sapa_berita_last_scope") || "publik"; } catch { return "publik"; } })();
+      const lastSeenTry = (() => {
+        try {
+          return localStorage.getItem("sapa_berita_seen_" + cachedScope) || localStorage.getItem("sapa_berita_seen_publik") || "";
+        } catch { return ""; }
+      })();
+
+      let { data } = await window.sb.rpc("get_berita_notif_meta", {
+        ...ortuCreds,
+        p_last_seen: lastSeenTry
+      });
+      if (!data) return;
+
+      if (data.scope_key && data.scope_key !== cachedScope) {
+        try { localStorage.setItem("sapa_berita_last_scope", data.scope_key); } catch {}
+        const exactSeen = (() => { try { return localStorage.getItem("sapa_berita_seen_" + data.scope_key) || ""; } catch { return ""; } })();
+        if (exactSeen !== lastSeenTry) {
+          const r2 = await window.sb.rpc("get_berita_notif_meta", {
+            ...ortuCreds,
+            p_last_seen: exactSeen
+          });
+          if (r2 && r2.data) data = r2.data;
+        }
+      }
+
+      window._SAPA_BERITA_NOTIF = {
+        scopeKey: data.scope_key || "publik",
+        latestAt: data.latest_at || "",
+        unreadCount: Number(data.unread_count) || 0
+      };
+      window.applyBeritaNotifUi(window._SAPA_BERITA_NOTIF.unreadCount);
+    } catch {}
   };
 
 })();
