@@ -1815,3 +1815,191 @@ input[type="file"] { max-width: 100%; overflow: hidden; text-overflow: ellipsis;
   margin-left: auto;
   flex-shrink: 0;
 }
+
+
+/* ==================== v3.13: STICKY NAMA SISWA NILAI + RILIS/TARIK + SIMULATOR ORTU ==================== */
+.nilai-table-wrap {
+  position: relative;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+}
+.nilai-table {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: max-content;
+  min-width: 100%;
+}
+.nilai-table th,
+.nilai-table td {
+  border-bottom: 1px solid #e2e8f0;
+  border-right: 1px solid #f1f5f9;
+  padding: 6px 6px;
+  vertical-align: middle;
+}
+.nilai-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: #18181b;
+  color: #facc15;
+  text-align: center;
+  white-space: nowrap;
+}
+.nilai-table th.sticky-col,
+.nilai-table td.sticky-col {
+  position: sticky;
+  left: 0;
+  min-width: 132px;
+  max-width: 168px;
+  white-space: normal;
+  line-height: 1.25;
+  font-size: 12.5px;
+  box-shadow: 3px 0 8px rgba(9, 9, 11, 0.12);
+}
+.nilai-table thead th.sticky-col {
+  z-index: 6;
+  background: #09090b;
+  color: #facc15;
+  text-align: left;
+  padding-left: 10px;
+}
+.nilai-table tbody td.sticky-col {
+  z-index: 4;
+  background: #ffffff;
+  color: #09090b;
+  padding-left: 10px;
+}
+.nilai-table tbody tr:nth-child(even) td.sticky-col {
+  background: #f8fafc;
+}
+.nilai-table .n-inp {
+  width: 58px;
+  min-width: 58px;
+  text-align: center;
+  font-weight: 700;
+  font-size: 13.5px;
+  padding: 6px 4px;
+  min-height: 36px;
+}
+@media (max-width: 640px) {
+  .nilai-table th.sticky-col,
+  .nilai-table td.sticky-col {
+    min-width: 118px;
+    max-width: 136px;
+    font-size: 12px;
+  }
+  .nilai-table .n-inp {
+    width: 54px;
+    min-width: 54px;
+    min-height: 38px;
+    font-size: 14px;
+  }
+}
+
+.rilis-pill-btn {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 800;
+  border: 1px solid rgba(255,255,255,0.28);
+  cursor: pointer;
+  transition: all .15s;
+  line-height: 1.3;
+  letter-spacing: .2px;
+}
+.rilis-pill-btn.is-draft {
+  background: #27272a;
+  color: #d4d4d8;
+  border-color: #52525b;
+}
+.rilis-pill-btn.is-draft:hover {
+  background: #facc15;
+  color: #09090b;
+  border-color: #facc15;
+}
+.rilis-pill-btn.is-released {
+  background: #16a34a;
+  color: #ffffff;
+  border-color: #22c55e;
+}
+.rilis-pill-btn.is-released:hover {
+  background: #dc2626;
+  border-color: #ef4444;
+}
+
+/* Portal Ortu: Simulator Nilai & Mobile Optimization */
+.ortu-nilai-card {
+  background: #ffffff;
+  border: 1.5px solid #e2e8f0;
+  border-left: 5px solid #facc15;
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 12px;
+  box-shadow: 0 4px 12px rgba(9, 9, 11, 0.05);
+}
+.ortu-uh-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0 10px;
+}
+.ortu-uh-chip {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 6px 4px;
+  text-align: center;
+}
+.ortu-uh-chip .uh-lbl { font-size: 10px; font-weight: 700; color: #64748b; display: block; }
+.ortu-uh-chip .uh-val { font-size: 14px; font-weight: 900; color: #09090b; }
+.ortu-sim-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  align-items: end;
+  background: #fefce8;
+  border: 1px solid #fde047;
+  border-radius: 10px;
+  padding: 10px;
+}
+@media (max-width: 560px) {
+  .ortu-sim-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ortu-sim-result-box {
+    grid-column: 1 / -1;
+  }
+}
+.ortu-sim-inp {
+  width: 100%;
+  min-height: 38px;
+  text-align: center;
+  font-weight: 800;
+  font-size: 15px;
+  border: 1.5px solid #ca8a04;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #09090b;
+  padding: 4px 6px;
+}
+.ortu-sim-inp.is-real {
+  border-color: #16a34a;
+  background: #f0fdf4;
+}
+.ortu-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+@media (max-width: 640px) {
+  .ortu-topbar-actions .btn-sm {
+    padding: 5px 8px;
+    font-size: 11.5px;
+    min-height: 34px;
+  }
+}

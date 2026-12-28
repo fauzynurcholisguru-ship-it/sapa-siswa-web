@@ -15,7 +15,7 @@ const ALLOWED_TABLES = new Set([
 
 const JSON_COLS = new Set([
   "logo_sekolah_list", "target_roles", "kelas_list", "ringkasan",
-  "data_snapshot", "soal_json", "jawaban_json", "foto_urls"
+  "data_snapshot", "soal_json", "jawaban_json", "foto_urls", "rilis_json"
 ]);
 
 const BOOL_COLS = new Set([
@@ -1047,40 +1047,109 @@ async function handleRpc(env, user, name, p) {
 
     const sek = normRowOut(await env.DB.prepare("SELECT * FROM sekolah WHERE id = ?").bind(siswa.sekolah_id).first(), "sekolah");
     const today = nowWibDateTime().tanggal;
+    const bulanNow = today.slice(0, 7);
+    const reqBulanRaw = String(p.p_bulan || bulanNow).trim().toUpperCase();
+    const isAllMonths = reqBulanRaw === "ALL" || reqBulanRaw === "SEMUA";
+    const bulanFilter = (!isAllMonths && /^\d{4}-\d{2}$/.test(reqBulanRaw)) ? reqBulanRaw : bulanNow;
+
     const libToday = await isAbsensiLibur(env, siswa.sekolah_id, today, siswa.kelas);
-    const pres = (await env.DB.prepare("SELECT tanggal, mapel, status, waktu_masuk, keterangan, sumber_input, created_at FROM presensi WHERE siswa_id = ? ORDER BY tanggal DESC, created_at DESC LIMIT 365").bind(siswa.id).all()).results || [];
-    const nilai = (await env.DB.prepare("SELECT mapel, nilai_raport_1, nilai_raport_2, uts_1, uas_1, uts_2, uas_2 FROM nilai_rapor WHERE siswa_id = ? AND kelas = ? ORDER BY mapel ASC").bind(siswa.id, siswa.kelas).all()).results || [];
-    const eskul = (await env.DB.prepare("SELECT m.jenis, m.nama_kegiatan, ne.semester, ne.nilai, ne.predikat, ne.keterangan FROM nilai_eskul_kokurikuler ne JOIN master_eskul_kokurikuler m ON m.id = ne.kegiatan_id WHERE ne.siswa_id = ? AND ne.kelas = ?").bind(siswa.id, siswa.kelas).all()).results || [];
-    const cat = (await env.DB.prepare("SELECT tanggal, kategori, bidang_bk, catatan FROM catatan_siswa WHERE siswa_id = ? AND tampil_ke_ortu = 1 ORDER BY tanggal DESC LIMIT 50").bind(siswa.id).all()).results || [];
-    const pgRaw = (await env.DB.prepare("SELECT * FROM pengumuman WHERE aktif = 1 AND target_roles LIKE '%\"ortu\"%' AND (sekolah_id IS NULL OR sekolah_id = ?) ORDER BY created_at DESC LIMIT 15").bind(siswa.sekolah_id).all()).results || [];
-    const kal = (await env.DB.prepare("SELECT * FROM kalender_pendidikan WHERE (sekolah_id IS NULL OR sekolah_id = ?) ORDER BY tanggal_mulai ASC LIMIT 60").bind(siswa.sekolah_id).all()).results || [];
+
+    // Hemat Row Reads (Cloudflare Free): default hanya baca presensi bulan berjalan (maks 65 baris), atau maks 150 jika pilih Semua Bulan
+    const pres = isAllMonths
+      ? ((await env.DB.prepare("SELECT tanggal, mapel, status, waktu_masuk, keterangan, sumber_input, created_at FROM presensi WHERE siswa_id = ? ORDER BY tanggal DESC, created_at DESC LIMIT 150").bind(siswa.id).all()).results || [])
+      : ((await env.DB.prepare("SELECT tanggal, mapel, status, waktu_masuk, keterangan, sumber_input, created_at FROM presensi WHERE siswa_id = ? AND tanggal LIKE ? ORDER BY tanggal DESC, created_at DESC LIMIT 65").bind(siswa.id, bulanFilter + "%").all()).results || []);
+
+    const [nilaiRawRes, cfgNilRes, eskulRes, catRes, pgRes, kalRes] = await Promise.all([
+      env.DB.prepare("SELECT mapel, uh_1, uh_2, uh_3, uh_4, uh_5, uh_6, uh_7, uh_8, uh_9, uh_10, uts_1, uas_1, uts_2, uas_2, nilai_raport_1, nilai_raport_2 FROM nilai_rapor WHERE siswa_id = ? AND kelas = ? ORDER BY mapel ASC").bind(siswa.id, siswa.kelas).all(),
+      env.DB.prepare("SELECT * FROM konfigurasi_nilai WHERE sekolah_id = ? AND kelas = ?").bind(siswa.sekolah_id, siswa.kelas).all(),
+      env.DB.prepare("SELECT m.jenis, m.nama_kegiatan, ne.semester, ne.nilai, ne.predikat, ne.keterangan FROM nilai_eskul_kokurikuler ne JOIN master_eskul_kokurikuler m ON m.id = ne.kegiatan_id WHERE ne.siswa_id = ? AND ne.kelas = ?").bind(siswa.id, siswa.kelas).all(),
+      env.DB.prepare("SELECT tanggal, kategori, bidang_bk, catatan FROM catatan_siswa WHERE siswa_id = ? AND tampil_ke_ortu = 1 ORDER BY tanggal DESC LIMIT 25").bind(siswa.id).all(),
+      env.DB.prepare("SELECT * FROM pengumuman WHERE aktif = 1 AND target_roles LIKE '%\"ortu\"%' AND (sekolah_id IS NULL OR sekolah_id = ?) ORDER BY created_at DESC LIMIT 10").bind(siswa.sekolah_id).all(),
+      env.DB.prepare("SELECT * FROM kalender_pendidikan WHERE (sekolah_id IS NULL OR sekolah_id = ?) ORDER BY tanggal_mulai ASC LIMIT 35").bind(siswa.sekolah_id).all()
+    ]);
+
+    // Peta konfigurasi & status rilis per mapel (nilai yang belum dirilis guru disembunyikan total dari orang tua)
+    const cfgMap = {};
+    (cfgNilRes.results || []).forEach(rawC => {
+      const c = normRowOut(rawC, "konfigurasi_nilai");
+      let rilisObj = {};
+      if (c.rilis_json && typeof c.rilis_json === "object") rilisObj = c.rilis_json;
+      else if (typeof c.rilis_json === "string" && c.rilis_json.trim().startsWith("{")) {
+        try { rilisObj = JSON.parse(c.rilis_json); } catch {}
+      }
+      cfgMap[String(c.mapel || "").trim().toLowerCase()] = {
+        kkm: Number(c.kkm) || 75,
+        bobot_uh: Number(c.bobot_uh) || 50,
+        bobot_uts: Number(c.bobot_uts) || 25,
+        bobot_uas: Number(c.bobot_uas) || 25,
+        rilis: rilisObj
+      };
+    });
+
+    const GRADE_FIELDS = ["uh_1","uh_2","uh_3","uh_4","uh_5","uts_1","uas_1","uh_6","uh_7","uh_8","uh_9","uh_10","uts_2","uas_2"];
+    const nilaiMasked = (nilaiRawRes.results || []).map(row => {
+      const cfg = cfgMap[String(row.mapel || "").trim().toLowerCase()] || { kkm: 75, bobot_uh: 50, bobot_uts: 25, bobot_uas: 25, rilis: {} };
+      const rel = cfg.rilis || {};
+      const out = {
+        mapel: row.mapel,
+        kkm: cfg.kkm,
+        bobot_uh: cfg.bobot_uh,
+        bobot_uts: cfg.bobot_uts,
+        bobot_uas: cfg.bobot_uas,
+        rilis: rel
+      };
+      GRADE_FIELDS.forEach(f => {
+        out[f] = rel[f] ? (row[f] !== null && row[f] !== undefined ? Number(row[f]) : null) : null;
+      });
+      const calcPrakiraan = (uhKeys, utsKey, uasKey) => {
+        const uhVals = uhKeys.map(k => out[k]).filter(v => v !== null && Number.isFinite(v));
+        const utsV = out[utsKey];
+        const uasV = out[uasKey];
+        if (!uhVals.length && utsV === null && uasV === null) return null;
+        const avgUh = uhVals.length ? (uhVals.reduce((a, b) => a + b, 0) / uhVals.length) : 0;
+        return Math.round((avgUh * (cfg.bobot_uh / 100)) + ((utsV || 0) * (cfg.bobot_uts / 100)) + ((uasV || 0) * (cfg.bobot_uas / 100)));
+      };
+      out.nilai_raport_1 = calcPrakiraan(["uh_1","uh_2","uh_3","uh_4","uh_5"], "uts_1", "uas_1");
+      out.nilai_raport_2 = calcPrakiraan(["uh_6","uh_7","uh_8","uh_9","uh_10"], "uts_2", "uas_2");
+      return out;
+    });
+
+    const skipMedia = !!p.p_ringan;
+    const beritaList = skipMedia ? null : (((await env.DB.prepare(`
+      SELECT b.*, sk.nama_sekolah
+      FROM berita b
+      LEFT JOIN sekolah sk ON sk.id = b.sekolah_id
+      WHERE b.status = 'tayang'
+        AND ((b.sekolah_id = ? AND b.visibilitas = 'internal') OR (b.sekolah_id IS NULL AND b.visibilitas = 'publik'))
+      ORDER BY b.is_hot DESC, b.created_at DESC
+      LIMIT 12
+    `).bind(siswa.sekolah_id).all()).results || []).filter(r => isBeritaAktifTayang(r, today)).slice(0, 6).map(r => normRowOut(r, "berita")));
+
+    const ebookList = skipMedia ? null : await (async () => {
+      try {
+        const allEb = (await env.DB.prepare("SELECT * FROM perpustakaan_ebook WHERE aktif = 1 ORDER BY created_at DESC LIMIT 80").all()).results || [];
+        const swGrades = extractGradesFromRombelStr(siswa.kelas);
+        const swJenj = String(sek?.jenjang || "").toUpperCase();
+        return allEb
+          .map(x => normRowOut(x, "perpustakaan_ebook"))
+          .filter(b => matchEbookForViewer(b, { role: "ortu", jenjang: swJenj, allowedGrades: swGrades, isSuperAdmin: false }));
+      } catch { return []; }
+    })();
 
     return {
       data: {
-        sukses: true, sekolah: sek, libur_hari_ini: libToday,
+        sukses: true,
+        sekolah: sek,
+        libur_hari_ini: libToday,
+        bulan_presensi: isAllMonths ? "ALL" : bulanFilter,
         siswa: { nisn: siswa.nisn, nipd: siswa.nipd || "", nama_siswa: siswa.nama_siswa, kelas: siswa.kelas, fase: siswa.fase, jk: siswa.jk, uid_rfid: siswa.uid_rfid || "-" },
-        presensi: pres, nilai, eskul, catatan: cat,
-        pengumuman: pgRaw.map(x => normRowOut(x, "pengumuman")),
-        kalender: kal,
-        berita: ((await env.DB.prepare(`
-          SELECT b.*, sk.nama_sekolah
-          FROM berita b
-          LEFT JOIN sekolah sk ON sk.id = b.sekolah_id
-          WHERE b.status = 'tayang'
-            AND ((b.sekolah_id = ? AND b.visibilitas = 'internal') OR (b.sekolah_id IS NULL AND b.visibilitas = 'publik'))
-          ORDER BY b.is_hot DESC, b.created_at DESC
-          LIMIT 24
-        `).bind(siswa.sekolah_id).all()).results || []).filter(r => isBeritaAktifTayang(r, today)).slice(0, 8).map(r => normRowOut(r, "berita")),
-        ebooks: await (async () => {
-          try {
-            const allEb = (await env.DB.prepare("SELECT * FROM perpustakaan_ebook WHERE aktif = 1 ORDER BY created_at DESC LIMIT 200").all()).results || [];
-            const swGrades = extractGradesFromRombelStr(siswa.kelas);
-            const swJenj = String(sek?.jenjang || "").toUpperCase();
-            return allEb
-              .map(x => normRowOut(x, "perpustakaan_ebook"))
-              .filter(b => matchEbookForViewer(b, { role: "ortu", jenjang: swJenj, allowedGrades: swGrades, isSuperAdmin: false }));
-          } catch { return []; }
-        })()
+        presensi: pres,
+        nilai: nilaiMasked,
+        eskul: eskulRes.results || [],
+        catatan: catRes.results || [],
+        pengumuman: (pgRes.results || []).map(x => normRowOut(x, "pengumuman")),
+        kalender: kalRes.results || [],
+        ...(skipMedia ? {} : { berita: beritaList, ebooks: ebookList })
       },
       error: null
     };
@@ -2392,6 +2461,41 @@ async function handleRpc(env, user, name, p) {
     }
     await env.DB.prepare("DELETE FROM perpustakaan_ebook WHERE id = ?").bind(String(p.p_id || "")).run();
     return { data: { sukses: true, pesan: "E-Book berhasil dihapus." }, error: null };
+  }
+
+
+  // 16. v3.13: SIMPAN STATUS RILIS / TARIK NILAI PER ULANGAN (PORTAL GURU)
+  if (name === "simpan_rilis_nilai") {
+    if (!["pendidik", "admin", "superadmin"].includes(user.role)) {
+      return { data: { sukses: false, pesan: "Akses ditolak." }, error: null };
+    }
+    const sekId = user.sekolah_id || p.p_sekolah_id;
+    const kelas = String(p.p_kelas || "").trim().toUpperCase();
+    const mapel = String(p.p_mapel || "").trim();
+    if (!sekId || !kelas || !mapel) return { data: { sukses: false, pesan: "Parameter kelas & mapel tidak lengkap." }, error: null };
+
+    const rilisObj = (p.p_rilis && typeof p.p_rilis === "object") ? p.p_rilis : {};
+    const rilisJson = JSON.stringify(rilisObj);
+    const kkm = Number(p.p_kkm) || 75;
+    const bUh = Number(p.p_bobot_uh) || 50;
+    const bUts = Number(p.p_bobot_uts) || 25;
+    const bUas = Number(p.p_bobot_uas) || 25;
+
+    try {
+      await env.DB.prepare(`
+        INSERT INTO konfigurasi_nilai (id, sekolah_id, kelas, mapel, kkm, bobot_uh, bobot_uts, bobot_uas, rilis_json)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(sekolah_id, kelas, mapel) DO UPDATE SET
+          kkm = excluded.kkm, bobot_uh = excluded.bobot_uh, bobot_uts = excluded.bobot_uts, bobot_uas = excluded.bobot_uas,
+          rilis_json = excluded.rilis_json
+      `).bind(crypto.randomUUID(), sekId, kelas, mapel, kkm, bUh, bUts, bUas, rilisJson).run();
+      return { data: { sukses: true, rilis: rilisObj, pesan: "Status rilis nilai berhasil disimpan!" }, error: null };
+    } catch (colErr) {
+      if (/no such column:\s*rilis_json/i.test(String(colErr?.message || colErr))) {
+        return { data: { sukses: false, pesan: "Kolom rilis_json belum ada di D1. Jalankan dulu file patch 03_patch_update_v3_12_ke_v3_13_d1.sql di Cloudflare D1 Console." }, error: null };
+      }
+      throw colErr;
+    }
   }
 
   return { data: null, error: { message: "RPC tidak ditemukan: " + name } };

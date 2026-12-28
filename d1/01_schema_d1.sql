@@ -255,6 +255,7 @@ CREATE TABLE IF NOT EXISTS konfigurasi_nilai (
     bobot_uh REAL DEFAULT 50,
     bobot_uts REAL DEFAULT 25,
     bobot_uas REAL DEFAULT 25,
+    rilis_json TEXT NOT NULL DEFAULT '{}',
     UNIQUE(sekolah_id, kelas, mapel)
 );
 

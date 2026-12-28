@@ -6,12 +6,12 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Dashboard Pendidik</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.12" />
-  <script src="assets/cf-client.js?v=3.12"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.13" />
+  <script src="assets/cf-client.js?v=3.13"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.12"></script>
+  <script src="assets/app-core.js?v=3.13"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -68,7 +68,6 @@
     <main class="main-content">
       <!-- PENGUMUMAN BANNER -->
       <div id="guruPengumuman"></div>
-      <div id="infoMapelGuruMapel" class="alert-box hidden" style="border-color:#fde047;background:#fefce8;color:#09090b;"></div>
       <div id="guruLockAbsensiBanner" class="lock-banner hidden">
         <strong>Fitur Absensi Dikunci oleh Super Admin:</strong> Input/ubah presensi harian dan scan kartu sedang dinonaktifkan sementara untuk sekolah ini. Anda tetap dapat melihat dan mencetak rekap.
       </div>
@@ -401,20 +400,29 @@
       <section id="tab-nilai" class="tab-panel hidden">
         <div class="card">
           <div class="card-header">
-            <div class="card-title">Pengelolaan Nilai Raport (UH 1–10, UTS, UAS)</div>
-            <div class="flex" style="gap:8px;flex-wrap:wrap;">
+            <div>
+              <div class="card-title">Pengelolaan Nilai &amp; Rilis ke Orang Tua (UH 1–10, UTS, UAS)</div>
+              <div style="font-size:12px;color:#64748b;margin-top:2px;">Nilai tersimpan sebagai <strong>Draft</strong> dulu. Klik <strong>Rilis</strong> pada kolom ulangan jika siap ditampilkan ke Orang Tua, atau klik <strong>Rilis &#10003;</strong> untuk <strong>Tarik</strong> kembali.</div>
+            </div>
+            <div class="flex" style="gap:6px;flex-wrap:wrap;align-items:center;">
               <select id="nilaiMapel" class="input" style="width:170px;" onchange="loadNilai()"></select>
-              <button class="btn btn-blue btn-sm" onclick="simpanNilaiBulk()">Simpan Nilai</button>
-              <button class="btn btn-yellow btn-sm" onclick="downloadLegerExcel()">Download Leger Lengkap (.xlsx)</button>
-              <button class="btn btn-outline btn-sm drive-oauth-only" onclick="simpanLegerKeDrive()">Arsip PDF ke Drive</button>
+              <button type="button" class="btn btn-blue btn-sm" onclick="simpanNilaiBulk()">Simpan Nilai</button>
+              <button type="button" class="btn btn-yellow btn-sm" onclick="downloadLegerExcel()">Download Excel (.xlsx)</button>
+              <label class="btn btn-success btn-sm" style="margin:0;cursor:pointer;">
+                Upload &amp; Update (.xlsx)
+                <input type="file" id="xlsxNilaiFile" accept=".xlsx,.xls" class="hidden" onchange="uploadNilaiExcel(this)" />
+              </label>
+              <button type="button" class="btn btn-outline btn-sm drive-oauth-only" onclick="simpanLegerKeDrive()">Arsip PDF ke Drive</button>
             </div>
           </div>
+
           <div class="grid-4" style="margin-bottom:12px;background:#fefce8;padding:12px;border-radius:10px;">
             <div class="form-group" style="margin:0;"><label>KKM</label><input type="number" id="cfgKkm" class="input" value="75" oninput="applyFilterCapaianNilaiGuru()" /></div>
             <div class="form-group" style="margin:0;"><label>Bobot UH (%)</label><input type="number" id="cfgUh" class="input" value="50" /></div>
             <div class="form-group" style="margin:0;"><label>Bobot UTS (%)</label><input type="number" id="cfgUts" class="input" value="25" /></div>
             <div class="form-group" style="margin:0;"><label>Bobot UAS (%)</label><input type="number" id="cfgUas" class="input" value="25" /></div>
           </div>
+
           <!-- RINGKASAN & FILTER CAPAIAN NILAI GURU -->
           <div class="grid-4" style="margin-bottom:12px;">
             <div class="stat-card"><div class="stat-label">Rata-Rata Kelas</div><div class="stat-val" id="gNilAvg">-</div><div class="stat-sub" id="gNilMinMax">Min: - | Max: -</div></div>
@@ -422,7 +430,8 @@
             <div class="stat-card"><div class="stat-label">Tuntas (&ge; KKM)</div><div class="stat-val" id="gNilTuntas">0</div><div class="stat-sub" id="gNilPctTuntas">0%</div></div>
             <div class="stat-card red"><div class="stat-label">Perlu Remedial</div><div class="stat-val" id="gNilRem">0</div><div class="stat-sub">Di bawah KKM</div></div>
           </div>
-          <div class="grid-3" style="margin-bottom:12px;background:#fefce8;padding:10px 12px;border-radius:10px;border:1px solid #fde047;">
+
+          <div class="grid-3" style="margin-bottom:10px;background:#fefce8;padding:10px 12px;border-radius:10px;border:1px solid #fde047;">
             <div class="form-group" style="margin:0;">
               <label>Fokus Semester</label>
               <select id="nilFltSmt" class="input" onchange="applyFilterCapaianNilaiGuru()">
@@ -445,13 +454,27 @@
               <input type="text" id="nilFltCari" class="input" placeholder="Ketik nama siswa..." oninput="applyFilterCapaianNilaiGuru()" />
             </div>
           </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
+
+          <!-- KONTROL CEPAT RILIS / TARIK + TIPS INPUT HP -->
+          <div class="flex-between" style="margin-bottom:10px;gap:8px;flex-wrap:wrap;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px 12px;">
+            <div style="font-size:12px;color:#334155;">
+              <strong>Tips Input di HP:</strong> Tekan <strong>Spasi</strong> atau <strong>Enter</strong> untuk langsung turun ke siswa berikutnya. Nama siswa tetap menempel di kiri saat digeser ke samping.
+            </div>
+            <div class="flex" style="gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-success btn-sm" onclick="bulkRilisNilai(1, true)">Rilis Semua Smt 1</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="bulkRilisNilai(1, false)">Tarik Smt 1</button>
+              <button type="button" class="btn btn-success btn-sm" onclick="bulkRilisNilai(2, true)">Rilis Semua Smt 2</button>
+              <button type="button" class="btn btn-outline btn-sm" onclick="bulkRilisNilai(2, false)">Tarik Smt 2</button>
+            </div>
+          </div>
+
+          <div class="nilai-table-wrap">
+            <table class="nilai-table">
+              <thead id="theadNilai">
                 <tr>
-                  <th>Nama Siswa</th>
-                  <th>UH1</th><th>UH2</th><th>UH3</th><th>UH4</th><th>UH5</th><th>UTS1</th><th>UAS1</th><th>Rpt 1</th>
-                  <th>UH6</th><th>UH7</th><th>UH8</th><th>UH9</th><th>UH10</th><th>UTS2</th><th>UAS2</th><th>Rpt 2</th>
+                  <th class="sticky-col">Nama Siswa</th>
+                  <th>UH1</th><th>UH2</th><th>UH3</th><th>UH4</th><th>UH5</th><th>UTS1</th><th>UAS1</th><th>Prakiraan<br>Rpt 1</th>
+                  <th>UH6</th><th>UH7</th><th>UH8</th><th>UH9</th><th>UH10</th><th>UTS2</th><th>UAS2</th><th>Prakiraan<br>Rpt 2</th>
                 </tr>
               </thead>
               <tbody id="tbNilai"></tbody>
@@ -1222,14 +1245,7 @@
         console.warn("Skip syncMapelGuruMapel:", e);
         STATE.mapelGuruMapel = [];
       }
-      if (infoEl) {
-        if (STATE.mapelGuruMapel.length > 0) {
-          infoEl.innerHTML = `<strong>Info Pembagian Mapel (Kelas ${STATE.kelasAktif}):</strong> Mata pelajaran <strong>${STATE.mapelGuruMapel.join(", ")}</strong> sudah diampu oleh Guru Mapel di sekolah ini sehingga otomatis disembunyikan dari daftar Wali Kelas.`;
-          infoEl.classList.remove("hidden");
-        } else {
-          infoEl.classList.add("hidden");
-        }
-      }
+      /* Banner Info Pembagian Mapel disembunyikan sesuai permintaan v3.13 */
     }
 
     function refreshMapelDropdowns() {
@@ -1964,10 +1980,144 @@
     async function simpanBkKeDrive() { await prosesSimpanDrive("Layanan BK", `Laporan_BK_Kls_${STATE.kelasAktif}_${window.todayISO()}`, "", "", buildBkOpts()); }
 
     // ==================== NILAI RAPORT ====================
+    let NILAI_RILIS_MAP = {};
+    const NILAI_COLS_META = [
+      { key: "uh_1", lbl: "UH1", smt: 1 }, { key: "uh_2", lbl: "UH2", smt: 1 }, { key: "uh_3", lbl: "UH3", smt: 1 },
+      { key: "uh_4", lbl: "UH4", smt: 1 }, { key: "uh_5", lbl: "UH5", smt: 1 }, { key: "uts_1", lbl: "UTS1", smt: 1 }, { key: "uas_1", lbl: "UAS1", smt: 1 },
+      { key: "uh_6", lbl: "UH6", smt: 2 }, { key: "uh_7", lbl: "UH7", smt: 2 }, { key: "uh_8", lbl: "UH8", smt: 2 },
+      { key: "uh_9", lbl: "UH9", smt: 2 }, { key: "uh_10", lbl: "UH10", smt: 2 }, { key: "uts_2", lbl: "UTS2", smt: 2 }, { key: "uas_2", lbl: "UAS2", smt: 2 }
+    ];
+
+    function renderTheadNilaiWithRilis() {
+      const thead = document.getElementById("theadNilai");
+      if (!thead) return;
+      const thCol = (c) => {
+        const isRel = !!NILAI_RILIS_MAP[c.key];
+        return `<th>
+          <div>${c.lbl}</div>
+          <button type="button" class="rilis-pill-btn ${isRel ? 'is-released' : 'is-draft'}" onclick="toggleRilisKolomNilai('${c.key}')" title="${isRel ? 'Sudah tampil ke Orang Tua — klik untuk Tarik' : 'Masih Draft — klik untuk Rilis ke Orang Tua'}">${isRel ? 'Rilis ✓' : 'Rilis'}</button>
+        </th>`;
+      };
+      const smt1Html = NILAI_COLS_META.filter(c => c.smt === 1).map(thCol).join("");
+      const smt2Html = NILAI_COLS_META.filter(c => c.smt === 2).map(thCol).join("");
+      thead.innerHTML = `<tr>
+        <th class="sticky-col">Nama Siswa</th>
+        ${smt1Html}<th>Prakiraan<br>Rpt 1</th>
+        ${smt2Html}<th>Prakiraan<br>Rpt 2</th>
+      </tr>`;
+    }
+
+    async function simpanStatusRilisKeServer(nextMap) {
+      const mapel = document.getElementById("nilaiMapel")?.value;
+      if (!mapel) return;
+      const { data, error } = await window.sb.rpc("simpan_rilis_nilai", {
+        p_kelas: STATE.kelasAktif,
+        p_mapel: mapel,
+        p_kkm: Number(document.getElementById("cfgKkm")?.value) || 75,
+        p_bobot_uh: Number(document.getElementById("cfgUh")?.value) || 50,
+        p_bobot_uts: Number(document.getElementById("cfgUts")?.value) || 25,
+        p_bobot_uas: Number(document.getElementById("cfgUas")?.value) || 25,
+        p_rilis: nextMap
+      });
+      if (error || !data?.sukses) {
+        alert(error?.message || data?.pesan || "Gagal menyimpan status rilis nilai.");
+        return false;
+      }
+      NILAI_RILIS_MAP = nextMap;
+      renderTheadNilaiWithRilis();
+      return true;
+    }
+
+    async function toggleRilisKolomNilai(fieldKey) {
+      if (isAdminLockedGuru()) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
+      const next = { ...NILAI_RILIS_MAP, [fieldKey]: !NILAI_RILIS_MAP[fieldKey] };
+      await simpanStatusRilisKeServer(next);
+    }
+
+    async function bulkRilisNilai(smt, statusBool) {
+      if (isAdminLockedGuru()) return alert("Fitur administrasi sedang dikunci oleh Super Admin.");
+      const label = statusBool ? `Rilis semua nilai Semester ${smt} ke Orang Tua` : `Tarik kembali semua nilai Semester ${smt} (sembunyikan dari Orang Tua)`;
+      if (!confirm(`${label} untuk mapel ${document.getElementById("nilaiMapel")?.value || ""}?`)) return;
+      const next = { ...NILAI_RILIS_MAP };
+      NILAI_COLS_META.filter(c => c.smt === smt).forEach(c => { next[c.key] = !!statusBool; });
+      const ok = await simpanStatusRilisKeServer(next);
+      if (ok) alert(statusBool ? `Semua nilai Semester ${smt} berhasil DIRILIS ke Orang Tua!` : `Semua nilai Semester ${smt} berhasil DITARIK (kembali ke Draft).`);
+    }
+
+    function fokusNilaiBarisBerikutnya(inpEl, step = 1) {
+      const tr = inpEl.closest("tr");
+      const field = inpEl.dataset.f;
+      if (!tr || !field) return;
+      const allRows = [...document.querySelectorAll("#tbNilai tr[data-sid]")].filter(r => !r.classList.contains("hidden"));
+      const curIdx = allRows.indexOf(tr);
+      const nextRow = allRows[curIdx + step];
+      if (nextRow) {
+        const nextInp = nextRow.querySelector(`.n-inp[data-f="${field}"]`);
+        if (nextInp) {
+          nextInp.focus();
+          try { nextInp.select(); } catch {}
+          nextRow.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        }
+      }
+    }
+
+    function onNilaiKeydown(e, inpEl) {
+      if (e.key === " " || e.code === "Space" || e.keyCode === 32 || e.key === "Enter" || e.key === "ArrowDown") {
+        e.preventDefault();
+        fokusNilaiBarisBerikutnya(inpEl, 1);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        fokusNilaiBarisBerikutnya(inpEl, -1);
+      }
+    }
+
+    function onNilaiInput(inpEl) {
+      const raw = String(inpEl.value || "");
+      const hasSpace = /\s/.test(raw);
+      let clean = raw.replace(/\s+/g, "").replace(",", ".").replace(/[^0-9.]/g, "");
+      if (clean !== "") {
+        const num = parseFloat(clean);
+        if (Number.isFinite(num) && num > 100) clean = "100";
+      }
+      if (inpEl.value !== clean) inpEl.value = clean;
+      updatePrakiraanRowGuru(inpEl.closest("tr"));
+      if (hasSpace) fokusNilaiBarisBerikutnya(inpEl, 1);
+    }
+
+    function updatePrakiraanRowGuru(tr) {
+      if (!tr) return;
+      const bUh = Number(document.getElementById("cfgUh")?.value) || 50;
+      const bUts = Number(document.getElementById("cfgUts")?.value) || 25;
+      const bUas = Number(document.getElementById("cfgUas")?.value) || 25;
+      const kkm = Number(document.getElementById("cfgKkm")?.value) || 75;
+      const vals = {};
+      tr.querySelectorAll(".n-inp").forEach(i => {
+        const v = String(i.value || "").trim();
+        vals[i.dataset.f] = v === "" ? null : Number(v);
+      });
+      const calc = (uhs, uts, uas) => {
+        const arr = uhs.map(k => vals[k]).filter(v => v !== null && Number.isFinite(v));
+        const has = arr.length || (vals[uts] !== null && Number.isFinite(vals[uts])) || (vals[uas] !== null && Number.isFinite(vals[uas]));
+        if (!has) return null;
+        const avg = arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
+        return Math.round((avg * (bUh / 100)) + ((vals[uts] || 0) * (bUts / 100)) + ((vals[uas] || 0) * (bUas / 100)));
+      };
+      const r1 = calc(["uh_1","uh_2","uh_3","uh_4","uh_5"], "uts_1", "uas_1");
+      const r2 = calc(["uh_6","uh_7","uh_8","uh_9","uh_10"], "uts_2", "uas_2");
+      tr.dataset.r1 = r1 ?? "";
+      tr.dataset.r2 = r2 ?? "";
+      const b1 = tr.querySelector(".js-rpt-1");
+      const b2 = tr.querySelector(".js-rpt-2");
+      if (b1) { b1.textContent = r1 ?? "-"; b1.className = "badge js-rpt-1 " + (r1 == null ? "badge-blue" : (r1 >= kkm ? "badge-green" : "badge-red")); }
+      if (b2) { b2.textContent = r2 ?? "-"; b2.className = "badge js-rpt-2 " + (r2 == null ? "badge-yellow" : (r2 >= kkm ? "badge-green" : "badge-red")); }
+    }
+
     async function loadNilai() {
       const mapel = document.getElementById("nilaiMapel").value;
       const aktif = STATE.siswa.filter(s => s.status === "AKTIF");
       if (!mapel) {
+        NILAI_RILIS_MAP = {};
+        renderTheadNilaiWithRilis();
         document.getElementById("tbNilai").innerHTML = `<tr><td colspan="17" style="text-align:center;">Tidak ada mata pelajaran tersedia untuk akun ini.</td></tr>`;
         applyFilterCapaianNilaiGuru();
         return;
@@ -1976,7 +2126,19 @@
         window.sb.from("nilai_rapor").select("*").eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif).eq("mapel", mapel),
         window.sb.from("konfigurasi_nilai").select("*").eq("sekolah_id", STATE.sekolah.id).eq("kelas", STATE.kelasAktif).eq("mapel", mapel).maybeSingle()
       ]);
-      if (cfg) { document.getElementById("cfgKkm").value = cfg.kkm; document.getElementById("cfgUh").value = cfg.bobot_uh; document.getElementById("cfgUts").value = cfg.bobot_uts; document.getElementById("cfgUas").value = cfg.bobot_uas; }
+      NILAI_RILIS_MAP = {};
+      if (cfg) {
+        document.getElementById("cfgKkm").value = cfg.kkm;
+        document.getElementById("cfgUh").value = cfg.bobot_uh;
+        document.getElementById("cfgUts").value = cfg.bobot_uts;
+        document.getElementById("cfgUas").value = cfg.bobot_uas;
+        if (cfg.rilis_json && typeof cfg.rilis_json === "object") NILAI_RILIS_MAP = { ...cfg.rilis_json };
+        else if (typeof cfg.rilis_json === "string" && cfg.rilis_json.trim().startsWith("{")) {
+          try { NILAI_RILIS_MAP = JSON.parse(cfg.rilis_json); } catch {}
+        }
+      }
+      renderTheadNilaiWithRilis();
+
       const kkm = Number(document.getElementById("cfgKkm").value) || 75;
       const gMap = {}; (grades || []).forEach(g => gMap[g.siswa_id] = g);
       document.getElementById("tbNilai").innerHTML = aktif.map(s => {
@@ -1985,10 +2147,10 @@
         const r2 = g.nilai_raport_2 != null ? Number(g.nilai_raport_2) : null;
         const cls1 = r1 == null ? "badge-blue" : (r1 >= kkm ? "badge-green" : "badge-red");
         const cls2 = r2 == null ? "badge-yellow" : (r2 >= kkm ? "badge-green" : "badge-red");
-        const inp = (f) => `<input type="number" class="input-cell n-inp" data-f="${f}" value="${g[f] ?? ''}" min="0" max="100" />`;
-        return `<tr data-sid="${s.id}" data-nama="${(s.nama_siswa || '').toLowerCase()}" data-r1="${r1 ?? ''}" data-r2="${r2 ?? ''}"><td style="white-space:nowrap;"><strong>${s.nama_siswa}</strong></td>
-          <td>${inp('uh_1')}</td><td>${inp('uh_2')}</td><td>${inp('uh_3')}</td><td>${inp('uh_4')}</td><td>${inp('uh_5')}</td><td>${inp('uts_1')}</td><td>${inp('uas_1')}</td><td><strong class="badge ${cls1}">${r1 ?? '-'}</strong></td>
-          <td>${inp('uh_6')}</td><td>${inp('uh_7')}</td><td>${inp('uh_8')}</td><td>${inp('uh_9')}</td><td>${inp('uh_10')}</td><td>${inp('uts_2')}</td><td>${inp('uas_2')}</td><td><strong class="badge ${cls2}">${r2 ?? '-'}</strong></td></tr>`;
+        const inp = (f) => `<input type="text" inputmode="decimal" autocomplete="off" class="input-cell n-inp" data-f="${f}" value="${g[f] ?? ''}" onkeydown="onNilaiKeydown(event, this)" oninput="onNilaiInput(this)" />`;
+        return `<tr data-sid="${s.id}" data-nama="${(s.nama_siswa || '').toLowerCase()}" data-r1="${r1 ?? ''}" data-r2="${r2 ?? ''}"><td class="sticky-col"><strong>${s.nama_siswa}</strong></td>
+          <td>${inp('uh_1')}</td><td>${inp('uh_2')}</td><td>${inp('uh_3')}</td><td>${inp('uh_4')}</td><td>${inp('uh_5')}</td><td>${inp('uts_1')}</td><td>${inp('uas_1')}</td><td style="text-align:center;"><strong class="badge js-rpt-1 ${cls1}">${r1 ?? '-'}</strong></td>
+          <td>${inp('uh_6')}</td><td>${inp('uh_7')}</td><td>${inp('uh_8')}</td><td>${inp('uh_9')}</td><td>${inp('uh_10')}</td><td>${inp('uts_2')}</td><td>${inp('uas_2')}</td><td style="text-align:center;"><strong class="badge js-rpt-2 ${cls2}">${r2 ?? '-'}</strong></td></tr>`;
       }).join("");
       applyFilterCapaianNilaiGuru();
     }
@@ -2042,14 +2204,19 @@
         document.getElementById("gNilRem").textContent = rem;
       }
     }
-    async function simpanNilaiBulk() {
+
+    async function simpanNilaiBulk(silentAlert = false) {
       if (isAdminLockedGuru()) return alert('Fitur administrasi sedang dikunci oleh Super Admin.');
       const bUh = Number(document.getElementById("cfgUh").value), bUts = Number(document.getElementById("cfgUts").value), bUas = Number(document.getElementById("cfgUas").value), kkm = Number(document.getElementById("cfgKkm").value) || 75;
       if (Math.abs((bUh + bUts + bUas) - 100) > 0.01) return alert("Bobot UH + UTS + UAS harus tepat 100%!");
       const mapel = document.getElementById("nilaiMapel").value, rows = [];
       document.querySelectorAll("#tbNilai tr[data-sid]").forEach(tr => {
         const obj = { sekolah_id: STATE.sekolah.id, siswa_id: tr.dataset.sid, kelas: STATE.kelasAktif, mapel };
-        tr.querySelectorAll(".n-inp").forEach(i => { obj[i.dataset.f] = i.value === "" ? null : Number(i.value); });
+        tr.querySelectorAll(".n-inp").forEach(i => {
+          const v = String(i.value || "").trim();
+          const num = v === "" ? null : Number(v);
+          obj[i.dataset.f] = (num !== null && Number.isFinite(num)) ? Math.min(100, Math.max(0, num)) : null;
+        });
         const uh1 = [obj.uh_1,obj.uh_2,obj.uh_3,obj.uh_4,obj.uh_5].filter(v => v !== null);
         const has1 = uh1.length || obj.uts_1 !== null || obj.uas_1 !== null;
         obj.nilai_raport_1 = has1 ? Math.round(((uh1.length ? uh1.reduce((a,b)=>a+b,0)/uh1.length : 0)*(bUh/100)) + ((obj.uts_1||0)*(bUts/100)) + ((obj.uas_1||0)*(bUas/100))) : null;
@@ -2058,10 +2225,92 @@
         obj.nilai_raport_2 = has2 ? Math.round(((uh2.length ? uh2.reduce((a,b)=>a+b,0)/uh2.length : 0)*(bUh/100)) + ((obj.uts_2||0)*(bUts/100)) + ((obj.uas_2||0)*(bUas/100))) : null;
         rows.push(obj);
       });
-      await window.sb.from("konfigurasi_nilai").upsert({ sekolah_id: STATE.sekolah.id, kelas: STATE.kelasAktif, mapel, kkm, bobot_uh: bUh, bobot_uts: bUts, bobot_uas: bUas }, { onConflict: "sekolah_id,kelas,mapel" });
-      const { error } = await window.sb.from("nilai_rapor").upsert(rows, { onConflict: "siswa_id,kelas,mapel" });
-      if (error) return alert(error.message);
-      alert("Nilai disimpan!"); await loadNilai(); await loadDashboardEws();
+      const cfgPayload = { sekolah_id: STATE.sekolah.id, kelas: STATE.kelasAktif, mapel, kkm, bobot_uh: bUh, bobot_uts: bUts, bobot_uas: bUas, rilis_json: NILAI_RILIS_MAP };
+      const resCfg = await window.sb.from("konfigurasi_nilai").upsert(cfgPayload, { onConflict: "sekolah_id,kelas,mapel" });
+      if (resCfg.error && /no such column:\s*rilis_json/i.test(resCfg.error.message || "")) {
+        await window.sb.from("konfigurasi_nilai").upsert({ sekolah_id: STATE.sekolah.id, kelas: STATE.kelasAktif, mapel, kkm, bobot_uh: bUh, bobot_uts: bUts, bobot_uas: bUas }, { onConflict: "sekolah_id,kelas,mapel" });
+      }
+      if (rows.length) {
+        const { error } = await window.sb.from("nilai_rapor").upsert(rows, { onConflict: "siswa_id,kelas,mapel" });
+        if (error) return alert("Gagal menyimpan nilai: " + error.message);
+      }
+      if (!silentAlert) alert("Nilai dan konfigurasi tersimpan! Gunakan tombol Rilis pada header kolom jika ingin menampilkannya ke Orang Tua.");
+      await loadNilai();
+      await loadDashboardEws();
+    }
+
+    async function uploadNilaiExcel(input) {
+      const file = input.files?.[0];
+      if (!file) return;
+      if (isAdminLockedGuru()) { input.value = ""; return alert("Fitur administrasi sedang dikunci oleh Super Admin."); }
+      const mapel = document.getElementById("nilaiMapel")?.value;
+      if (!mapel) { input.value = ""; return alert("Pilih mata pelajaran terlebih dahulu."); }
+      try {
+        const rows = await window.readXlsxFile(file);
+        if (!rows || !rows.length) throw new Error("File Excel kosong atau tidak memiliki baris data.");
+
+        const aktif = STATE.siswa.filter(s => s.status === "AKTIF");
+        const byNisn = {}, byNipd = {}, byNama = {};
+        aktif.forEach(s => {
+          if (s.nisn) byNisn[String(s.nisn).trim().toUpperCase()] = s;
+          if (s.nipd) byNipd[String(s.nipd).trim().toUpperCase()] = s;
+          if (s.nama_siswa) byNama[String(s.nama_siswa).trim().toLowerCase()] = s;
+        });
+
+        const fieldAliases = {
+          uh_1: ["uh_1","uh1","uh 1"], uh_2: ["uh_2","uh2","uh 2"], uh_3: ["uh_3","uh3","uh 3"],
+          uh_4: ["uh_4","uh4","uh 4"], uh_5: ["uh_5","uh5","uh 5"], uts_1: ["uts_1","uts1","uts 1"], uas_1: ["uas_1","uas1","uas 1"],
+          uh_6: ["uh_6","uh6","uh 6"], uh_7: ["uh_7","uh7","uh 7"], uh_8: ["uh_8","uh8","uh 8"],
+          uh_9: ["uh_9","uh9","uh 9"], uh_10: ["uh_10","uh10","uh 10"], uts_2: ["uts_2","uts2","uts 2"], uas_2: ["uas_2","uas2","uas 2"]
+        };
+
+        let matched = 0, skipped = 0;
+        rows.forEach(rawRow => {
+          const norm = {};
+          Object.keys(rawRow || {}).forEach(k => {
+            const nk = String(k || "").trim().toLowerCase().replace(/\s+/g, "_");
+            if (nk) norm[nk] = rawRow[k];
+          });
+          const nisn = String(norm.nisn || "").trim().toUpperCase();
+          const nipd = String(norm.nipd || "").trim().toUpperCase();
+          const nama = String(norm.nama_siswa || norm.nama || "").trim().toLowerCase();
+          const sw = (nisn && byNisn[nisn]) || (nipd && byNipd[nipd]) || (nama && byNama[nama]) || null;
+          if (!sw) { skipped++; return; }
+
+          const tr = document.querySelector(`#tbNilai tr[data-sid="${sw.id}"]`);
+          if (!tr) { skipped++; return; }
+
+          Object.keys(fieldAliases).forEach(fKey => {
+            let foundVal = undefined;
+            for (const al of fieldAliases[fKey]) {
+              const keyAlt = al.replace(/\s+/g, "_");
+              if (norm[keyAlt] !== undefined) { foundVal = norm[keyAlt]; break; }
+            }
+            if (foundVal === undefined) return;
+            const inp = tr.querySelector(`.n-inp[data-f="${fKey}"]`);
+            if (!inp) return;
+            const sVal = String(foundVal ?? "").trim().replace(",", ".");
+            if (sVal === "" || sVal === "-") {
+              inp.value = "";
+            } else {
+              const num = parseFloat(sVal);
+              if (Number.isFinite(num)) inp.value = String(Math.min(100, Math.max(0, num)));
+            }
+          });
+          updatePrakiraanRowGuru(tr);
+          matched++;
+        });
+
+        if (!matched) {
+          return alert("Tidak ada siswa yang cocok antara file Excel dengan daftar siswa kelas ini. Gunakan file hasil Download Excel (.xlsx) sebagai template.");
+        }
+        await simpanNilaiBulk(true);
+        alert(`Berhasil memperbarui nilai ${matched} siswa dari Excel untuk mapel ${mapel}!` + (skipped ? `\n(${skipped} baris tidak cocok/dilewati)` : ""));
+      } catch (err) {
+        alert("Gagal mengimpor nilai Excel: " + err.message);
+      } finally {
+        input.value = "";
+      }
     }
     function buildLegerOpts() {
       const mapel = document.getElementById("nilaiMapel").value;
