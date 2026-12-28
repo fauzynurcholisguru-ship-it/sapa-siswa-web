@@ -2687,4 +2687,617 @@ Kembalikan HANYA JSON valid dengan struktur PERSIS:
     modal.classList.add("hidden");
   };
 
+
+  // ============================================================================
+  // v3.11: PERSISTENSI TAB SAAT REFRESH (URL HASH + SESSIONSTORAGE) & PORTAL BERITA DALAM TAB
+  // ============================================================================
+  window.TabPersist = {
+    _storageKey(pageKey) {
+      return "sapa_tab_" + String(pageKey || "app");
+    },
+    _subKey(pageKey, subName) {
+      return "sapa_subtab_" + String(pageKey || "app") + "_" + String(subName || "sub");
+    },
+    _parseHash() {
+      const raw = String(window.location.hash || "").replace(/^#/, "").trim();
+      if (!raw) return { tab: "", params: {} };
+      const qIdx = raw.indexOf("?");
+      const tabPart = decodeURIComponent(qIdx >= 0 ? raw.slice(0, qIdx) : raw);
+      const params = {};
+      if (qIdx >= 0) {
+        const sp = new URLSearchParams(raw.slice(qIdx + 1));
+        sp.forEach((v, k) => { params[k] = v; });
+      }
+      return { tab: tabPart, params };
+    },
+    _writeHash(tabId, paramsObj) {
+      if (!tabId) return;
+      let h = "#" + encodeURIComponent(tabId);
+      const cleanParams = {};
+      if (paramsObj && typeof paramsObj === "object") {
+        Object.keys(paramsObj).forEach(k => {
+          const v = paramsObj[k];
+          if (v !== undefined && v !== null && String(v).trim() !== "") cleanParams[k] = String(v).trim();
+        });
+      }
+      const qs = new URLSearchParams(cleanParams).toString();
+      if (qs) h += "?" + qs;
+      try {
+        if (window.location.hash !== h) {
+          history.replaceState(null, "", window.location.pathname + window.location.search + h);
+        }
+      } catch {}
+    },
+    save(pageKey, tabId, opts = {}) {
+      if (!tabId) return;
+      try { sessionStorage.setItem(this._storageKey(pageKey), String(tabId)); } catch {}
+      if (opts.updateHash !== false) {
+        const cur = this._parseHash();
+        const params = opts.replaceParams ? (opts.params || {}) : (cur.tab === tabId ? { ...cur.params, ...(opts.params || {}) } : (opts.params || {}));
+        this._writeHash(tabId, params);
+      }
+    },
+    getParam(key) {
+      return this._parseHash().params[key] || "";
+    },
+    setParam(key, val) {
+      const cur = this._parseHash();
+      if (!cur.tab) return;
+      const next = { ...cur.params };
+      if (val === undefined || val === null || String(val).trim() === "") delete next[key];
+      else next[key] = String(val).trim();
+      this._writeHash(cur.tab, next);
+    },
+    saveSub(pageKey, subName, val) {
+      try { sessionStorage.setItem(this._subKey(pageKey, subName), String(val || "")); } catch {}
+    },
+    getSub(pageKey, subName, fallback = "") {
+      try { return sessionStorage.getItem(this._subKey(pageKey, subName)) || fallback; } catch { return fallback; }
+    },
+    clear(pageKey) {
+      try {
+        const pfx = "sapa_tab_" + String(pageKey || "app");
+        const spfx = "sapa_subtab_" + String(pageKey || "app") + "_";
+        Object.keys(sessionStorage).forEach(k => {
+          if (k === pfx || k.startsWith(spfx)) sessionStorage.removeItem(k);
+        });
+      } catch {}
+    },
+    clearAllForPrefix(prefix) {
+      try {
+        const p = String(prefix || "");
+        Object.keys(sessionStorage).forEach(k => {
+          if (k.startsWith("sapa_tab_" + p) || k.startsWith("sapa_subtab_" + p)) sessionStorage.removeItem(k);
+        });
+      } catch {}
+    },
+    resolveInitial(pageKey, validTabIds, fallbackTabId) {
+      const validSet = new Set((validTabIds || []).filter(Boolean));
+      const h = this._parseHash().tab;
+      if (h && validSet.has(h) && document.getElementById(h)) return h;
+      let stored = "";
+      try { stored = sessionStorage.getItem(this._storageKey(pageKey)) || ""; } catch {}
+      if (stored && validSet.has(stored) && document.getElementById(stored)) return stored;
+      return fallbackTabId;
+    },
+    findNavButton(tabId) {
+      if (!tabId) return null;
+      const byData = document.querySelector(`.nav-item[data-tab="${tabId}"], .ortu-tab-btn[data-tab="${tabId}"]`);
+      if (byData) return byData;
+      const all = document.querySelectorAll(".nav-item, .ortu-tab-btn");
+      for (const btn of all) {
+        const oc = btn.getAttribute("onclick") || "";
+        if (oc.includes(`'${tabId}'`) || oc.includes(`"${tabId}"`)) return btn;
+      }
+      return null;
+    },
+    bindHashChange(switchFn) {
+      if (window._sapaHashBound) return;
+      window._sapaHashBound = true;
+      window.addEventListener("hashchange", () => {
+        const tab = this._parseHash().tab;
+        if (tab && document.getElementById(tab)) switchFn(tab, this.findNavButton(tab));
+      });
+    }
+  };
+
+  window.SmartBerita = {
+    _instances: {},
+    _lbFotos: [],
+    _lbIdx: 0,
+    _esc(s) {
+      return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    },
+    _getOrtuCreds() {
+      try {
+        const raw = localStorage.getItem("ortu_session") || sessionStorage.getItem("ortu_session");
+        if (!raw) return {};
+        const obj = JSON.parse(raw);
+        if (obj && obj.nisn && obj.pin) return { p_ortu_nisn: obj.nisn, p_ortu_pin: obj.pin };
+      } catch {}
+      return {};
+    },
+    _ensureLightbox() {
+      let modal = document.getElementById("sapaSmartBeritaLb");
+      if (modal) return modal;
+      modal = document.createElement("div");
+      modal.id = "sapaSmartBeritaLb";
+      modal.className = "modal-backdrop hidden";
+      modal.style.cssText = "background:rgba(9,9,11,0.92);z-index:260;";
+      modal.innerHTML = `
+        <div style="position:relative;max-width:94vw;max-height:90vh;display:flex;flex-direction:column;align-items:center;gap:10px;">
+          <img id="sbLbImg" src="" alt="Foto Berita" style="max-width:92vw;max-height:76vh;object-fit:contain;border-radius:12px;border:2px solid #facc15;background:#09090b;" />
+          <div class="flex" style="gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;">
+            <button type="button" id="sbLbPrev" class="btn btn-yellow btn-sm" onclick="window.SmartBerita.lbMove(-1)">&larr; Sebelumnya</button>
+            <span id="sbLbCount" class="badge badge-yellow">1 / 1</span>
+            <button type="button" id="sbLbNext" class="btn btn-yellow btn-sm" onclick="window.SmartBerita.lbMove(1)">Berikutnya &rarr;</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="window.SmartBerita.lbClose()">Tutup</button>
+          </div>
+        </div>`;
+      modal.addEventListener("click", (ev) => { if (ev.target === modal) window.SmartBerita.lbClose(); });
+      document.body.appendChild(modal);
+      return modal;
+    },
+    openLightbox(cid, idx) {
+      const st = this._instances[cid];
+      if (!st || !st.lbFotos || !st.lbFotos.length) return;
+      this._lbFotos = st.lbFotos;
+      this._lbIdx = Math.max(0, Math.min(this._lbFotos.length - 1, Number(idx) || 0));
+      this._ensureLightbox().classList.remove("hidden");
+      this._renderLb();
+    },
+    _renderLb() {
+      const img = document.getElementById("sbLbImg");
+      const cnt = document.getElementById("sbLbCount");
+      const prev = document.getElementById("sbLbPrev");
+      const next = document.getElementById("sbLbNext");
+      if (img) img.src = this._lbFotos[this._lbIdx] || "";
+      if (cnt) cnt.textContent = `${this._lbIdx + 1} / ${this._lbFotos.length}`;
+      const multi = this._lbFotos.length > 1;
+      if (prev) prev.classList.toggle("hidden", !multi);
+      if (next) next.classList.toggle("hidden", !multi);
+    },
+    lbMove(step) {
+      if (this._lbFotos.length <= 1) return;
+      this._lbIdx = (this._lbIdx + step + this._lbFotos.length) % this._lbFotos.length;
+      this._renderLb();
+    },
+    lbClose() {
+      const m = document.getElementById("sapaSmartBeritaLb");
+      if (m) m.classList.add("hidden");
+    },
+    mount(cid, opts = {}) {
+      const root = document.getElementById(cid);
+      if (!root) return;
+      const esc = this._esc;
+      const savedScope = (opts.pageKey && window.TabPersist) ? window.TabPersist.getSub(opts.pageKey, "br_scope", opts.defaultScope || "semua") : (opts.defaultScope || "semua");
+      const savedArticle = opts.initialArticleId || ((opts.pageKey && window.TabPersist) ? (window.TabPersist.getParam("bid") || window.TabPersist.getSub(opts.pageKey, "br_id", "")) : "");
+
+      const st = this._instances[cid] || {
+        cid,
+        pageKey: opts.pageKey || cid,
+        scope: savedScope || "semua",
+        mode: "publik",
+        role: "publik",
+        namaSekolah: "",
+        defaultFontPx: 16,
+        currentFontPx: Number(localStorage.getItem("sapa_reader_font_px")) || 0,
+        align: localStorage.getItem("sapa_reader_align") || "justify",
+        lbFotos: [],
+        activeId: "",
+        forcePublicOnly: !!opts.forcePublicOnly,
+        onBackToApp: opts.onBackToApp || null,
+        backLabel: opts.backLabel || ""
+      };
+      st.pageKey = opts.pageKey || st.pageKey;
+      st.forcePublicOnly = !!opts.forcePublicOnly;
+      st.onBackToApp = opts.onBackToApp || st.onBackToApp;
+      st.backLabel = opts.backLabel || st.backLabel;
+      this._instances[cid] = st;
+
+      if (!root.dataset.sbMounted) {
+        root.dataset.sbMounted = "1";
+        root.innerHTML = `
+          <div id="${cid}_detail" class="hidden">
+            <div class="flex-between" style="margin-bottom:12px;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="window.SmartBerita.backToList('${esc(cid)}')">&larr; Kembali ke Daftar Berita</button>
+              <div class="font-ctrl-group">
+                <span style="font-size:12px;color:#475569;font-weight:700;">Ukuran Teks:</span>
+                <button type="button" class="font-ctrl-btn" onclick="window.SmartBerita.changeFont('${esc(cid)}', -1)" title="Perkecil">A-</button>
+                <span id="${cid}_fontLbl" class="badge badge-yellow" style="min-width:46px;text-align:center;">16px</span>
+                <button type="button" class="font-ctrl-btn" onclick="window.SmartBerita.changeFont('${esc(cid)}', 1)" title="Perbesar">A+</button>
+                <button type="button" class="font-ctrl-btn" onclick="window.SmartBerita.resetFont('${esc(cid)}')">Reset</button>
+                <button type="button" id="${cid}_alignBtn" class="font-ctrl-btn" onclick="window.SmartBerita.toggleAlign('${esc(cid)}')">Rata Kanan-Kiri</button>
+              </div>
+            </div>
+            <article id="${cid}_detailCard" class="card" style="padding:0;overflow:hidden;"></article>
+          </div>
+
+          <div id="${cid}_listWrap">
+            <div class="card" style="border-left:5px solid #facc15;">
+              <div class="card-header">
+                <div style="min-width:0;flex:1;">
+                  <div id="${cid}_title" class="card-title">Berita Global &amp; Internal Sekolah</div>
+                  <div id="${cid}_desc" style="font-size:12.5px;color:#64748b;margin-top:2px;">Memuat kabar &amp; prestasi terbaru...</div>
+                </div>
+                <div class="flex" style="gap:8px;flex-wrap:wrap;align-items:center;">
+                  <div id="${cid}_scopeTabs" class="news-scope-tabs hidden">
+                    <button type="button" class="news-scope-btn active" data-scope="semua" onclick="window.SmartBerita.setScope('${esc(cid)}', 'semua')">Semua</button>
+                    <button type="button" class="news-scope-btn" data-scope="global" onclick="window.SmartBerita.setScope('${esc(cid)}', 'global')">Berita Global</button>
+                    <button type="button" class="news-scope-btn" data-scope="internal" onclick="window.SmartBerita.setScope('${esc(cid)}', 'internal')">Internal Sekolah</button>
+                  </div>
+                  ${st.backLabel ? `<button type="button" class="btn btn-outline btn-sm" onclick="window.SmartBerita.exitApp('${esc(cid)}')">&larr; ${esc(st.backLabel)}</button>` : ""}
+                </div>
+              </div>
+              <div class="grid-3" style="align-items:end;">
+                <div class="form-group" style="margin:0;">
+                  <label>Kategori Berita</label>
+                  <select id="${cid}_kat" class="input" onchange="window.SmartBerita.loadList('${esc(cid)}')">
+                    <option value="">Semua Kategori</option>
+                    <option value="Prestasi Siswa">Prestasi Siswa</option>
+                    <option value="Kegiatan Sekolah">Kegiatan Sekolah</option>
+                    <option value="Pengumuman Umum">Pengumuman Umum</option>
+                    <option value="Artikel Edukasi">Artikel Edukasi</option>
+                  </select>
+                </div>
+                <div class="form-group" style="margin:0;">
+                  <label>Cari Berita / Siswa / Lomba</label>
+                  <input id="${cid}_q" class="input" placeholder="Ketik kata kunci..." onkeydown="if(event.key==='Enter') window.SmartBerita.loadList('${esc(cid)}');" />
+                </div>
+                <div class="flex" style="gap:6px;">
+                  <button type="button" class="btn btn-yellow" style="flex:1;" onclick="window.SmartBerita.loadList('${esc(cid)}')">Tampilkan</button>
+                  <button type="button" class="btn btn-outline btn-sm" onclick="window.SmartBerita.loadList('${esc(cid)}')" title="Muat Ulang">&#8635;</button>
+                </div>
+              </div>
+            </div>
+            <div id="${cid}_grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(265px,1fr));gap:16px;"></div>
+          </div>`;
+      }
+
+      if (savedArticle) {
+        this.openArticle(cid, savedArticle);
+      } else {
+        this.loadList(cid);
+      }
+    },
+    exitApp(cid) {
+      const st = this._instances[cid];
+      if (st && typeof st.onBackToApp === "function") st.onBackToApp();
+    },
+    _syncScopeButtons(cid) {
+      const st = this._instances[cid];
+      if (!st) return;
+      document.querySelectorAll(`#${cid}_scopeTabs .news-scope-btn`).forEach(btn => {
+        btn.classList.toggle("active", btn.getAttribute("data-scope") === st.scope);
+      });
+    },
+    setScope(cid, scope) {
+      const st = this._instances[cid];
+      if (!st) return;
+      st.scope = scope;
+      if (window.TabPersist) window.TabPersist.saveSub(st.pageKey, "br_scope", scope);
+      this._syncScopeButtons(cid);
+      this.loadList(cid);
+    },
+    _applyMeta(cid, data) {
+      const st = this._instances[cid];
+      if (!st || !data) return;
+      st.mode = st.forcePublicOnly ? "publik" : (data.mode || "publik");
+      st.role = data.role || "publik";
+      st.namaSekolah = data.nama_sekolah || "";
+      const tabs = document.getElementById(`${cid}_scopeTabs`);
+      const titleEl = document.getElementById(`${cid}_title`);
+      const descEl = document.getElementById(`${cid}_desc`);
+
+      if (st.mode === "warga_sekolah") {
+        tabs?.classList.remove("hidden");
+        if (titleEl) titleEl.textContent = "Berita Global & Internal — " + (st.namaSekolah || "Sekolah Anda");
+        if (descEl) descEl.textContent = "Tetap di dalam aplikasi: menampilkan berita global dan berita internal khusus " + (st.namaSekolah || "sekolah Anda") + ".";
+      } else if (st.mode === "superadmin") {
+        tabs?.classList.remove("hidden");
+        if (titleEl) titleEl.textContent = "Semua Berita Global & Internal";
+        if (descEl) descEl.textContent = "Mode Super Admin: dapat membaca seluruh berita global maupun internal sekolah.";
+      } else {
+        tabs?.classList.add("hidden");
+        if (titleEl) titleEl.textContent = "Berita Global & Prestasi Peserta Didik";
+        if (descEl) descEl.textContent = st.forcePublicOnly
+          ? "Menampilkan berita global dan prestasi terkini. Login untuk melihat berita internal sekolah Anda."
+          : "Menampilkan berita global & prestasi terkini SAPA SISWA.";
+      }
+      this._syncScopeButtons(cid);
+    },
+    _applyTypo(cid) {
+      const st = this._instances[cid];
+      if (!st) return;
+      const px = st.currentFontPx || st.defaultFontPx || 16;
+      const bodyEl = document.getElementById(`${cid}_articleBody`);
+      const lbl = document.getElementById(`${cid}_fontLbl`);
+      const alignBtn = document.getElementById(`${cid}_alignBtn`);
+      if (bodyEl) {
+        bodyEl.style.fontSize = px + "px";
+        bodyEl.style.textAlign = st.align === "justify" ? "justify" : "left";
+      }
+      if (lbl) lbl.textContent = px + "px";
+      if (alignBtn) {
+        alignBtn.textContent = st.align === "justify" ? "Rata Kanan-Kiri ✓" : "Rata Kiri";
+        alignBtn.classList.toggle("active", st.align === "justify");
+      }
+    },
+    changeFont(cid, delta) {
+      const st = this._instances[cid];
+      if (!st) return;
+      const base = st.currentFontPx || st.defaultFontPx || 16;
+      st.currentFontPx = Math.min(24, Math.max(13, base + delta));
+      try { localStorage.setItem("sapa_reader_font_px", String(st.currentFontPx)); } catch {}
+      this._applyTypo(cid);
+    },
+    resetFont(cid) {
+      const st = this._instances[cid];
+      if (!st) return;
+      st.currentFontPx = 0;
+      try { localStorage.removeItem("sapa_reader_font_px"); } catch {}
+      this._applyTypo(cid);
+    },
+    toggleAlign(cid) {
+      const st = this._instances[cid];
+      if (!st) return;
+      st.align = st.align === "justify" ? "left" : "justify";
+      try { localStorage.setItem("sapa_reader_align", st.align); } catch {}
+      this._applyTypo(cid);
+    },
+    async loadList(cid) {
+      const st = this._instances[cid];
+      if (!st) return;
+      const esc = this._esc;
+      st.activeId = "";
+      if (window.TabPersist) {
+        window.TabPersist.saveSub(st.pageKey, "br_id", "");
+        if (window.location.hash) window.TabPersist.setParam("bid", "");
+      }
+      document.getElementById(`${cid}_detail`)?.classList.add("hidden");
+      document.getElementById(`${cid}_listWrap`)?.classList.remove("hidden");
+      const grid = document.getElementById(`${cid}_grid`);
+      if (grid) grid.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:#64748b;">Memuat kabar &amp; prestasi terbaru...</div>`;
+
+      const kat = document.getElementById(`${cid}_kat`)?.value || null;
+      const q = document.getElementById(`${cid}_q`)?.value.trim() || null;
+
+      let res;
+      if (st.forcePublicOnly) {
+        res = await window.sb.rpc("get_berita_publik", { p_kategori: kat, p_q: q, p_limit: 36 });
+        if (res.data && !res.error) res.data = { mode: "publik", role: "publik", list: res.data };
+      } else {
+        res = await window.sb.rpc("get_berita_pintar", {
+          ...this._getOrtuCreds(),
+          p_scope: st.scope || "semua",
+          p_kategori: kat,
+          p_q: q,
+          p_limit: 36
+        });
+      }
+
+      if (!grid) return;
+      if (res.error || !res.data) {
+        grid.innerHTML = `<div class="alert-box alert-error" style="grid-column:1/-1;">${esc(res.error?.message || "Gagal memuat berita.")}</div>`;
+        return;
+      }
+
+      this._applyMeta(cid, res.data);
+      const list = res.data.list || [];
+      if (list.length && typeof window.markBeritaAsSeen === "function") {
+        const newestAt = list.reduce((mx, it) => (it.created_at && it.created_at > mx ? it.created_at : mx), list[0].created_at || "");
+        const sk = res.data.mode === "superadmin" ? "superadmin" : (res.data.mode === "warga_sekolah" ? (localStorage.getItem("sapa_berita_last_scope") || "publik") : "publik");
+        if (newestAt) window.markBeritaAsSeen(newestAt, sk);
+      }
+
+      if (!list.length) {
+        grid.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:#64748b;">Belum ada berita yang sesuai filter.</div>`;
+        return;
+      }
+
+      grid.innerHTML = list.map(b => {
+        const isInternal = b.visibilitas === "internal";
+        const fotos = window.getBeritaFotoList(b);
+        const fotoBadge = fotos.length > 1 ? `<span class="news-photo-count-badge">${fotos.length} Foto</span>` : "";
+        const cover = fotos.length
+          ? `<div class="news-card-media-wrap"><img src="${esc(fotos[0])}" class="news-card-img" style="height:170px;" alt="${esc(b.judul)}" loading="lazy" />${fotoBadge}</div>`
+          : `<div class="news-card-placeholder" style="height:170px;"><strong style="font-size:14.5px;">${esc(b.kategori)}</strong><span style="font-size:11.5px;color:#e4e4e7;margin-top:4px;">${isInternal ? esc(b.nama_sekolah || "Internal Sekolah") : "Berita Global SAPA SISWA"}</span></div>`;
+        const pPill = b.nama_siswa_prestasi
+          ? `<div class="prestasi-pill">&#9733; ${esc(b.nama_siswa_prestasi)}${b.tingkat_prestasi ? " • " + esc(b.tingkat_prestasi) : ""}</div>`
+          : "";
+        return `<a href="javascript:void(0)" class="news-card" onclick="window.SmartBerita.openArticle('${esc(cid)}', '${esc(b.id)}')">
+          ${cover}
+          <div class="news-card-body">
+            <div class="flex" style="gap:5px;flex-wrap:wrap;margin-bottom:4px;">
+              ${isInternal ? '<span class="badge badge-blue">Internal Sekolah</span>' : '<span class="badge badge-green">Global</span>'}
+              ${b.is_hot && !isInternal ? '<span class="badge badge-yellow">HOT</span>' : ''}
+              <span class="badge ${b.kategori==='Prestasi Siswa'?'badge-yellow':'badge-blue'}">${esc(b.kategori)}</span>
+            </div>
+            ${pPill}
+            <div class="news-card-title">${esc(b.judul)}</div>
+            <div class="news-card-excerpt">${esc(b.ringkasan || "")}</div>
+            <div style="font-size:11.5px;color:#64748b;display:flex;justify-content:space-between;gap:6px;border-top:1px solid #f1f5f9;padding-top:8px;">
+              <strong>${isInternal ? esc(b.nama_sekolah || "Internal Sekolah") : "Berita Global"}</strong>
+              <span>${window.formatTanggalID(b.created_at)}</span>
+            </div>
+          </div>
+        </a>`;
+      }).join("");
+    },
+    async openArticle(cid, id) {
+      const st = this._instances[cid];
+      if (!st || !id) return;
+      const esc = this._esc;
+      st.activeId = String(id);
+      if (window.TabPersist) {
+        window.TabPersist.saveSub(st.pageKey, "br_id", st.activeId);
+        if (window.location.hash) window.TabPersist.setParam("bid", st.activeId);
+      }
+
+      document.getElementById(`${cid}_listWrap`)?.classList.add("hidden");
+      document.getElementById(`${cid}_detail`)?.classList.remove("hidden");
+      const card = document.getElementById(`${cid}_detailCard`);
+      if (card) card.innerHTML = `<div style="padding:24px;text-align:center;color:#64748b;">Memuat artikel...</div>`;
+
+      let res;
+      if (st.forcePublicOnly) {
+        res = await window.sb.rpc("get_berita_publik", { p_id: id });
+        if (res.data && !res.error) res.data = { mode: "publik", role: "publik", detail: res.data };
+      } else {
+        res = await window.sb.rpc("get_berita_pintar", { ...this._getOrtuCreds(), p_id: id });
+      }
+
+      if (!card) return;
+      if (res.error || !res.data || !res.data.detail) {
+        card.innerHTML = `<div style="padding:22px;"><div class="alert-box alert-error">${esc(res.error?.message || "Berita tidak ditemukan.")}</div><button type="button" class="btn btn-outline btn-sm" onclick="window.SmartBerita.backToList('${esc(cid)}')">&larr; Kembali</button></div>`;
+        return;
+      }
+
+      this._applyMeta(cid, res.data);
+      const b = res.data.detail;
+      const isInternal = b.visibilitas === "internal";
+      st.lbFotos = window.getBeritaFotoList(b);
+      st.defaultFontPx = Math.min(24, Math.max(13, Number(b.font_size) || 16));
+
+      if (b.created_at && typeof window.markBeritaAsSeen === "function") {
+        const sk = res.data.mode === "superadmin" ? "superadmin" : (res.data.mode === "warga_sekolah" ? (localStorage.getItem("sapa_berita_last_scope") || "publik") : "publik");
+        window.markBeritaAsSeen(b.created_at, sk);
+      }
+
+      const galleryHtml = st.lbFotos.length
+        ? `<div class="news-gallery ${st.lbFotos.length===1?'news-gallery-1':(st.lbFotos.length===2?'news-gallery-2':'news-gallery-3')}">${st.lbFotos.map((u, idx) => `<div class="news-gallery-item${idx===0 && st.lbFotos.length===3 ? ' featured' : ''}" onclick="window.SmartBerita.openLightbox('${esc(cid)}', ${idx})"><img src="${esc(u)}" alt="${esc(b.judul)} (${idx+1})" loading="lazy" /></div>`).join("")}</div>`
+        : "";
+
+      const prestasiBox = (b.nama_siswa_prestasi || b.nama_lomba) ? `
+        <div style="background:linear-gradient(135deg,#09090b,#18181b);color:#fff;border:2px solid #facc15;border-radius:14px;padding:14px 18px;margin:14px 0;">
+          <div style="font-size:11.5px;color:#facc15;font-weight:800;letter-spacing:.5px;text-transform:uppercase;">&#9733; APRESIASI PRESTASI PESERTA DIDIK</div>
+          <div style="font-size:16px;font-weight:800;margin-top:4px;">${esc(b.nama_siswa_prestasi || "-")}</div>
+          <div style="font-size:13px;color:#e4e4e7;margin-top:2px;">
+            ${b.nama_lomba ? `Ajang: <strong>${esc(b.nama_lomba)}</strong>` : ""}
+            ${b.tingkat_prestasi ? ` &bull; Tingkat: <span class="badge badge-yellow">${esc(b.tingkat_prestasi)}</span>` : ""}
+          </div>
+        </div>` : "";
+
+      const paragraf = String(b.isi || "").split(/\n+/).filter(Boolean).map(p => `<p>${esc(p)}</p>`).join("");
+      const shareUrl = `${window.location.origin}${window.location.pathname.replace(/[^/]*$/, "")}berita.html?id=${encodeURIComponent(b.id)}`;
+      const waText = encodeURIComponent(`*${b.judul}*\nSAPA SISWA\n\nBaca selengkapnya:\n${shareUrl}`);
+      const shareBox = isInternal
+        ? `<div style="margin-top:18px;padding:10px 14px;border-radius:10px;background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;font-size:12.5px;">
+             <strong>Berita Internal Sekolah:</strong> Informasi ini khusus untuk Guru, Kepala Sekolah, Admin &amp; Orang Tua <strong>${esc(b.nama_sekolah || "sekolah Anda")}</strong>.
+           </div>`
+        : `<div style="margin-top:20px;padding-top:14px;border-top:1px solid #e2e8f0;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+             <a href="https://wa.me/?text=${waText}" target="_blank" rel="noopener" class="btn btn-success btn-sm">Bagikan ke WhatsApp</a>
+             <button type="button" class="btn btn-outline btn-sm" onclick="navigator.clipboard.writeText('${shareUrl.replace(/'/g, "")}').then(()=>alert('Link berita publik disalin!'))">Salin Link Berita</button>
+           </div>`;
+
+      card.innerHTML = `
+        ${galleryHtml}
+        <div style="padding:20px;">
+          <div class="flex" style="gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+            ${isInternal ? '<span class="badge badge-blue">Internal Sekolah</span>' : '<span class="badge badge-green">Berita Global</span>'}
+            ${b.is_hot && !isInternal ? '<span class="badge badge-yellow">BERITA HOT</span>' : ''}
+            <span class="badge ${b.kategori==='Prestasi Siswa'?'badge-yellow':'badge-blue'}">${esc(b.kategori)}</span>
+            ${isInternal && b.nama_sekolah ? `<span class="badge badge-blue">${esc(b.nama_sekolah)}</span>` : ''}
+          </div>
+          <h1 style="font-size:21px;color:#09090b;line-height:1.32;margin:0 0 8px;">${esc(b.judul)}</h1>
+          <div style="font-size:12.5px;color:#64748b;margin-bottom:14px;">
+            Ditulis oleh <strong>${esc(b.penulis_nama || "Redaksi")}</strong> &bull; ${window.formatTanggalID(b.created_at)} &bull; Dibaca ${Number(b.views || 0) + 1} kali
+          </div>
+          ${prestasiBox}
+          <div id="${cid}_articleBody" class="news-article-body" style="margin-top:14px;">${paragraf}</div>
+          ${shareBox}
+        </div>`;
+      this._applyTypo(cid);
+    },
+    backToList(cid) {
+      this.loadList(cid);
+    }
+  };
+
+
+  // ============================================================================
+  // v3.11.1: KOMPONEN PERPUSTAKAAN DIGITAL DALAM TAB (ADMIN, KEPSEK, PENGAWAS)
+  // ============================================================================
+  window.SmartPerpustakaan = {
+    _state: {},
+    _esc(s) {
+      return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    },
+    mount(cid, opts = {}) {
+      const root = document.getElementById(cid);
+      if (!root) return;
+      const esc = this._esc;
+      const st = this._state[cid] || { cid, list: [], title: opts.title || "Perpustakaan Digital (E-Book PDF)", subtitle: opts.subtitle || "Koleksi E-Book PDF resmi yang dikelola terpusat oleh Super Admin. Klik sampul buku untuk membaca langsung di dalam aplikasi." };
+      this._state[cid] = st;
+
+      if (!root.dataset.spMounted) {
+        root.dataset.spMounted = "1";
+        root.innerHTML = `
+          <div class="card" style="border-left:5px solid #facc15;">
+            <div class="card-header">
+              <div style="min-width:0;flex:1;">
+                <div id="${cid}_title" class="card-title">${esc(st.title)}</div>
+                <div id="${cid}_desc" style="font-size:12px;color:#64748b;margin-top:2px;">${esc(st.subtitle)}</div>
+              </div>
+              <div class="flex" style="gap:6px;flex-wrap:wrap;align-items:center;">
+                <span id="${cid}_count" class="badge badge-blue">0 E-Book</span>
+                <button type="button" class="btn btn-yellow btn-sm" onclick="window.SmartPerpustakaan.load('${esc(cid)}')">Refresh</button>
+              </div>
+            </div>
+            <div class="grid-3" style="align-items:end;margin-bottom:14px;">
+              <div class="form-group" style="margin:0;">
+                <label>Kategori Buku</label>
+                <select id="${cid}_kat" class="input" onchange="window.SmartPerpustakaan.render('${esc(cid)}')">
+                  <option value="">Semua Kategori</option>
+                  <option value="Buku Pelajaran">Buku Pelajaran</option>
+                  <option value="Buku Panduan Guru">Buku Panduan Guru</option>
+                  <option value="Cerita Anak / Literasi">Cerita Anak / Literasi</option>
+                  <option value="Komik Edukasi">Komik Edukasi</option>
+                  <option value="Parenting & Umum">Parenting &amp; Umum</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin:0;grid-column:span 2;">
+                <label>Cari Judul / Penulis / Kelas</label>
+                <input id="${cid}_q" class="input" placeholder="Ketik kata kunci buku..." oninput="window.SmartPerpustakaan.render('${esc(cid)}')" />
+              </div>
+            </div>
+            <div id="${cid}_grid" class="ebook-shelf-grid"></div>
+          </div>`;
+      }
+      this.load(cid);
+    },
+    async load(cid) {
+      const st = this._state[cid];
+      if (!st) return;
+      const grid = document.getElementById(`${cid}_grid`);
+      if (grid) grid.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:#64748b;">Memuat koleksi E-Book digital...</div>`;
+      const { data, error } = await window.sb.rpc("get_perpustakaan_pintar", {});
+      if (error || !data) {
+        if (grid) grid.innerHTML = `<div class="alert-box alert-error" style="grid-column:1/-1;">${this._esc(error?.message || "Gagal memuat Perpustakaan Digital.")}</div>`;
+        return;
+      }
+      st.list = data.list || [];
+      const desc = document.getElementById(`${cid}_desc`);
+      if (desc && data.label) desc.textContent = data.label + " • Klik sampul buku untuk membaca langsung di dalam aplikasi.";
+      this.render(cid);
+    },
+    render(cid) {
+      const st = this._state[cid];
+      if (!st) return;
+      const grid = document.getElementById(`${cid}_grid`);
+      if (!grid) return;
+      const kat = document.getElementById(`${cid}_kat`)?.value || "";
+      const q = (document.getElementById(`${cid}_q`)?.value || "").trim().toLowerCase();
+      const filtered = (st.list || []).filter(b =>
+        (!kat || b.kategori === kat) &&
+        (!q || `${b.judul} ${b.penulis} ${b.deskripsi} ${b.kelas_target} ${b.jenjang}`.toLowerCase().includes(q))
+      );
+      const cnt = document.getElementById(`${cid}_count`);
+      if (cnt) cnt.textContent = filtered.length + " E-Book";
+      grid.innerHTML = filtered.length
+        ? filtered.map(b => window.renderEbookCardHtml(b)).join("")
+        : `<div class="card" style="grid-column:1/-1;text-align:center;color:#64748b;">Belum ada koleksi E-Book PDF yang sesuai filter.</div>`;
+    }
+  };
+
 })();

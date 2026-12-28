@@ -6,12 +6,12 @@
   <title>Monitoring Pengawas Kecamatan — SAPA SISWA</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#09090b" />
-  <link rel="stylesheet" href="assets/style.css?v=3.10" />
-  <script src="assets/cf-client.js?v=3.10"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.11.1" />
+  <script src="assets/cf-client.js?v=3.11.1"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.10"></script>
+  <script src="assets/app-core.js?v=3.11.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -33,13 +33,15 @@
   <div class="app-layout">
     <aside class="sidebar">
       <div class="nav-title">Pengawasan Global</div>
-      <button class="nav-item active" onclick="switchTab('pgw-mon', this)">Dashboard Monitoring Kecamatan</button>
-      <button class="nav-item" onclick="switchTab('pgw-supervisi', this)">Meja Supervisi Digital Guru</button>
-      <button class="nav-item" onclick="switchTab('pgw-kalender', this); renderKalenderPgw();">Kalender Pendidikan</button>
-      <button class="nav-item" onclick="switchTab('pgw-pengaturan', this)">Pengaturan Akun</button>
+      <button class="nav-item active" data-tab="pgw-mon" onclick="switchTab('pgw-mon', this)">Dashboard Monitoring Kecamatan</button>
+      <button class="nav-item" data-tab="pgw-supervisi" onclick="switchTab('pgw-supervisi', this)">Meja Supervisi Digital Guru</button>
+      <button class="nav-item" data-tab="pgw-kalender" onclick="switchTab('pgw-kalender', this)">Kalender Pendidikan</button>
+      <button class="nav-item nav-item-berita" data-tab="pgw-berita" onclick="switchTab('pgw-berita', this)"><span>Berita Global &amp; Prestasi</span><span class="news-unread-inline js-berita-balloon hidden">0</span></button>
+      <button class="nav-item" data-tab="pgw-perpustakaan" onclick="switchTab('pgw-perpustakaan', this)">Perpustakaan Digital (E-Book)</button>
+      <button class="nav-item" data-tab="pgw-pengaturan" onclick="switchTab('pgw-pengaturan', this)">Pengaturan Akun</button>
       <div style="margin-top:14px;padding-top:10px;border-top:1px dashed #cbd5e1;display:flex;flex-direction:column;gap:4px;">
-        <a href="berita.html" target="_blank" style="font-size:12px;color:#09090b;text-decoration:none;padding:5px 10px;border-radius:8px;font-weight:700;display:flex;align-items:center;gap:6px;"><span>Portal Berita &amp; Prestasi</span><span class="news-unread-inline js-berita-balloon hidden">0</span></a>
-        <a href="perpustakaan.html" target="_blank" style="font-size:12px;color:#09090b;text-decoration:none;padding:5px 10px;border-radius:8px;display:flex;align-items:center;gap:8px;font-weight:700;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg><span>Perpustakaan Digital</span></a>
+        
+        
         <a href="terms.html" target="_blank" style="font-size:12px;color:#475569;text-decoration:none;padding:5px 10px;border-radius:8px;font-weight:600;">Syarat &amp; Ketentuan</a>
         <a href="privacy.html" target="_blank" style="font-size:12px;color:#475569;text-decoration:none;padding:5px 10px;border-radius:8px;font-weight:600;">Kebijakan Privasi</a>
       </div>
@@ -126,6 +128,16 @@
           </form>
         </div>
       </section>
+
+      <!-- PERPUSTAKAAN DIGITAL E-BOOK PDF (DALAM APLIKASI) -->
+      <section id="pgw-perpustakaan" class="tab-panel hidden">
+        <div id="pgwPerpusApp"></div>
+      </section>
+
+      <!-- BERITA GLOBAL & PRESTASI (DALAM APLIKASI) -->
+      <section id="pgw-berita" class="tab-panel hidden">
+        <div id="pgwBeritaApp"></div>
+      </section>
     </main>
   </div>
 
@@ -134,11 +146,22 @@
   <script>
     let PGW = { profil: null, data: null, charts: {} };
 
+    function getPgwPageKey() { return "pengawas_" + (PGW.profil?.id || "u"); }
+    function loadBeritaTabPengawas() {
+      if (window.SmartBerita) window.SmartBerita.mount("pgwBeritaApp", { pageKey: getPgwPageKey() });
+    }
     function switchTab(id, btn) {
+      if (!document.getElementById(id)) id = "pgw-mon";
       document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
       document.getElementById(id)?.classList.remove("hidden");
       document.querySelectorAll(".sidebar .nav-item").forEach(b => b.classList.remove("active"));
-      if (btn) btn.classList.add("active");
+      const activeBtn = btn || window.TabPersist?.findNavButton(id);
+      if (activeBtn) activeBtn.classList.add("active");
+      if (window.TabPersist) window.TabPersist.save(getPgwPageKey(), id);
+      if (id === "pgw-kalender") renderKalenderPgw();
+      if (id !== "pgw-berita" && window.TabPersist) window.TabPersist.saveSub(getPgwPageKey(), "br_id", "");
+      if (id === "pgw-berita") loadBeritaTabPengawas();
+      if (id === "pgw-perpustakaan" && window.SmartPerpustakaan) window.SmartPerpustakaan.mount("pgwPerpusApp");
       window.toggleMobileSidebar(true);
     }
 
@@ -259,7 +282,7 @@
       document.getElementById("pgwNewPass").value = "";
     });
 
-    async function logoutPengawas() { await window.sb.auth.signOut(); window.location.href = "index.html"; }
+    async function logoutPengawas() { if (window.TabPersist) window.TabPersist.clearAllForPrefix("pengawas_"); await window.sb.auth.signOut(); window.location.href = "index.html"; }
 
     async function initPengawas() {
       const auth = await window.requireAuthRole(["pengawas", "superadmin"]);
@@ -271,6 +294,13 @@
       document.getElementById("pgwBln").value = window.todayISO().slice(0, 7);
       document.getElementById("pgwKalBulan").value = window.todayISO().slice(0, 7);
       await loadMonitoringPengawas();
+      if (window.TabPersist) {
+        const validTabs = [...document.querySelectorAll(".tab-panel")].map(el => el.id);
+        const initTab = window.TabPersist.resolveInitial(getPgwPageKey(), validTabs, "pgw-mon");
+        window.TabPersist.bindHashChange((t, b) => switchTab(t, b));
+        if (initTab !== "pgw-mon") switchTab(initTab, window.TabPersist.findNavButton(initTab));
+        else window.TabPersist.save(getPgwPageKey(), "pgw-mon");
+      }
     }
     initPengawas();
   </script>

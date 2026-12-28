@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Dashboard Super Admin Pusat</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.10" />
-  <script src="assets/cf-client.js?v=3.10"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.11.1" />
+  <script src="assets/cf-client.js?v=3.11.1"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.10"></script>
+  <script src="assets/app-core.js?v=3.11.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -32,21 +32,22 @@
 
   <div class="app-layout no-print">
     <aside class="sidebar">
-      <button class="nav-item active" onclick="switchTab('sa-overview', this)">Analitik &amp; Performa Sekolah</button>
-      <button class="nav-item" onclick="switchTab('sa-sekolah', this)">Kelola Sekolah (NPSN &amp; Nama)</button>
-      <button class="nav-item" onclick="switchTab('sa-admin', this)">Kelola Akun Admin Sekolah</button>
-      <button class="nav-item" onclick="switchTab('sa-pengawas', this); loadPengawasSa();">Kelola Pengawas Kecamatan</button>
-      <button class="nav-item" onclick="switchTab('sa-perpustakaan', this); loadPerpustakaanSa();">Perpustakaan Digital (E-Book PDF)</button>
-      <button class="nav-item" onclick="switchTab('sa-berita', this); loadBeritaSa();"><span>Portal Berita &amp; Akun Humas</span><span class="news-unread-inline js-berita-balloon hidden">0</span></button>
-      <button class="nav-item" onclick="switchTab('sa-guru', this); loadGuruPerSekolahSa();">Kelola Guru Per Sekolah</button>
-      <button class="nav-item" onclick="switchTab('sa-nfc', this); loadNfcSiswaSuperAdmin();">Daftar Kartu NFC Siswa</button>
-      <button class="nav-item" onclick="switchTab('sa-atp', this)">Master Materi Global (Bab &amp; Topik)</button>
-      <button class="nav-item" onclick="switchTab('sa-struktur', this); loadStrukturMapelSa();">Struktur Mapel &amp; Minggu Efektif</button>
-      <button class="nav-item" onclick="switchTab('sa-kalender', this); loadKalenderSa();">Kalender Pendidikan (Global)</button>
-      <button class="nav-item" onclick="switchTab('sa-pengumuman', this)">Pengumuman Pusat</button>
-      <button class="nav-item" onclick="switchTab('sa-tampilan', this)">Tampilan, Logo &amp; Google Drive</button>
-      <button class="nav-item" onclick="switchTab('sa-arsip', this)">Arsip &amp; Reset Tahun Ajaran</button>
-      <button class="nav-item" onclick="switchTab('sa-pengaturan', this)">Pengaturan Akun</button>
+      <button class="nav-item active" data-tab="sa-overview" onclick="switchTab('sa-overview', this)">Analitik &amp; Performa Sekolah</button>
+      <button class="nav-item" data-tab="sa-sekolah" onclick="switchTab('sa-sekolah', this)">Kelola Sekolah (NPSN &amp; Nama)</button>
+      <button class="nav-item" data-tab="sa-admin" onclick="switchTab('sa-admin', this)">Kelola Akun Admin Sekolah</button>
+      <button class="nav-item" data-tab="sa-pengawas" onclick="switchTab('sa-pengawas', this)">Kelola Pengawas Kecamatan</button>
+      <button class="nav-item nav-item-berita" data-tab="sa-baca-berita" onclick="switchTab('sa-baca-berita', this)"><span>Baca Berita (Global &amp; Internal)</span><span class="news-unread-inline js-berita-balloon hidden">0</span></button>
+      <button class="nav-item" data-tab="sa-berita" onclick="switchTab('sa-berita', this)">Kelola Berita &amp; Akun Humas</button>
+      <button class="nav-item" data-tab="sa-perpustakaan" onclick="switchTab('sa-perpustakaan', this)">Perpustakaan Digital (E-Book PDF)</button>
+      <button class="nav-item" data-tab="sa-guru" onclick="switchTab('sa-guru', this)">Kelola Guru Per Sekolah</button>
+      <button class="nav-item" data-tab="sa-nfc" onclick="switchTab('sa-nfc', this)">Daftar Kartu NFC Siswa</button>
+      <button class="nav-item" data-tab="sa-atp" onclick="switchTab('sa-atp', this)">Master Materi Global (Bab &amp; Topik)</button>
+      <button class="nav-item" data-tab="sa-struktur" onclick="switchTab('sa-struktur', this)">Struktur Mapel &amp; Minggu Efektif</button>
+      <button class="nav-item" data-tab="sa-kalender" onclick="switchTab('sa-kalender', this)">Kalender Pendidikan (Global)</button>
+      <button class="nav-item" data-tab="sa-pengumuman" onclick="switchTab('sa-pengumuman', this)">Pengumuman Pusat</button>
+      <button class="nav-item" data-tab="sa-tampilan" onclick="switchTab('sa-tampilan', this)">Tampilan, Logo &amp; Google Drive</button>
+      <button class="nav-item" data-tab="sa-arsip" onclick="switchTab('sa-arsip', this)">Arsip &amp; Reset Tahun Ajaran</button>
+      <button class="nav-item" data-tab="sa-pengaturan" onclick="switchTab('sa-pengaturan', this)">Pengaturan Akun</button>
           <div style="margin-top:14px;padding-top:10px;border-top:1px dashed #cbd5e1;display:flex;flex-direction:column;gap:4px;">
         <a href="terms.html" target="_blank" style="font-size:12px;color:#475569;text-decoration:none;padding:5px 10px;border-radius:8px;display:flex;align-items:center;gap:8px;font-weight:600;">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
@@ -332,7 +333,7 @@
         <div class="card" style="border-left:5px solid #facc15;">
           <div class="card-header">
             <div class="card-title">Publikasikan Berita Global / Prestasi Kecamatan</div>
-            <a href="berita.html" target="_blank" class="btn btn-outline btn-sm">Buka Portal Berita &rarr;</a>
+            <button type="button" class="btn btn-outline btn-sm" onclick="switchTab('sa-baca-berita')">Buka Feed Berita &rarr;</button>
           </div>
           <div class="ai-news-box">
             <div class="flex-between" style="margin-bottom:8px;">
@@ -896,6 +897,11 @@
           </form>
         </div>
       </section>
+
+      <!-- FEED BERITA GLOBAL & INTERNAL (DALAM APLIKASI) -->
+      <section id="sa-baca-berita" class="tab-panel hidden">
+        <div id="saBeritaApp"></div>
+      </section>
     </main>
   </div>
 
@@ -947,17 +953,45 @@
       if (document.getElementById("kalSaBulan")) document.getElementById("kalSaBulan").value = window.todayISO().slice(0, 7);
       if (document.getElementById("kalSaMulai")) document.getElementById("kalSaMulai").value = window.todayISO();
       await loadSemuaDataSuperAdmin();
+      if (window.TabPersist) {
+        const validTabs = [...document.querySelectorAll(".tab-panel")].map(el => el.id);
+        const initTab = window.TabPersist.resolveInitial(getSaPageKey(), validTabs, "sa-overview");
+        window.TabPersist.bindHashChange((t, b) => switchTab(t, b));
+        if (initTab !== "sa-overview") switchTab(initTab, window.TabPersist.findNavButton(initTab));
+        else window.TabPersist.save(getSaPageKey(), "sa-overview");
+      }
     }
 
+    function getSaPageKey() { return "superadmin_" + (SA.profil?.id || "u"); }
+    function loadBacaBeritaSa(articleId = "") {
+      if (window.SmartBerita) {
+        window.SmartBerita.mount("saBeritaApp", { pageKey: getSaPageKey(), initialArticleId: articleId });
+      }
+    }
+    function bukaArtikelDiTabSa(id) {
+      if (window.TabPersist) window.TabPersist.saveSub(getSaPageKey(), "br_id", id);
+      switchTab("sa-baca-berita");
+    }
     function switchTab(id, btn) {
-      // Hentikan otomatis polling PN532 jika berpindah dari tab Daftar Kartu NFC
+      if (!document.getElementById(id)) id = "sa-overview";
       if (id !== "sa-nfc" && typeof SA_NFC !== "undefined" && SA_NFC.pollTimer) {
         toggleSaPn532Listener();
       }
       document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
       document.querySelectorAll(".nav-item").forEach(b => b.classList.remove("active"));
       document.getElementById(id).classList.remove("hidden");
-      if (btn) btn.classList.add("active");
+      const activeBtn = btn || window.TabPersist?.findNavButton(id);
+      if (activeBtn) activeBtn.classList.add("active");
+      if (window.TabPersist) window.TabPersist.save(getSaPageKey(), id);
+      if (id === "sa-pengawas") loadPengawasSa();
+      if (id === "sa-perpustakaan") loadPerpustakaanSa();
+      if (id === "sa-berita") loadBeritaSa();
+      if (id !== "sa-baca-berita" && window.TabPersist) window.TabPersist.saveSub(getSaPageKey(), "br_id", "");
+      if (id === "sa-baca-berita") loadBacaBeritaSa();
+      if (id === "sa-guru") loadGuruPerSekolahSa();
+      if (id === "sa-nfc") loadNfcSiswaSuperAdmin();
+      if (id === "sa-struktur") loadStrukturMapelSa();
+      if (id === "sa-kalender") loadKalenderSa();
       window.toggleMobileSidebar(true);
     }
 
@@ -2452,7 +2486,7 @@
         <td>${b.is_hot ? '<span class="badge badge-yellow">HOT</span>' : '-'}</td>
         <td>
           <div class="flex" style="gap:6px;">
-            ${b.visibilitas==='publik' ? `<a href="berita.html?id=${encodeURIComponent(b.id)}" target="_blank" class="btn btn-outline btn-sm">Buka</a>` : ''}
+            <button type="button" class="btn btn-outline btn-sm" onclick="bukaArtikelDiTabSa('${b.id}')">Buka</button>
             <button type="button" class="btn btn-danger btn-sm" onclick="hapusBeritaSa('${b.id}')">Hapus</button>
           </div>
         </td>
@@ -2578,7 +2612,7 @@
       if (tipe === "pengawas") await loadPengawasSa(); else await loadBeritaSa();
     }
 
-    async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }
+    async function logout() { if (window.TabPersist) window.TabPersist.clearAllForPrefix("superadmin_"); await window.sb.auth.signOut(); window.location.href = "index.html"; }
     initSuperAdmin();
   </script>
 </body>

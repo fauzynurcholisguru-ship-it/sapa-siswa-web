@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Panel Admin Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.10" />
-  <script src="assets/cf-client.js?v=3.10"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.11.1" />
+  <script src="assets/cf-client.js?v=3.11.1"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.10"></script>
+  <script src="assets/app-core.js?v=3.11.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -34,19 +34,21 @@
 
   <div class="app-layout no-print">
     <aside class="sidebar">
-      <button class="nav-item active" onclick="switchTab('adm-identitas', this)">Identitas &amp; Logo Sekolah</button>
-      <button class="nav-item" onclick="switchTab('adm-siswa', this)">Data Siswa &amp; Roll Mutasi</button>
-      <button class="nav-item" onclick="switchTab('adm-guru', this)">Kelola Akun Guru &amp; Kepsek</button>
-      <button class="nav-item" onclick="switchTab('adm-eskul', this)">Eskul &amp; Kokurikuler</button>
-      <button class="nav-item" onclick="switchTab('adm-libur', this); loadAdminLibur();">Hari Libur &amp; Matikan Absen</button>
-      <button class="nav-item" onclick="switchTab('adm-kalender', this); loadAdminKalender();">Kalender Pendidikan</button>
-      <button class="nav-item" onclick="switchTab('adm-pengumuman', this)">Pengumuman Sekolah</button>
-      <button class="nav-item" onclick="switchTab('adm-berita', this); loadBeritaInternalAdm();">Berita Internal Sekolah</button>
-      <button class="nav-item" onclick="switchTab('adm-arsip', this)">Arsip &amp; Backup Tahunan</button>
-      <button class="nav-item" onclick="switchTab('adm-pengaturan', this)">Pengaturan Akun</button>
+      <button class="nav-item active" data-tab="adm-identitas" onclick="switchTab('adm-identitas', this)">Identitas &amp; Logo Sekolah</button>
+      <button class="nav-item" data-tab="adm-siswa" onclick="switchTab('adm-siswa', this)">Data Siswa &amp; Roll Mutasi</button>
+      <button class="nav-item" data-tab="adm-guru" onclick="switchTab('adm-guru', this)">Kelola Akun Guru &amp; Kepsek</button>
+      <button class="nav-item" data-tab="adm-eskul" onclick="switchTab('adm-eskul', this)">Eskul &amp; Kokurikuler</button>
+      <button class="nav-item" data-tab="adm-libur" onclick="switchTab('adm-libur', this)">Hari Libur &amp; Matikan Absen</button>
+      <button class="nav-item" data-tab="adm-kalender" onclick="switchTab('adm-kalender', this)">Kalender Pendidikan</button>
+      <button class="nav-item" data-tab="adm-pengumuman" onclick="switchTab('adm-pengumuman', this)">Pengumuman Sekolah</button>
+      <button class="nav-item nav-item-berita" data-tab="adm-baca-berita" onclick="switchTab('adm-baca-berita', this)"><span>Baca Berita (Global &amp; Internal)</span><span class="news-unread-inline js-berita-balloon hidden">0</span></button>
+      <button class="nav-item" data-tab="adm-berita" onclick="switchTab('adm-berita', this)">Kelola Berita Internal</button>
+      <button class="nav-item" data-tab="adm-perpustakaan" onclick="switchTab('adm-perpustakaan', this)">Perpustakaan Digital (E-Book)</button>
+      <button class="nav-item" data-tab="adm-arsip" onclick="switchTab('adm-arsip', this)">Arsip &amp; Backup Tahunan</button>
+      <button class="nav-item" data-tab="adm-pengaturan" onclick="switchTab('adm-pengaturan', this)">Pengaturan Akun</button>
           <div style="margin-top:14px;padding-top:10px;border-top:1px dashed #cbd5e1;display:flex;flex-direction:column;gap:4px;">
-        <a href="berita.html" target="_blank" style="font-size:12px;color:#09090b;text-decoration:none;padding:5px 10px;border-radius:8px;display:flex;align-items:center;gap:8px;font-weight:700;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/></svg> <span>Berita Global &amp; Internal</span><span class="news-unread-inline js-berita-balloon hidden">0</span></a>
-        <a href="perpustakaan.html" target="_blank" style="font-size:12px;color:#09090b;text-decoration:none;padding:5px 10px;border-radius:8px;display:flex;align-items:center;gap:8px;font-weight:700;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg><span>Perpustakaan Digital</span></a>
+        
+        
         <a href="terms.html" target="_blank" style="font-size:12px;color:#475569;text-decoration:none;padding:5px 10px;border-radius:8px;display:flex;align-items:center;gap:8px;font-weight:600;">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
           Syarat &amp; Ketentuan
@@ -502,7 +504,7 @@
         <div class="card" style="border-left:5px solid #facc15;">
           <div class="card-header">
             <div class="card-title">Buat Berita Internal Sekolah</div>
-            <span class="badge badge-blue">Internal • Hanya Guru &amp; Orang Tua Sekolah Ini</span>
+            <div class="flex" style="gap:6px;flex-wrap:wrap;align-items:center;"><span class="badge badge-blue">Internal • Khusus Sekolah Ini</span><button type="button" class="btn btn-outline btn-sm" onclick="switchTab('adm-baca-berita')">Baca Feed Berita &rarr;</button></div>
           </div>
           <p style="font-size:12.5px;color:#475569;margin-bottom:10px;">
             Berita yang dibuat oleh Admin Sekolah bersifat <strong>Internal Sekolah</strong> (tidak tampil di Beranda publik, khusus dilihat warga sekolah &amp; Portal Orang Tua). Untuk berita publik di Beranda &amp; Portal Berita, akun <strong>Pembuat Berita (Humas)</strong> dibuat dan dikelola secara eksklusif oleh <strong>Super Admin</strong>.
@@ -655,6 +657,16 @@
             <button type="submit" id="btnSimpanAkunAdmin" class="btn btn-blue" style="width:100%;">Simpan Email / Password Baru</button>
           </form>
         </div>
+      </section>
+
+      <!-- PERPUSTAKAAN DIGITAL E-BOOK PDF (DALAM APLIKASI) -->
+      <section id="adm-perpustakaan" class="tab-panel hidden">
+        <div id="admPerpusApp"></div>
+      </section>
+
+      <!-- FEED BERITA GLOBAL & INTERNAL (DALAM APLIKASI) -->
+      <section id="adm-baca-berita" class="tab-panel hidden">
+        <div id="admBeritaApp"></div>
       </section>
     </main>
   </div>
@@ -822,13 +834,33 @@
 
       window.muatPengumumanBanner("admPengumumanBanner", "admin", ADM.sekolah.id);
       await Promise.all([loadAdminSiswa(), loadAdminGuru(), loadAdminEskul(), loadAdminPengumuman(), loadAdminArsip(), loadAdminLibur(), initAdmMultiMapelChecks()]);
+      if (window.TabPersist) {
+        const validTabs = [...document.querySelectorAll(".tab-panel")].map(el => el.id);
+        const initTab = window.TabPersist.resolveInitial(getAdmPageKey(), validTabs, "adm-identitas");
+        window.TabPersist.bindHashChange((t, b) => switchTab(t, b));
+        if (initTab !== "adm-identitas") switchTab(initTab, window.TabPersist.findNavButton(initTab));
+        else window.TabPersist.save(getAdmPageKey(), "adm-identitas");
+      }
     }
 
+    function getAdmPageKey() { return "admin_" + (ADM.profil?.id || "u"); }
+    function loadBacaBeritaAdmin() {
+      if (window.SmartBerita) window.SmartBerita.mount("admBeritaApp", { pageKey: getAdmPageKey() });
+    }
     function switchTab(id, btn) {
+      if (!document.getElementById(id)) id = "adm-identitas";
       document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
       document.querySelectorAll(".nav-item").forEach(b => b.classList.remove("active"));
       document.getElementById(id).classList.remove("hidden");
-      if (btn) btn.classList.add("active");
+      const activeBtn = btn || window.TabPersist?.findNavButton(id);
+      if (activeBtn) activeBtn.classList.add("active");
+      if (window.TabPersist) window.TabPersist.save(getAdmPageKey(), id);
+      if (id === "adm-libur") loadAdminLibur();
+      if (id === "adm-kalender") loadAdminKalender();
+      if (id === "adm-berita") loadBeritaInternalAdm();
+      if (id !== "adm-baca-berita" && window.TabPersist) window.TabPersist.saveSub(getAdmPageKey(), "br_id", "");
+      if (id === "adm-baca-berita") loadBacaBeritaAdmin();
+      if (id === "adm-perpustakaan" && window.SmartPerpustakaan) window.SmartPerpustakaan.mount("admPerpusApp");
       window.toggleMobileSidebar(true);
     }
 
@@ -2184,7 +2216,7 @@
       finally { btn.disabled = false; btn.textContent = "Tayangkan Berita Internal"; }
     });
 
-    async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }
+    async function logout() { if (window.TabPersist) window.TabPersist.clearAllForPrefix("admin_"); await window.sb.auth.signOut(); window.location.href = "index.html"; }
     initAdmin();
   </script>
 </body>

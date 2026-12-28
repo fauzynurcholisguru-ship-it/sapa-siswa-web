@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Portal Orang Tua</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.10" />
-  <script src="assets/cf-client.js?v=3.10"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.11.1" />
+  <script src="assets/cf-client.js?v=3.11.1"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.10"></script>
+  <script src="assets/app-core.js?v=3.11.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -33,6 +33,15 @@
     <div id="ortuSyncErr" class="alert-box alert-error hidden"></div>
     <div id="ortuPengumuman"></div>
 
+    <!-- TAB NAVIGASI IN-APP PORTAL ORANG TUA (PERSIST SAAT REFRESH) -->
+    <nav class="ortu-tab-bar" aria-label="Menu Orang Tua">
+      <button type="button" class="ortu-tab-btn active" data-tab="ortu-beranda" onclick="switchTabOrtu('ortu-beranda', this)">Beranda Anak</button>
+      <button type="button" class="ortu-tab-btn" data-tab="ortu-berita" onclick="switchTabOrtu('ortu-berita', this)">Berita Sekolah <span class="news-unread-inline js-berita-balloon hidden" style="margin-left:4px;">0</span></button>
+      <button type="button" class="ortu-tab-btn" data-tab="ortu-perpus" onclick="switchTabOrtu('ortu-perpus', this)">Perpustakaan</button>
+      <button type="button" class="ortu-tab-btn" data-tab="ortu-kalender" onclick="switchTabOrtu('ortu-kalender', this)">Kalender</button>
+    </nav>
+
+    <div id="ortu-beranda" class="ortu-tab-panel">
     <!-- STATUS KEHADIRAN HARI INI (REAL-TIME) -->
     <div id="todayStatusCard" class="card" style="border-left:5px solid #18181b;background:linear-gradient(90deg,#ffffff 0%,#fefce8 100%);">
       <div class="flex-between">
@@ -132,17 +141,24 @@
         <div class="card">
       <div class="card-header">
         <div class="card-title">Kabar &amp; Berita Sekolah (Publik &amp; Internal)</div>
-        <a href="berita.html" target="_blank" class="btn btn-yellow btn-sm news-notif-anchor">Semua Berita &rarr;<span class="news-unread-balloon js-berita-balloon hidden">0</span></a>
+        <button type="button" class="btn btn-yellow btn-sm news-notif-anchor" onclick="switchTabOrtu('ortu-berita')">Semua Berita &rarr;<span class="news-unread-balloon js-berita-balloon hidden">0</span></button>
       </div>
       <div id="ortuBeritaWrap" class="hot-news-strip"></div>
     </div>
-        <div class="card" style="border-left:5px solid #facc15;">
+    </div>
+
+    <div id="ortu-berita" class="ortu-tab-panel hidden">
+      <div id="ortuBeritaApp"></div>
+    </div>
+
+    <div id="ortu-perpus" class="ortu-tab-panel hidden">
+      <div class="card" style="border-left:5px solid #facc15;">
       <div class="card-header">
         <div>
           <div class="card-title">Perpustakaan Digital — E-Book Kelas <span id="ortuPerpusKelas">-</span></div>
           <div style="font-size:12px;color:#64748b;margin-top:2px;">Ketuk sampul buku untuk membaca E-Book PDF langsung di HP bersama anak.</div>
         </div>
-        <a href="perpustakaan.html" target="_blank" class="btn btn-yellow btn-sm">Layar Penuh &rarr;</a>
+        <button type="button" class="btn btn-outline btn-sm" onclick="refreshDataOrtu(false)">Refresh Koleksi</button>
       </div>
       <div class="grid-3" style="align-items:end;margin-bottom:12px;">
         <div class="form-group" style="margin:0;">
@@ -162,12 +178,16 @@
       </div>
       <div id="ortuEbookWrap" class="ebook-shelf-grid"></div>
     </div>
+    </div>
+
+    <div id="ortu-kalender" class="ortu-tab-panel hidden">
     <div class="card">
       <div class="card-header">
         <div class="card-title">Kalender Pendidikan &amp; Agenda Sekolah</div>
         <input type="month" id="ortuKalBulan" class="input" style="width:auto;min-height:36px;padding:4px 8px;" onchange="renderKalenderOrtu()" />
       </div>
       <div id="ortuKalenderWrap"></div>
+    </div>
     </div>
   </main>
 
@@ -234,6 +254,28 @@
   <script>
     let ortuState = null;
 
+
+    function getOrtuPageKey() {
+      const k = (ortuState && (ortuState.nisn || ortuState.nipd)) || "u";
+      return "ortu_" + k;
+    }
+    function switchTabOrtu(tabId, btn) {
+      if (!document.getElementById(tabId)) tabId = "ortu-beranda";
+      document.querySelectorAll(".ortu-tab-panel").forEach(el => el.classList.add("hidden"));
+      document.querySelectorAll(".ortu-tab-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById(tabId).classList.remove("hidden");
+      const activeBtn = btn || window.TabPersist?.findNavButton(tabId);
+      if (activeBtn) activeBtn.classList.add("active");
+      if (window.TabPersist) window.TabPersist.save(getOrtuPageKey(), tabId);
+      if (tabId !== "ortu-berita" && window.TabPersist) window.TabPersist.saveSub(getOrtuPageKey(), "br_id", "");
+      if (tabId === "ortu-berita" && window.SmartBerita) {
+        window.SmartBerita.mount("ortuBeritaApp", { pageKey: getOrtuPageKey() });
+      }
+      if (tabId === "ortu-kalender" && typeof renderKalenderOrtu === "function") {
+        renderKalenderOrtu();
+      }
+    }
+
     async function initOrtu() {
       const raw = localStorage.getItem("ortu_session") || sessionStorage.getItem("ortu_session");
       if (raw && !localStorage.getItem("ortu_session")) localStorage.setItem("ortu_session", raw);
@@ -242,8 +284,14 @@
       document.getElementById("izTgl").value = window.todayISO();
       document.getElementById("lblTodayOrtu").textContent = window.formatTanggalID(window.todayISO());
 
-      // Tampilkan data sesi sementara, lalu LANGSUNG tarik data terbaru dari server
+      // Tampilkan data sesi sementara, pulihkan tab terakhir, lalu tarik data terbaru dari server
       if (ortuState.data) renderOrtu(ortuState.data);
+      if (window.TabPersist) {
+        const validOrtu = ["ortu-beranda", "ortu-berita", "ortu-perpus", "ortu-kalender"];
+        const initTab = window.TabPersist.resolveInitial(getOrtuPageKey(), validOrtu, "ortu-beranda");
+        window.TabPersist.bindHashChange((t, b) => switchTabOrtu(t, b));
+        switchTabOrtu(initTab, window.TabPersist.findNavButton(initTab));
+      }
       await refreshDataOrtu(true);
 
       // Auto-refresh tiap 30 detik agar tap kartu langsung muncul di HP orang tua
@@ -519,6 +567,15 @@
       applyFontBeritaOrtu();
     }
     function bukaBeritaOrtu(idx) {
+      const br = ORTU_BERITA[idx];
+      if (br && br.id && window.SmartBerita) {
+        if (window.TabPersist) window.TabPersist.saveSub(getOrtuPageKey(), "br_id", br.id);
+        switchTabOrtu("ortu-berita");
+        return;
+      }
+      bukaBeritaOrtuLegacy(idx);
+    }
+    function bukaBeritaOrtuLegacy(idx) {
       const b = ORTU_BERITA[idx]; if (!b) return;
       MBO_DEFAULT_FONT = Math.min(24, Math.max(13, Number(b.font_size) || 16));
       document.getElementById("mboBadge").textContent = (b.visibilitas === "internal" ? "Internal Sekolah • " : "Berita Global • ") + (b.kategori || "Berita");
@@ -592,7 +649,7 @@
       }
     });
 
-    function logoutOrtu() { localStorage.removeItem("ortu_session"); sessionStorage.removeItem("ortu_session"); window.location.href = "index.html"; }
+    function logoutOrtu() { if (window.TabPersist) window.TabPersist.clearAllForPrefix("ortu_"); localStorage.removeItem("ortu_session"); sessionStorage.removeItem("ortu_session"); window.location.href = "index.html"; }
     initOrtu();
   </script>
 </body>

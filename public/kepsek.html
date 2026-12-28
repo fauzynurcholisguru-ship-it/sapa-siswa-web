@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Dashboard Kepala Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.10" />
-  <script src="assets/cf-client.js?v=3.10"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.11.1" />
+  <script src="assets/cf-client.js?v=3.11.1"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.10"></script>
+  <script src="assets/app-core.js?v=3.11.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -34,18 +34,20 @@
 
   <div class="app-layout no-print">
     <aside class="sidebar">
-      <button class="nav-item active" onclick="switchTab('ks-ringkasan', this)">Analitik &amp; Ringkasan Sekolah</button>
-      <button class="nav-item" onclick="switchTab('ks-presensi', this); loadDetailPresensiKepsek();">Detail Presensi &amp; Filter</button>
-      <button class="nav-item" onclick="switchTab('ks-supervisi', this)">Supervisi Jurnal Guru</button>
-      <button class="nav-item" onclick="switchTab('ks-akademik', this)">Capaian Nilai Per Kelas</button>
-      <button class="nav-item" onclick="switchTab('ks-kurikulum', this); loadPetaKurikulumKepsek();">Peta Kurikulum &amp; Briefing AI</button>
-      <button class="nav-item" onclick="switchTab('ks-pengumuman', this); loadPengumumanKepsek();">Pengumuman Sekolah</button>
-      <button class="nav-item" onclick="switchTab('ks-kalender', this); loadKalenderKepsek();">Kalender Pendidikan</button>
-      <button class="nav-item" onclick="switchTab('ks-ptk', this)">Daftar Pendidik &amp; QR Supervisi</button>
-      <button class="nav-item" onclick="switchTab('ks-pengaturan', this)">Pengaturan Akun</button>
+      <button class="nav-item active" data-tab="ks-ringkasan" onclick="switchTab('ks-ringkasan', this)">Analitik &amp; Ringkasan Sekolah</button>
+      <button class="nav-item" data-tab="ks-presensi" onclick="switchTab('ks-presensi', this)">Detail Presensi &amp; Filter</button>
+      <button class="nav-item" data-tab="ks-supervisi" onclick="switchTab('ks-supervisi', this)">Supervisi Jurnal Guru</button>
+      <button class="nav-item" data-tab="ks-akademik" onclick="switchTab('ks-akademik', this)">Capaian Nilai Per Kelas</button>
+      <button class="nav-item" data-tab="ks-kurikulum" onclick="switchTab('ks-kurikulum', this)">Peta Kurikulum &amp; Briefing AI</button>
+      <button class="nav-item" data-tab="ks-pengumuman" onclick="switchTab('ks-pengumuman', this)">Pengumuman Sekolah</button>
+      <button class="nav-item" data-tab="ks-kalender" onclick="switchTab('ks-kalender', this)">Kalender Pendidikan</button>
+      <button class="nav-item" data-tab="ks-ptk" onclick="switchTab('ks-ptk', this)">Daftar Pendidik &amp; QR Supervisi</button>
+      <button class="nav-item nav-item-berita" data-tab="ks-berita" onclick="switchTab('ks-berita', this)"><span>Berita Global &amp; Internal</span><span class="news-unread-inline js-berita-balloon hidden">0</span></button>
+      <button class="nav-item" data-tab="ks-perpustakaan" onclick="switchTab('ks-perpustakaan', this)">Perpustakaan Digital (E-Book)</button>
+      <button class="nav-item" data-tab="ks-pengaturan" onclick="switchTab('ks-pengaturan', this)">Pengaturan Akun</button>
           <div style="margin-top:14px;padding-top:10px;border-top:1px dashed #cbd5e1;display:flex;flex-direction:column;gap:4px;">
-        <a href="berita.html" target="_blank" style="font-size:12px;color:#09090b;text-decoration:none;padding:5px 10px;border-radius:8px;display:flex;align-items:center;gap:8px;font-weight:700;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/></svg> <span>Berita Global &amp; Internal</span><span class="news-unread-inline js-berita-balloon hidden">0</span></a>
-        <a href="perpustakaan.html" target="_blank" style="font-size:12px;color:#09090b;text-decoration:none;padding:5px 10px;border-radius:8px;display:flex;align-items:center;gap:8px;font-weight:700;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/></svg><span>Perpustakaan Digital</span></a>
+        
+        
         <a href="terms.html" target="_blank" style="font-size:12px;color:#475569;text-decoration:none;padding:5px 10px;border-radius:8px;display:flex;align-items:center;gap:8px;font-weight:600;">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
           Syarat &amp; Ketentuan
@@ -486,6 +488,16 @@
           </form>
         </div>
       </section>
+
+      <!-- PERPUSTAKAAN DIGITAL E-BOOK PDF (DALAM APLIKASI) -->
+      <section id="ks-perpustakaan" class="tab-panel hidden">
+        <div id="ksPerpusApp"></div>
+      </section>
+
+      <!-- BERITA GLOBAL & INTERNAL (DALAM APLIKASI) -->
+      <section id="ks-berita" class="tab-panel hidden">
+        <div id="ksBeritaApp"></div>
+      </section>
     </main>
   </div>
 
@@ -518,12 +530,33 @@
       if (document.getElementById("kalKsBulan")) document.getElementById("kalKsBulan").value = today.slice(0, 7);
       if (document.getElementById("kalKsMulai")) document.getElementById("kalKsMulai").value = today;
       await Promise.all([loadRingkasanKepsek(), loadSupervisiJurnal(), loadAkademikKepsek()]);
+      if (window.TabPersist) {
+        const validTabs = [...document.querySelectorAll(".tab-panel")].map(el => el.id);
+        const initTab = window.TabPersist.resolveInitial(getKsPageKey(), validTabs, "ks-ringkasan");
+        window.TabPersist.bindHashChange((t, b) => switchTab(t, b));
+        if (initTab !== "ks-ringkasan") switchTab(initTab, window.TabPersist.findNavButton(initTab));
+        else window.TabPersist.save(getKsPageKey(), "ks-ringkasan");
+      }
+    }
+    function getKsPageKey() { return "kepsek_" + (KS.profil?.id || "u"); }
+    function loadBeritaTabKepsek() {
+      if (window.SmartBerita) window.SmartBerita.mount("ksBeritaApp", { pageKey: getKsPageKey() });
     }
     function switchTab(id, btn) {
+      if (!document.getElementById(id)) id = "ks-ringkasan";
       document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
       document.querySelectorAll(".nav-item").forEach(b => b.classList.remove("active"));
       document.getElementById(id).classList.remove("hidden");
-      if (btn) btn.classList.add("active");
+      const activeBtn = btn || window.TabPersist?.findNavButton(id);
+      if (activeBtn) activeBtn.classList.add("active");
+      if (window.TabPersist) window.TabPersist.save(getKsPageKey(), id);
+      if (id === "ks-presensi") loadDetailPresensiKepsek();
+      if (id === "ks-kurikulum") loadPetaKurikulumKepsek();
+      if (id === "ks-pengumuman") loadPengumumanKepsek();
+      if (id === "ks-kalender") loadKalenderKepsek();
+      if (id !== "ks-berita" && window.TabPersist) window.TabPersist.saveSub(getKsPageKey(), "br_id", "");
+      if (id === "ks-berita") loadBeritaTabKepsek();
+      if (id === "ks-perpustakaan" && window.SmartPerpustakaan) window.SmartPerpustakaan.mount("ksPerpusApp");
       window.toggleMobileSidebar(true);
     }
     function renderChart(key, id, cfg) { if (KS.charts[key]) KS.charts[key].destroy(); KS.charts[key] = new Chart(document.getElementById(id), cfg); }
@@ -1254,7 +1287,7 @@
       }
     });
 
-    async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }
+    async function logout() { if (window.TabPersist) window.TabPersist.clearAllForPrefix("kepsek_"); await window.sb.auth.signOut(); window.location.href = "index.html"; }
     initKepsek();
   </script>
 </body>

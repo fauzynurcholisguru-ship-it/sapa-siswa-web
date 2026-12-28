@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Dashboard Pendidik</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.10" />
-  <script src="assets/cf-client.js?v=3.10"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.11.1" />
+  <script src="assets/cf-client.js?v=3.11.1"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.10"></script>
+  <script src="assets/app-core.js?v=3.11.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -35,22 +35,23 @@
 
   <div class="app-layout no-print">
     <aside class="sidebar">
-      <button class="nav-item active" onclick="switchTab('tab-dashboard', this)">Dashboard &amp; Deteksi Dini</button>
-      <button class="nav-item" onclick="switchTab('tab-siswa', this)">Data Siswa</button>
-      <button class="nav-item" onclick="switchTab('tab-presensi', this)">Presensi Harian &amp; Rekap</button>
-      <button class="nav-item" onclick="switchTab('tab-jurnal', this)">Jurnal Mengajar</button>
-      <button class="nav-item" onclick="switchTab('tab-atp', this)">Master Materi (Topik &amp; Sub Topik)</button>
-      <button class="nav-item" onclick="switchTab('tab-bk', this)">Catatan Siswa &amp; BK</button>
-      <button class="nav-item" onclick="switchTab('tab-nilai', this)">Nilai Raport (UH 1-10)</button>
-      <button class="nav-item" onclick="switchTab('tab-eskul', this)">Eskul &amp; Kokurikuler</button>
-      <button class="nav-item" onclick="switchTab('tab-ai', this)">Administrasi Guru (AI)</button>
-      <button id="navBtnCbt" class="nav-item" onclick="switchTab('tab-cbt', this); loadCbtPaketGuru(); loadBankSoalCbt();">CBT, Pengawas &amp; Bank Soal</button>
-      <button class="nav-item" onclick="switchTab('tab-arsip-drive', this)">Arsip &amp; QR Meja Supervisi</button>
-      <button class="nav-item" onclick="switchTab('tab-perpustakaan', this); loadPerpustakaanGuru();">Perpustakaan Digital (E-Book)</button>
-      <button class="nav-item" onclick="switchTab('tab-kalender', this); loadKalenderGuru();">Kalender Pendidikan</button>
-      <button class="nav-item" onclick="switchTab('tab-pengaturan', this)">Pengaturan &amp; API Key</button>
+      <button class="nav-item active" data-tab="tab-dashboard" onclick="switchTab('tab-dashboard', this)">Dashboard &amp; Deteksi Dini</button>
+      <button class="nav-item" data-tab="tab-siswa" onclick="switchTab('tab-siswa', this)">Data Siswa</button>
+      <button class="nav-item" data-tab="tab-presensi" onclick="switchTab('tab-presensi', this)">Presensi Harian &amp; Rekap</button>
+      <button class="nav-item" data-tab="tab-jurnal" onclick="switchTab('tab-jurnal', this)">Jurnal Mengajar</button>
+      <button class="nav-item" data-tab="tab-atp" onclick="switchTab('tab-atp', this)">Master Materi (Topik &amp; Sub Topik)</button>
+      <button class="nav-item" data-tab="tab-bk" onclick="switchTab('tab-bk', this)">Catatan Siswa &amp; BK</button>
+      <button class="nav-item" data-tab="tab-nilai" onclick="switchTab('tab-nilai', this)">Nilai Raport (UH 1-10)</button>
+      <button class="nav-item" data-tab="tab-eskul" onclick="switchTab('tab-eskul', this)">Eskul &amp; Kokurikuler</button>
+      <button class="nav-item" data-tab="tab-ai" onclick="switchTab('tab-ai', this)">Administrasi Guru (AI)</button>
+      <button id="navBtnCbt" class="nav-item" data-tab="tab-cbt" onclick="switchTab('tab-cbt', this)">CBT, Pengawas &amp; Bank Soal</button>
+      <button class="nav-item" data-tab="tab-arsip-drive" onclick="switchTab('tab-arsip-drive', this)">Arsip &amp; QR Meja Supervisi</button>
+      <button class="nav-item nav-item-berita" data-tab="tab-berita" onclick="switchTab('tab-berita', this)"><span>Berita Global &amp; Internal</span><span class="news-unread-inline js-berita-balloon hidden">0</span></button>
+      <button class="nav-item" data-tab="tab-perpustakaan" onclick="switchTab('tab-perpustakaan', this)">Perpustakaan Digital (E-Book)</button>
+      <button class="nav-item" data-tab="tab-kalender" onclick="switchTab('tab-kalender', this)">Kalender Pendidikan</button>
+      <button class="nav-item" data-tab="tab-pengaturan" onclick="switchTab('tab-pengaturan', this)">Pengaturan &amp; API Key</button>
           <div style="margin-top:14px;padding-top:10px;border-top:1px dashed #cbd5e1;display:flex;flex-direction:column;gap:4px;">
-        <a href="berita.html" target="_blank" style="font-size:12px;color:#09090b;text-decoration:none;padding:5px 10px;border-radius:8px;display:flex;align-items:center;gap:8px;font-weight:700;"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/></svg> <span>Berita Global &amp; Internal</span><span class="news-unread-inline js-berita-balloon hidden">0</span></a>
+        
         <a href="terms.html" target="_blank" style="font-size:12px;color:#475569;text-decoration:none;padding:5px 10px;border-radius:8px;display:flex;align-items:center;gap:8px;font-weight:600;">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
           Syarat &amp; Ketentuan
@@ -992,6 +993,11 @@
           </div>
         </div>
       </section>
+
+      <!-- 11. BERITA GLOBAL & INTERNAL (DALAM APLIKASI) -->
+      <section id="tab-berita" class="tab-panel hidden">
+        <div id="guruBeritaApp"></div>
+      </section>
     </main>
   </div>
 
@@ -1068,6 +1074,13 @@
       await onKelasChange();
       await loadArsipDriveGuru();
       if (window.GDriveOAuth) window.GDriveOAuth.syncUi();
+      if (window.TabPersist) {
+        const validGuruTabs = [...document.querySelectorAll(".tab-panel")].map(el => el.id).filter(id => !(id === "tab-cbt" && STATE.sekolah?.jenjang === "SD"));
+        const initTab = window.TabPersist.resolveInitial(getGuruPageKey(), validGuruTabs, "tab-dashboard");
+        window.TabPersist.bindHashChange((t, b) => switchTab(t, b));
+        if (initTab !== "tab-dashboard") switchTab(initTab, window.TabPersist.findNavButton(initTab));
+        else window.TabPersist.save(getGuruPageKey(), "tab-dashboard");
+      }
     }
 
     function bersihkanInputSensitifGuru() {
@@ -1094,11 +1107,29 @@
       }
     }
 
+    function getGuruPageKey() { return "guru_" + (STATE.profil?.id || "u"); }
+    function loadBeritaTabGuru() {
+      if (window.SmartBerita) {
+        window.SmartBerita.mount("guruBeritaApp", { pageKey: getGuruPageKey() });
+      }
+    }
     function switchTab(tabId, btnEl) {
+      if (!document.getElementById(tabId)) tabId = "tab-dashboard";
+      if (tabId === "tab-cbt" && STATE.sekolah?.jenjang === "SD") tabId = "tab-dashboard";
       document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
       document.querySelectorAll(".nav-item").forEach(b => b.classList.remove("active"));
       document.getElementById(tabId).classList.remove("hidden");
-      if (btnEl) btnEl.classList.add("active");
+      const activeBtn = btnEl || window.TabPersist?.findNavButton(tabId);
+      if (activeBtn) activeBtn.classList.add("active");
+      if (window.TabPersist) window.TabPersist.save(getGuruPageKey(), tabId);
+      if (tabId !== "tab-berita" && window.TabPersist) window.TabPersist.saveSub(getGuruPageKey(), "br_id", "");
+      if (tabId === "tab-berita") loadBeritaTabGuru();
+      if (tabId === "tab-perpustakaan") loadPerpustakaanGuru();
+      if (tabId === "tab-kalender") loadKalenderGuru();
+      if (tabId === "tab-cbt") {
+        const sub = window.TabPersist?.getSub(getGuruPageKey(), "cbt_sub", "bank") || "bank";
+        switchCbtSub(sub);
+      }
       window.toggleMobileSidebar(true);
     }
 
@@ -3121,6 +3152,7 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
       if (sub === "sesi") loadCbtPaketGuru();
       if (sub === "pengawas") loadCbtPaketGuru(false, true);
       if (sub === "hasil") loadCbtPaketGuru(true, false);
+      if (window.TabPersist) window.TabPersist.saveSub(getGuruPageKey(), "cbt_sub", sub);
     }
 
     function hasArabicChars(str) {
@@ -4096,7 +4128,7 @@ WAJIB kembalikan HANYA JSON valid:
       await toggleRilisNilaiCbt(CBT_HASIL_PAKET.id, !!CBT_HASIL_PAKET.nilai_dirilis);
     }
 
-    async function logout() { await window.sb.auth.signOut(); window.location.href = "index.html"; }
+    async function logout() { if (window.TabPersist) window.TabPersist.clearAllForPrefix("guru_"); await window.sb.auth.signOut(); window.location.href = "index.html"; }
     init();
   </script>
 </body>

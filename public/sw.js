@@ -1,7 +1,7 @@
 // ============================================================================
 // SAPA SISWA v3.0 — SERVICE WORKER (PWA + OFFLINE CBT + PROGRESS REPORTER)
 // ============================================================================
-const CACHE_NAME = 'sapa-siswa-pwa-v3.10';
+const CACHE_NAME = 'sapa-siswa-pwa-v3.11.1';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -21,9 +21,9 @@ const CORE_ASSETS = [
   './assets/logo-sapa-siswa.png',
   './config.js',
   './manifest.json',
-  './assets/style.css?v=3.10',
-  './assets/cf-client.js?v=3.10',
-  './assets/app-core.js?v=3.10',
+  './assets/style.css?v=3.11.1',
+  './assets/cf-client.js?v=3.11.1',
+  './assets/app-core.js?v=3.11.1',
   './assets/icon-192.png',
   './assets/icon-512.png'
 ];
@@ -88,6 +88,6 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req).then(cached => cached || caches.match('./cbt.html') || caches.match('./index.html')))
+      .catch(() => caches.match(req).then(cached => cached || caches.match(url.pathname) || (req.mode === 'navigate' ? caches.match('./index.html') : undefined) || caches.match('./cbt.html')))
   );
 });

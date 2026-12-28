@@ -7,10 +7,10 @@
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#ffffff" />
   <link rel="apple-touch-icon" href="assets/icon-192.png" />
-  <link rel="stylesheet" href="assets/style.css?v=3.10" />
-  <script src="assets/cf-client.js?v=3.10"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.11.1" />
+  <script src="assets/cf-client.js?v=3.11.1"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.10"></script>
+  <script src="assets/app-core.js?v=3.11.1"></script>
 </head>
 <body class="portal-page">
   <header class="portal-header-white">
@@ -22,11 +22,11 @@
       </div>
     </div>
     <div class="flex" style="gap:8px;align-items:center;flex-wrap:wrap;">
-      <a href="berita.html" class="btn btn-yellow btn-sm news-notif-anchor" style="display:inline-flex;align-items:center;gap:6px;">
+      <button type="button" id="btnTopBeritaIndex" class="btn btn-yellow btn-sm news-notif-anchor" style="display:inline-flex;align-items:center;gap:6px;" onclick="bukaBeritaInlineIndex()">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/></svg>
         Berita &amp; Prestasi
         <span class="news-unread-balloon js-berita-balloon hidden">0</span>
-      </a>
+      </button>
       <span class="badge" style="background:#09090b;color:#facc15;font-weight:800;">SD/MI &amp; SMP/MTs</span>
     </div>
   </header>
@@ -35,7 +35,12 @@
     <!-- BARISAN LOGO SEKOLAH DINAMIS (MAKS 20, TENGAH, TERSEMBUNYI JIKA KOSONG) -->
     <div id="schoolLogoStrip" class="school-logo-strip hidden"></div>
 
-    <div class="login-shell">
+    <!-- PANEL BERITA GLOBAL INLINE (TIDAK KELUAR DARI APLIKASI SEBELUM LOGIN) -->
+    <section id="secBeritaInline" class="inline-news-shell hidden">
+      <div id="indexBeritaApp"></div>
+    </section>
+
+    <div id="loginShellWrap" class="login-shell">
       <div class="login-hero">
         <div>
           <h1 style="font-size:28px;font-weight:900;line-height:1.25;margin-bottom:8px;">SAPA SISWA</h1>
@@ -125,7 +130,7 @@
           <div style="font-size:11.5px;font-weight:800;color:#facc15;letter-spacing:.6px;text-transform:uppercase;">&#9733; KABAR &amp; PRESTASI TERKINI</div>
           <h2 style="font-size:18px;font-weight:900;color:#ffffff;margin:2px 0 0;">Berita Global &amp; Prestasi Terkini</h2>
         </div>
-        <a href="berita.html" class="btn btn-yellow btn-sm news-notif-anchor">Lihat Semua Berita &rarr;<span class="news-unread-balloon js-berita-balloon hidden">0</span></a>
+        <button type="button" class="btn btn-yellow btn-sm news-notif-anchor" onclick="bukaBeritaInlineIndex()">Lihat Semua Berita &rarr;<span class="news-unread-balloon js-berita-balloon hidden">0</span></button>
       </div>
       <div id="hotNewsStrip" class="hot-news-strip"></div>
     </section>
@@ -190,12 +195,45 @@
       } catch (e) { console.warn("Gagal memuat tampilan publik:", e); }
     }
 
-    function pilihPintu(tipe) {
-      const isOrtu = tipe === "ortu";
+    function tutupBeritaInlineIndex() {
+      document.getElementById("secBeritaInline")?.classList.add("hidden");
+      document.getElementById("loginShellWrap")?.classList.remove("hidden");
+      document.getElementById("schoolLogoStrip")?.classList.toggle("hidden", !document.getElementById("schoolLogoStrip")?.innerHTML.trim());
+      if (document.getElementById("hotNewsStrip")?.innerHTML.trim()) if (document.getElementById("secBeritaInline")?.classList.contains("hidden")) document.getElementById("secHotNews")?.classList.remove("hidden");
+      const lastDoor = window.TabPersist?.getSub("index_home", "pintu", "ortu") || "ortu";
+      if (window.TabPersist) {
+        window.TabPersist.saveSub("index_home", "br_id", "");
+        window.TabPersist.save("index_home", lastDoor, { replaceParams: true });
+      }
+    }
+    function bukaBeritaInlineIndex(articleId = "") {
+      document.getElementById("loginShellWrap")?.classList.add("hidden");
+      document.getElementById("secHotNews")?.classList.add("hidden");
+      document.getElementById("secBeritaInline")?.classList.remove("hidden");
+      if (window.TabPersist) {
+        window.TabPersist.save("index_home", "berita", { params: articleId ? { bid: articleId } : {}, replaceParams: true });
+      }
+      if (window.SmartBerita) {
+        window.SmartBerita.mount("indexBeritaApp", {
+          pageKey: "index_home",
+          forcePublicOnly: true,
+          initialArticleId: articleId || "",
+          backLabel: "Kembali ke Login",
+          onBackToApp: tutupBeritaInlineIndex
+        });
+      }
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+    function pilihPintu(tipe, skipPersist = false) {
+      const isOrtu = tipe !== "guru";
       document.getElementById("paneOrtu").classList.toggle("hidden", !isOrtu);
       document.getElementById("paneGuru").classList.toggle("hidden", isOrtu);
       document.getElementById("tabBtnOrtu").className = "role-tab-btn" + (isOrtu ? " active-ortu" : "");
       document.getElementById("tabBtnGuru").className = "role-tab-btn" + (!isOrtu ? " active-guru" : "");
+      if (!skipPersist && window.TabPersist) {
+        window.TabPersist.saveSub("index_home", "pintu", isOrtu ? "ortu" : "guru");
+        window.TabPersist.save("index_home", isOrtu ? "ortu" : "guru", { replaceParams: true });
+      }
     }
     document.getElementById("formOrtu").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -284,7 +322,7 @@
           const pPill = b.nama_siswa_prestasi
             ? `<div class="prestasi-pill">&#9733; ${esc(b.nama_siswa_prestasi)}${b.tingkat_prestasi ? " • " + esc(b.tingkat_prestasi) : ""}</div>`
             : "";
-          return `<a href="berita.html?id=${encodeURIComponent(b.id)}" class="news-card">
+          return `<a href="javascript:void(0)" class="news-card" onclick="bukaBeritaInlineIndex('${b.id}')">
             ${cover}
             <div class="news-card-body">
               <div class="flex" style="gap:5px;flex-wrap:wrap;margin-bottom:3px;">
@@ -305,6 +343,30 @@
       } catch {}
     }
     muatBeritaHotBeranda();
+
+    // Pulihkan tampilan terakhir di Beranda (Login Ortu / Login Guru / Berita Global Inline)
+    (function restoreIndexView() {
+      if (!window.TabPersist) return;
+      const hashRaw = String(window.location.hash || "").replace(/^#/, "");
+      const hashTab = hashRaw.split("?")[0];
+      const stored = window.TabPersist.resolveInitial("index_home", ["ortu", "guru", "berita"], "ortu");
+      const target = (hashTab === "berita" || stored === "berita") ? "berita" : (hashTab === "guru" || stored === "guru" ? "guru" : "ortu");
+      if (target === "berita") {
+        const aid = window.TabPersist.getParam("bid") || window.TabPersist.getSub("index_home", "br_id", "");
+        bukaBeritaInlineIndex(aid);
+      } else {
+        pilihPintu(target, true);
+      }
+      window.addEventListener("hashchange", () => {
+        const h = String(window.location.hash || "").replace(/^#/, "").split("?")[0];
+        if (h === "berita") bukaBeritaInlineIndex(window.TabPersist.getParam("bid") || "");
+        else if (h === "guru" || h === "ortu") {
+          tutupBeritaInlineIndex();
+          pilihPintu(h, true);
+        }
+      });
+    })();
+
 
     // ==================== PWA INSTALLER DENGAN PROGRES (KHUSUS BERANDA) ====================
     let deferredPwaPrompt = null;

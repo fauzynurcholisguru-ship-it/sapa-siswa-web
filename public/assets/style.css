@@ -1743,3 +1743,70 @@ input[type="file"] { max-width: 100%; overflow: hidden; text-overflow: ellipsis;
   display: block;
   background: #ffffff;
 }
+
+
+/* ==================== v3.11: TAB NAVIGASI IN-APP ORTU & BERITA DALAM TAB ==================== */
+.ortu-tab-bar {
+  display: flex;
+  gap: 6px;
+  background: #09090b;
+  padding: 6px;
+  border-radius: 14px;
+  border: 1.5px solid #facc15;
+  margin-bottom: 16px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.ortu-tab-bar::-webkit-scrollbar { display: none; }
+.ortu-tab-btn {
+  position: relative;
+  flex: 1 0 auto;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(250, 204, 21, 0.22);
+  background: transparent;
+  color: #e4e4e7;
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: all .15s;
+}
+.ortu-tab-btn:hover { background: rgba(250, 204, 21, 0.14); color: #fef08a; }
+.ortu-tab-btn.active {
+  background: #facc15;
+  color: #09090b;
+  border-color: #facc15;
+}
+@media (max-width: 600px) {
+  .ortu-tab-bar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow-x: visible;
+  }
+  .ortu-tab-btn {
+    padding: 8px 6px;
+    font-size: 12px;
+    min-height: 38px;
+  }
+}
+.inline-news-shell {
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+}
+.nav-item.nav-item-berita {
+  justify-content: flex-start;
+}
+.nav-item.nav-item-berita > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

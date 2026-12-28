@@ -6,10 +6,10 @@
   <title>Redaksi Berita Global — SAPA SISWA</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#09090b" />
-  <link rel="stylesheet" href="assets/style.css?v=3.10" />
-  <script src="assets/cf-client.js?v=3.10"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.11.1" />
+  <script src="assets/cf-client.js?v=3.11.1"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.10"></script>
+  <script src="assets/app-core.js?v=3.11.1"></script>
 </head>
 <body>
   <header class="topbar">
@@ -22,7 +22,7 @@
     </div>
     <div class="flex" style="gap:8px;flex-wrap:wrap;">
       <button type="button" class="oauth-pill-btn js-oauth-btn" onclick="window.GDriveOAuth.toggle()">Hubungkan Drive</button>
-      <a href="berita.html" target="_blank" class="btn btn-yellow btn-sm">Lihat Portal Berita</a>
+      <button type="button" class="btn btn-yellow btn-sm" onclick="switchTab('hm-portal')">Lihat Feed Berita</button>
       <button class="btn btn-danger btn-sm" onclick="logoutHumas()">Keluar</button>
     </div>
   </header>
@@ -32,9 +32,10 @@
   <div class="app-layout">
     <aside class="sidebar">
       <div class="nav-title">Redaksi Publikasi</div>
-      <button class="nav-item active" onclick="switchTab('hm-tulis', this)">Tulis Berita &amp; Prestasi (AI)</button>
-      <button class="nav-item" onclick="switchTab('hm-daftar', this); loadDaftarBeritaHumas();">Daftar Berita Global</button>
-      <button class="nav-item" onclick="switchTab('hm-pengaturan', this)">Pengaturan &amp; API Key AI</button>
+      <button class="nav-item active" data-tab="hm-tulis" onclick="switchTab('hm-tulis', this)">Tulis Berita &amp; Prestasi (AI)</button>
+      <button class="nav-item" data-tab="hm-daftar" onclick="switchTab('hm-daftar', this)">Daftar Berita Global</button>
+      <button class="nav-item nav-item-berita" data-tab="hm-portal" onclick="switchTab('hm-portal', this)"><span>Baca Berita Global</span><span class="news-unread-inline js-berita-balloon hidden">0</span></button>
+      <button class="nav-item" data-tab="hm-pengaturan" onclick="switchTab('hm-pengaturan', this)">Pengaturan &amp; API Key AI</button>
       <div style="margin-top:14px;padding-top:10px;border-top:1px dashed #cbd5e1;display:flex;flex-direction:column;gap:4px;">
         <a href="terms.html" target="_blank" style="font-size:12px;color:#475569;text-decoration:none;padding:5px 10px;border-radius:8px;font-weight:600;">Syarat &amp; Ketentuan</a>
         <a href="privacy.html" target="_blank" style="font-size:12px;color:#475569;text-decoration:none;padding:5px 10px;border-radius:8px;font-weight:600;">Kebijakan Privasi</a>
@@ -237,17 +238,38 @@
           </form>
         </div>
       </section>
+
+      <!-- FEED BERITA GLOBAL (DALAM APLIKASI) -->
+      <section id="hm-portal" class="tab-panel hidden">
+        <div id="hmBeritaApp"></div>
+      </section>
     </main>
   </div>
 
   <script>
     let HM = { profil: null, sekolah: null, list: [] };
 
+    function getHmPageKey() { return "humas_" + (HM.profil?.id || "u"); }
+    function loadPortalBeritaHumas(articleId = "") {
+      if (window.SmartBerita) {
+        window.SmartBerita.mount("hmBeritaApp", { pageKey: getHmPageKey(), forcePublicOnly: true, initialArticleId: articleId });
+      }
+    }
+    function bukaArtikelDiTabHumas(id) {
+      if (window.TabPersist) window.TabPersist.saveSub(getHmPageKey(), "br_id", id);
+      switchTab("hm-portal");
+    }
     function switchTab(id, btn) {
+      if (!document.getElementById(id)) id = "hm-tulis";
       document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
       document.getElementById(id)?.classList.remove("hidden");
       document.querySelectorAll(".sidebar .nav-item").forEach(b => b.classList.remove("active"));
-      if (btn) btn.classList.add("active");
+      const activeBtn = btn || window.TabPersist?.findNavButton(id);
+      if (activeBtn) activeBtn.classList.add("active");
+      if (window.TabPersist) window.TabPersist.save(getHmPageKey(), id);
+      if (id === "hm-daftar") loadDaftarBeritaHumas();
+      if (id !== "hm-portal" && window.TabPersist) window.TabPersist.saveSub(getHmPageKey(), "br_id", "");
+      if (id === "hm-portal") loadPortalBeritaHumas();
       window.toggleMobileSidebar(true);
     }
 
@@ -451,7 +473,7 @@
         <td>${b.views || 0}</td>
         <td>
           <div class="flex" style="gap:6px;flex-wrap:wrap;">
-            <a href="berita.html?id=${encodeURIComponent(b.id)}" target="_blank" class="btn btn-outline btn-sm">Buka</a>
+            <button type="button" class="btn btn-outline btn-sm" onclick="bukaArtikelDiTabHumas('${b.id}')">Buka</button>
             <button type="button" class="btn btn-yellow btn-sm" onclick="editBeritaHumas('${b.id}')">Edit</button>
             <button type="button" class="btn btn-danger btn-sm" onclick="hapusBeritaHumas('${b.id}')">Hapus</button>
           </div>
@@ -497,7 +519,7 @@
       document.getElementById("hmNewPass").value = "";
     });
 
-    async function logoutHumas() { await window.sb.auth.signOut(); window.location.href = "index.html"; }
+    async function logoutHumas() { if (window.TabPersist) window.TabPersist.clearAllForPrefix("humas_"); await window.sb.auth.signOut(); window.location.href = "index.html"; }
 
     async function initHumas() {
       const auth = await window.requireAuthRole(["humas", "superadmin"]);
@@ -511,6 +533,13 @@
       await loadDaftarBeritaHumas();
       if (window.GDriveOAuth) await window.GDriveOAuth.init();
       if (window.getActiveGeminiModel) await window.getActiveGeminiModel();
+      if (window.TabPersist) {
+        const validTabs = [...document.querySelectorAll(".tab-panel")].map(el => el.id);
+        const initTab = window.TabPersist.resolveInitial(getHmPageKey(), validTabs, "hm-tulis");
+        window.TabPersist.bindHashChange((t, b) => switchTab(t, b));
+        if (initTab !== "hm-tulis") switchTab(initTab, window.TabPersist.findNavButton(initTab));
+        else window.TabPersist.save(getHmPageKey(), "hm-tulis");
+      }
     }
     initHumas();
   </script>
