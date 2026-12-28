@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Perpustakaan Digital (E-Book PDF) — SAPA SISWA</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#ffffff" />
+  <link rel="apple-touch-icon" href="assets/icon-192.png" />
+  <link rel="stylesheet" href="assets/style.css?v=3.10" />
+  <script src="assets/cf-client.js?v=3.10"></script>
+  <script src="config.js"></script>
+  <script src="assets/app-core.js?v=3.10"></script>
+</head>
+<body style="background:#f8fafc;">
+  <header class="portal-header-white">
+    <a href="index.html" class="brand-wrap" style="text-decoration:none;color:inherit;">
+      <img src="assets/logo-sapa-siswa.png" alt="Logo SAPA SISWA" class="portal-logo-img" />
+      <div style="min-width:0;">
+        <div style="font-weight:900;font-size:16px;color:#09090b;line-height:1.15;">PERPUSTAKAAN DIGITAL</div>
+        <div id="ppHeaderSub" style="font-size:11.5px;color:#64748b;font-weight:600;">Pojok Literasi &amp; E-Book PDF SAPA SISWA</div>
+      </div>
+    </a>
+    <div class="flex" style="gap:8px;flex-wrap:wrap;align-items:center;">
+      <span id="ppRoleBadge" class="badge badge-yellow">Memuat akses...</span>
+      <a id="btnPpBack" href="index.html" class="btn btn-yellow btn-sm">&larr; Kembali</a>
+    </div>
+  </header>
+
+  <main style="max-width:1100px;margin:20px auto 40px;padding:0 14px;">
+    <div id="ppLoginWarn" class="card hidden" style="text-align:center;border-left:5px solid #facc15;">
+      <h2 style="margin:0 0 8px;color:#09090b;">Akses Khusus Pengguna Terdaftar</h2>
+      <p style="font-size:13.5px;color:#475569;margin-bottom:14px;">Silakan login terlebih dahulu sebagai Orang Tua, Guru, Kepala Sekolah, Admin Sekolah, Pengawas, atau Super Admin untuk membuka koleksi Perpustakaan Digital sesuai kelas Anda.</p>
+      <a href="index.html" class="btn btn-yellow">Masuk ke SAPA SISWA &rarr;</a>
+    </div>
+
+    <section id="ppMainWrap">
+      <div class="card" style="border-left:5px solid #facc15;">
+        <div class="card-header">
+          <div>
+            <div class="card-title" id="ppShelfTitle">Koleksi E-Book Digital</div>
+            <div id="ppShelfDesc" style="font-size:12.5px;color:#64748b;margin-top:2px;">Klik sampul buku untuk langsung membaca di dalam aplikasi.</div>
+          </div>
+          <span id="ppCountBadge" class="badge badge-blue">0 E-Book</span>
+        </div>
+
+        <div class="grid-3" style="align-items:end;">
+          <div class="form-group" style="margin:0;">
+            <label>Kategori Buku</label>
+            <select id="ppFltKategori" class="input" onchange="muatPerpustakaanPintar()">
+              <option value="">Semua Kategori</option>
+              <option value="Buku Pelajaran">Buku Pelajaran</option>
+              <option value="Buku Panduan Guru">Buku Panduan Guru</option>
+              <option value="Cerita Anak / Literasi">Cerita Anak / Literasi</option>
+              <option value="Komik Edukasi">Komik Edukasi</option>
+              <option value="Parenting & Umum">Parenting &amp; Umum</option>
+            </select>
+          </div>
+          <div class="form-group" style="margin:0;">
+            <label>Cari Judul / Penulis / Topik</label>
+            <input id="ppFltCari" class="input" placeholder="Ketik kata kunci buku..." onkeydown="if(event.key==='Enter') muatPerpustakaanPintar();" />
+          </div>
+          <div>
+            <button type="button" class="btn btn-yellow" style="width:100%;" onclick="muatPerpustakaanPintar()">Tampilkan Rak Buku</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="ppShelfGrid" class="ebook-shelf-grid"></div>
+    </section>
+  </main>
+
+  <footer style="text-align:center;padding:18px;background:#09090b;color:#e4e4e7;font-size:12px;border-top:3px solid #facc15;">
+    <div>&copy; 2026 <strong style="color:#facc15;">SAPA SISWA</strong> — Perpustakaan Digital Terpadu</div>
+    <div style="margin-top:6px;">
+      <a href="index.html" style="color:#fef08a;text-decoration:none;margin:0 8px;">Beranda</a> &bull;
+      <a href="berita.html" style="color:#fef08a;text-decoration:none;margin:0 8px;">Berita</a> &bull;
+      <a href="terms.html" style="color:#fef08a;text-decoration:none;margin:0 8px;">Syarat &amp; Ketentuan</a> &bull;
+      <a href="privacy.html" style="color:#fef08a;text-decoration:none;margin:0 8px;">Kebijakan Privasi</a>
+    </div>
+  </footer>
+
+  <script>
+    function getOrtuCredsPp() {
+      try {
+        const raw = localStorage.getItem("ortu_session") || sessionStorage.getItem("ortu_session");
+        if (!raw) return {};
+        const obj = JSON.parse(raw);
+        if (obj && obj.nisn && obj.pin) return { p_ortu_nisn: obj.nisn, p_ortu_pin: obj.pin };
+      } catch {}
+      return {};
+    }
+
+    async function muatPerpustakaanPintar() {
+      const grid = document.getElementById("ppShelfGrid");
+      grid.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:#64748b;">Memuat rak buku digital...</div>`;
+
+      const { data, error } = await window.sb.rpc("get_perpustakaan_pintar", {
+        ...getOrtuCredsPp(),
+        p_kategori: document.getElementById("ppFltKategori").value || null,
+        p_q: document.getElementById("ppFltCari").value.trim() || null
+      });
+
+      if (error || !data) {
+        grid.innerHTML = `<div class="alert-box alert-error" style="grid-column:1/-1;">Gagal memuat perpustakaan: ${error?.message || "Kesalahan server"}</div>`;
+        return;
+      }
+
+      if (!data.logged_in) {
+        document.getElementById("ppMainWrap").classList.add("hidden");
+        document.getElementById("ppLoginWarn").classList.remove("hidden");
+        document.getElementById("ppRoleBadge").textContent = "Belum Login";
+        return;
+      }
+
+      document.getElementById("ppLoginWarn").classList.add("hidden");
+      document.getElementById("ppMainWrap").classList.remove("hidden");
+      document.getElementById("ppRoleBadge").textContent = data.label || "Terdaftar";
+      document.getElementById("ppHeaderSub").textContent = data.label || "Perpustakaan Digital SAPA SISWA";
+
+      const backBtn = document.getElementById("btnPpBack");
+      backBtn.href = data.role === "ortu" ? "ortu.html" : window.getDefaultRouteByRole(data.role);
+      backBtn.innerHTML = "&larr; Kembali ke Dashboard";
+
+      if (data.role === "ortu") {
+        document.getElementById("ppShelfTitle").textContent = "Rak E-Book Khusus Kelas " + ((data.grades && data.grades.length) ? data.grades.join(", ") : "Anak");
+        document.getElementById("ppShelfDesc").textContent = "Menampilkan koleksi E-Book PDF yang sesuai dengan kelas & jenjang anak Anda.";
+      } else if (data.role === "pendidik") {
+        document.getElementById("ppShelfTitle").textContent = "Rak E-Book Pendidik — Kelas " + ((data.grades && data.grades.length) ? data.grades.join(", ") : "Ampu");
+        document.getElementById("ppShelfDesc").textContent = "Menampilkan E-Book pelajaran, literasi, dan buku panduan guru khusus untuk kelas yang Anda ampu.";
+      } else {
+        document.getElementById("ppShelfTitle").textContent = "Seluruh Koleksi Perpustakaan Digital";
+        document.getElementById("ppShelfDesc").textContent = "Menampilkan koleksi E-Book PDF yang dikelola terpusat oleh Super Admin.";
+      }
+
+      const list = data.list || [];
+      document.getElementById("ppCountBadge").textContent = list.length + " E-Book";
+
+      if (!list.length) {
+        grid.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:#64748b;">Belum ada koleksi E-Book PDF yang tersedia untuk filter / kelas ini.</div>`;
+        return;
+      }
+      grid.innerHTML = list.map(b => window.renderEbookCardHtml(b)).join("");
+    }
+
+    muatPerpustakaanPintar();
+  </script>
+</body>
+</html>

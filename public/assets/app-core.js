@@ -2171,6 +2171,7 @@
     eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
     edit: '<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>',
     news: '<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/>',
+    book: '<path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20"/><path d="M8 7h8"/><path d="M8 11h6"/>',
     chart: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>'
   };
 
@@ -2199,6 +2200,7 @@
     if (t.includes("sekolah") || t.includes("identitas")) return "school";
     if (t.includes("admin") || t.includes("guru") || t.includes("pendidik") || t.includes("kepsek")) return "shield";
     if (t.includes("nfc") || t.includes("kartu")) return "card";
+    if (t.includes("perpustakaan") || t.includes("ebook") || t.includes("e-book") || t.includes("literasi")) return "book";
     if (t.includes("berita") || t.includes("prestasi") || t.includes("redaksi")) return "news";
     if (t.includes("pengumuman")) return "bell";
     if (t.includes("tampilan") || t.includes("logo") || t.includes("drive")) return "palette";
@@ -2545,6 +2547,144 @@ Kembalikan HANYA JSON valid dengan struktur PERSIS:
       };
       window.applyBeritaNotifUi(window._SAPA_BERITA_NOTIF.unreadCount);
     } catch {}
+  };
+
+
+  // ============================================================================
+  // v3.10: PERPUSTAKAAN DIGITAL E-BOOK PDF (DRIVE PARSER + RAK BUKU + IN-APP READER)
+  // ============================================================================
+  window.parseDrivePdfLinks = function (rawUrl) {
+    const s = String(rawUrl || "").trim();
+    if (!s) return { isDrive: false, fileId: "", previewUrl: "", viewUrl: "", autoCoverUrl: "" };
+    let fid = "";
+    const m1 = s.match(/\/file\/d\/([a-zA-Z0-9_-]{15,})/);
+    const m2 = s.match(/[?&]id=([a-zA-Z0-9_-]{15,})/);
+    if (m1) fid = m1[1];
+    else if (m2) fid = m2[1];
+    else if (/^[a-zA-Z0-9_-]{20,}$/.test(s)) fid = s;
+
+    if (fid) {
+      return {
+        isDrive: true,
+        fileId: fid,
+        previewUrl: `https://drive.google.com/file/d/${fid}/preview`,
+        viewUrl: `https://drive.google.com/file/d/${fid}/view?usp=sharing`,
+        autoCoverUrl: `https://drive.google.com/thumbnail?id=${fid}&sz=w600`
+      };
+    }
+    const isPdfDirect = /\.pdf(\?|$)/i.test(s);
+    return {
+      isDrive: false,
+      fileId: "",
+      previewUrl: isPdfDirect ? `https://docs.google.com/gview?embedded=true&url=${encodeURIComponent(s)}` : s,
+      viewUrl: s,
+      autoCoverUrl: ""
+    };
+  };
+
+  window._EBOOK_STORE_MAP = {};
+
+  window.renderEbookCardHtml = function (book) {
+    if (!book) return "";
+    window._EBOOK_STORE_MAP[book.id] = book;
+    const esc = (v) => String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    const links = window.parseDrivePdfLinks(book.pdf_url);
+    const coverSrc = String(book.cover_url || "").trim() || links.autoCoverUrl || "";
+    const klsLbl = (!book.kelas_target || String(book.kelas_target).toUpperCase() === "SEMUA")
+      ? `Semua Kelas${book.jenjang && book.jenjang !== "SEMUA" ? " " + book.jenjang : ""}`
+      : `Kelas ${book.kelas_target}`;
+    const audBadge = book.audiens === "guru"
+      ? `<span class="badge" style="background:#18181b;color:#facc15;font-size:10px;">Khusus Guru</span>`
+      : "";
+
+    const fallbackHtml = `<div class="ebook-cover-fallback">
+      <div class="ebook-spine-accent"></div>
+      <div style="font-size:10px;letter-spacing:.7px;color:#facc15;font-weight:800;text-transform:uppercase;margin-bottom:6px;">${esc(book.kategori || "E-Book")}</div>
+      <div style="font-size:14px;font-weight:900;color:#ffffff;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">${esc(book.judul)}</div>
+      <div style="font-size:11px;color:#d4d4d8;margin-top:8px;">${esc(book.penulis || "Perpustakaan SAPA SISWA")}</div>
+    </div>`;
+
+    const coverHtml = coverSrc
+      ? `<img src="${esc(coverSrc)}" alt="${esc(book.judul)}" class="ebook-cover-img" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" /><div class="ebook-cover-fallback" style="display:none;"><div class="ebook-spine-accent"></div><div style="font-size:10px;letter-spacing:.7px;color:#facc15;font-weight:800;text-transform:uppercase;margin-bottom:6px;">${esc(book.kategori || "E-Book")}</div><div style="font-size:14px;font-weight:900;color:#ffffff;line-height:1.3;">${esc(book.judul)}</div></div>`
+      : fallbackHtml;
+
+    return `<div class="ebook-card" onclick="window.bukaReaderEbookById('${esc(book.id)}')">
+      <div class="ebook-cover-wrap">
+        ${coverHtml}
+        <span class="ebook-grade-pill">${esc(klsLbl)}</span>
+      </div>
+      <div class="ebook-body">
+        <div class="flex" style="gap:4px;flex-wrap:wrap;margin-bottom:4px;">
+          <span class="badge badge-yellow" style="font-size:10px;">${esc(book.kategori || "Buku")}</span>
+          ${audBadge}
+        </div>
+        <div class="ebook-title">${esc(book.judul)}</div>
+        <div class="ebook-author">${esc(book.penulis || "SAPA SISWA Digital Library")}</div>
+        ${book.deskripsi ? `<div class="ebook-desc">${esc(book.deskripsi)}</div>` : ""}
+        <div class="ebook-foot">
+          <span style="font-size:11px;color:#64748b;">&#128065; ${Number(book.views || 0)}x dibaca</span>
+          <span class="ebook-read-cta">Baca &rarr;</span>
+        </div>
+      </div>
+    </div>`;
+  };
+
+  window.bukaReaderEbookById = function (id) {
+    const b = window._EBOOK_STORE_MAP[id];
+    if (!b) return;
+    window.bukaReaderEbookModal(b);
+  };
+
+  window.bukaReaderEbookModal = function (book) {
+    if (!book) return;
+    const links = window.parseDrivePdfLinks(book.pdf_url);
+    if (!links.previewUrl) return alert("Tautan PDF E-Book tidak valid.");
+
+    let modal = document.getElementById("sapaEbookReaderModal");
+    if (!modal) {
+      modal = document.createElement("div");
+      modal.id = "sapaEbookReaderModal";
+      modal.className = "modal-backdrop ebook-reader-backdrop hidden";
+      modal.innerHTML = `
+        <div class="ebook-reader-box">
+          <div class="ebook-reader-head">
+            <div style="min-width:0;flex:1;">
+              <div id="ebrTitle" style="font-weight:900;font-size:15px;color:#facc15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">-</div>
+              <div id="ebrMeta" style="font-size:11.5px;color:#d4d4d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">-</div>
+            </div>
+            <div class="flex" style="gap:6px;flex-shrink:0;">
+              <a id="ebrOpenTab" href="#" target="_blank" rel="noopener" class="btn btn-yellow btn-sm">Buka / Unduh</a>
+              <button type="button" class="btn btn-danger btn-sm" onclick="window.tutupReaderEbookModal()">Tutup</button>
+            </div>
+          </div>
+          <div class="ebook-reader-body">
+            <iframe id="ebrFrame" src="about:blank" class="ebook-reader-frame" allow="autoplay; fullscreen" allowfullscreen></iframe>
+          </div>
+        </div>`;
+      modal.addEventListener("click", (ev) => {
+        if (ev.target === modal) window.tutupReaderEbookModal();
+      });
+      document.body.appendChild(modal);
+    }
+
+    const klsLbl = (!book.kelas_target || String(book.kelas_target).toUpperCase() === "SEMUA") ? "Semua Kelas" : ("Kelas " + book.kelas_target);
+    document.getElementById("ebrTitle").textContent = book.judul || "E-Book PDF";
+    document.getElementById("ebrMeta").textContent = `${book.kategori || "E-Book"} • ${klsLbl}${book.penulis ? " • " + book.penulis : ""}`;
+    document.getElementById("ebrOpenTab").href = links.viewUrl || book.pdf_url;
+    document.getElementById("ebrFrame").src = links.previewUrl;
+    modal.classList.remove("hidden");
+
+    if (book.id && window.sb) {
+      window.sb.rpc("catat_baca_ebook", { p_id: book.id }).catch(() => {});
+    }
+  };
+
+  window.tutupReaderEbookModal = function () {
+    const modal = document.getElementById("sapaEbookReaderModal");
+    if (!modal) return;
+    const fr = document.getElementById("ebrFrame");
+    if (fr) fr.src = "about:blank";
+    modal.classList.add("hidden");
   };
 
 })();

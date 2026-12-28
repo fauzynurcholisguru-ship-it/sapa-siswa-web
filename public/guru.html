@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Dashboard Pendidik</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.9.1" />
-  <script src="assets/cf-client.js?v=3.9.1"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.10" />
+  <script src="assets/cf-client.js?v=3.10"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.9.1"></script>
+  <script src="assets/app-core.js?v=3.10"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -46,6 +46,7 @@
       <button class="nav-item" onclick="switchTab('tab-ai', this)">Administrasi Guru (AI)</button>
       <button id="navBtnCbt" class="nav-item" onclick="switchTab('tab-cbt', this); loadCbtPaketGuru(); loadBankSoalCbt();">CBT, Pengawas &amp; Bank Soal</button>
       <button class="nav-item" onclick="switchTab('tab-arsip-drive', this)">Arsip &amp; QR Meja Supervisi</button>
+      <button class="nav-item" onclick="switchTab('tab-perpustakaan', this); loadPerpustakaanGuru();">Perpustakaan Digital (E-Book)</button>
       <button class="nav-item" onclick="switchTab('tab-kalender', this); loadKalenderGuru();">Kalender Pendidikan</button>
       <button class="nav-item" onclick="switchTab('tab-pengaturan', this)">Pengaturan &amp; API Key</button>
           <div style="margin-top:14px;padding-top:10px;border-top:1px dashed #cbd5e1;display:flex;flex-direction:column;gap:4px;">
@@ -883,6 +884,41 @@
       </section>
 
       <!-- 9B. KALENDER PENDIDIKAN (GLOBAL SUPER ADMIN + INTERNAL SEKOLAH — v8.0) -->
+      
+      <!-- 10B. PERPUSTAKAAN DIGITAL E-BOOK PDF (OTOMATIS KHUSUS KELAS GURU) -->
+      <section id="tab-perpustakaan" class="tab-panel hidden">
+        <div class="card" style="border-left:5px solid #facc15;">
+          <div class="card-header">
+            <div>
+              <div class="card-title">Perpustakaan Digital — E-Book Kelas <span id="guruPerpusKelasLbl">-</span></div>
+              <div style="font-size:12px;color:#64748b;margin-top:2px;">Koleksi E-Book PDF resmi yang dikelola Super Admin, difilter otomatis sesuai kelas yang Anda ampu.</div>
+            </div>
+            <div class="flex" style="gap:6px;flex-wrap:wrap;">
+              <a href="perpustakaan.html" target="_blank" class="btn btn-outline btn-sm">Buka Layar Penuh &rarr;</a>
+              <button type="button" class="btn btn-yellow btn-sm" onclick="loadPerpustakaanGuru()">Refresh</button>
+            </div>
+          </div>
+          <div class="grid-3" style="align-items:end;margin-bottom:14px;">
+            <div class="form-group" style="margin:0;">
+              <label>Kategori Buku</label>
+              <select id="guruPerpusKat" class="input" onchange="renderPerpustakaanGuru()">
+                <option value="">Semua Kategori</option>
+                <option value="Buku Pelajaran">Buku Pelajaran</option>
+                <option value="Buku Panduan Guru">Buku Panduan Guru</option>
+                <option value="Cerita Anak / Literasi">Cerita Anak / Literasi</option>
+                <option value="Komik Edukasi">Komik Edukasi</option>
+                <option value="Parenting & Umum">Parenting &amp; Umum</option>
+              </select>
+            </div>
+            <div class="form-group" style="margin:0;grid-column:span 2;">
+              <label>Cari Judul / Penulis</label>
+              <input id="guruPerpusCari" class="input" placeholder="Ketik kata kunci buku..." oninput="renderPerpustakaanGuru()" />
+            </div>
+          </div>
+          <div id="guruPerpusGrid" class="ebook-shelf-grid"></div>
+        </div>
+      </section>
+
       <section id="tab-kalender" class="tab-panel hidden">
         <div class="card">
           <div class="card-header">
@@ -3027,6 +3063,33 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
 
     // ==================== KALENDER PENDIDIKAN (GURU v8.0) ====================
     let GURU_KALENDER = [];
+    
+    // ==================== PERPUSTAKAAN DIGITAL GURU (OTOMATIS KHUSUS KELAS AMPU v3.10) ====================
+    let GURU_EBOOKS = [];
+    async function loadPerpustakaanGuru() {
+      const grid = document.getElementById("guruPerpusGrid");
+      if (grid) grid.innerHTML = `<div class="card" style="grid-column:1/-1;text-align:center;color:#64748b;">Memuat koleksi E-Book kelas Anda...</div>`;
+      const { data, error } = await window.sb.rpc("get_perpustakaan_pintar", {});
+      if (error || !data) {
+        if (grid) grid.innerHTML = `<div class="alert-box alert-error" style="grid-column:1/-1;">${error?.message || "Gagal memuat perpustakaan."}</div>`;
+        return;
+      }
+      GURU_EBOOKS = data.list || [];
+      const lbl = document.getElementById("guruPerpusKelasLbl");
+      if (lbl) lbl.textContent = (data.grades && data.grades.length) ? data.grades.join(", ") : (STATE.kelasAktif || "-");
+      renderPerpustakaanGuru();
+    }
+    function renderPerpustakaanGuru() {
+      const grid = document.getElementById("guruPerpusGrid");
+      if (!grid) return;
+      const kat = document.getElementById("guruPerpusKat")?.value || "";
+      const q = (document.getElementById("guruPerpusCari")?.value || "").trim().toLowerCase();
+      const filtered = GURU_EBOOKS.filter(b => (!kat || b.kategori === kat) && (!q || `${b.judul} ${b.penulis} ${b.deskripsi}`.toLowerCase().includes(q)));
+      grid.innerHTML = filtered.length
+        ? filtered.map(b => window.renderEbookCardHtml(b)).join("")
+        : `<div class="card" style="grid-column:1/-1;text-align:center;color:#64748b;">Belum ada koleksi E-Book PDF untuk kelas yang Anda ampu.</div>`;
+    }
+
     async function loadKalenderGuru() {
       const inp = document.getElementById("guruKalBulan");
       if (inp && !inp.value) inp.value = window.todayISO().slice(0, 7);

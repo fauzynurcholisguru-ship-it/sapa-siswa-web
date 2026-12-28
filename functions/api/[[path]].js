@@ -10,7 +10,7 @@ const ALLOWED_TABLES = new Set([
   "catatan_siswa", "nilai_rapor", "konfigurasi_nilai",
   "master_eskul_kokurikuler", "nilai_eskul_kokurikuler",
   "arsip_administrasi_guru", "arsip_tahunan",
-  "cbt_bank_soal", "cbt_paket_ujian", "cbt_peserta_status", "cbt_hasil_ujian", "berita"
+  "cbt_bank_soal", "cbt_paket_ujian", "cbt_peserta_status", "cbt_hasil_ujian", "berita", "perpustakaan_ebook"
 ]);
 
 const JSON_COLS = new Set([
@@ -717,6 +717,9 @@ export async function onRequest(context) {
 async function handleDb(env, user, q) {
   const table = sanitizeIdent(q.table);
   if (!ALLOWED_TABLES.has(table)) return { data: null, error: { message: "Tabel tidak diizinkan: " + table } };
+  if (table === "perpustakaan_ebook" && action !== "select" && (!user || user.role !== "superadmin")) {
+    return { data: null, error: { message: "Hanya Super Admin yang dapat mengatur koleksi Perpustakaan Digital." } };
+  }
   if (!user) return { data: null, error: { message: "Autentikasi diperlukan." } };
 
   const action = q.action || "select";
@@ -1048,7 +1051,17 @@ async function handleRpc(env, user, name, p) {
             AND ((b.sekolah_id = ? AND b.visibilitas = 'internal') OR (b.sekolah_id IS NULL AND b.visibilitas = 'publik'))
           ORDER BY b.is_hot DESC, b.created_at DESC
           LIMIT 8
-        `).bind(siswa.sekolah_id).all()).results || []
+        `).bind(siswa.sekolah_id).all()).results || [],
+        ebooks: await (async () => {
+          try {
+            const allEb = (await env.DB.prepare("SELECT * FROM perpustakaan_ebook WHERE aktif = 1 ORDER BY created_at DESC LIMIT 200").all()).results || [];
+            const swGrades = extractGradesFromRombelStr(siswa.kelas);
+            const swJenj = String(sekolah?.jenjang || "").toUpperCase();
+            return allEb
+              .map(x => normRowOut(x, "perpustakaan_ebook"))
+              .filter(b => matchEbookForViewer(b, { role: "ortu", jenjang: swJenj, allowedGrades: swGrades, isSuperAdmin: false }));
+          } catch { return []; }
+        })()
       },
       error: null
     };
@@ -1448,6 +1461,152 @@ async function handleRpc(env, user, name, p) {
       },
       error: null
     };
+  }
+
+
+  // 5D. v3.10: PERPUSTAKAAN DIGITAL E-BOOK PDF (FILTER OTOMATIS PERAN, JENJANG & KELAS)
+  function extractGradesFromRombelStr(str) {
+    const out = [];
+    String(str || "").split(/[,;]+/).forEach(tok => {
+      const m = tok.trim().match(/\d+/);
+      if (m && !out.includes(m[0])) out.push(m[0]);
+    });
+    return out;
+  }
+
+  function matchEbookForViewer(book, { role, jenjang, allowedGrades, isSuperAdmin }) {
+    if (!book) return false;
+    if (isSuperAdmin) return true;
+    if (!book.aktif) return false;
+
+    const bJenj = String(book.jenjang || "SEMUA").toUpperCase();
+    const bAud = String(book.audiens || "semua").toLowerCase();
+    const rawKls = String(book.kelas_target || "SEMUA").trim().toUpperCase();
+    const bGrades = (rawKls === "" || rawKls === "SEMUA" || rawKls === "ALL")
+      ? ["SEMUA"]
+      : rawKls.split(/[,;]+/).map(x => { const m = x.trim().match(/\d+/); return m ? m[0] : x.trim(); }).filter(Boolean);
+
+    // Filter Jenjang (jika viewer terikat sekolah SD/SMP)
+    if (jenjang && bJenj !== "SEMUA" && bJenj !== String(jenjang).toUpperCase()) {
+      return false;
+    }
+
+    // Filter Audiens & Kelas berdasarkan peran
+    if (role === "ortu") {
+      if (bAud === "guru") return false;
+      if (!bGrades.includes("SEMUA")) {
+        if (!allowedGrades.length) return false;
+        if (!allowedGrades.some(g => bGrades.includes(g))) return false;
+      }
+      return true;
+    }
+
+    if (role === "pendidik") {
+      if (bAud === "ortu") return false;
+      if (!bGrades.includes("SEMUA")) {
+        if (!allowedGrades.length) return false;
+        if (!allowedGrades.some(g => bGrades.includes(g))) return false;
+      }
+      return true;
+    }
+
+    // Kepsek / Admin Sekolah / Pengawas / Humas -> dapat melihat seluruh koleksi aktif (sesuai jenjang jika terikat sekolah)
+    return true;
+  }
+
+  if (name === "get_perpustakaan_pintar") {
+    let viewerRole = "tamu";
+    let viewerLabel = "Silakan login untuk mengakses Perpustakaan Digital";
+    let viewerJenjang = "";
+    let allowedGrades = [];
+    let isSuperAdmin = false;
+    let isLoggedIn = false;
+
+    if (user) {
+      isLoggedIn = true;
+      viewerRole = user.role;
+      if (user.role === "superadmin") {
+        isSuperAdmin = true;
+        viewerLabel = "Super Admin — Semua Koleksi E-Book";
+      } else {
+        let sk = null;
+        if (user.sekolah_id) {
+          sk = await env.DB.prepare("SELECT nama_sekolah, jenjang FROM sekolah WHERE id = ?").bind(user.sekolah_id).first();
+          viewerJenjang = sk?.jenjang || "";
+        }
+        if (user.role === "pendidik") {
+          const rawKls = (user.peran_guru === "Guru Kelas" && user.wali_kelas_rombel)
+            ? user.wali_kelas_rombel
+            : [user.wali_kelas_rombel || "", user.kelas_pengampu || ""].filter(Boolean).join(",");
+          allowedGrades = extractGradesFromRombelStr(rawKls);
+          const klsTxt = allowedGrades.length ? ("Kelas " + allowedGrades.join(", ")) : "Semua Kelas";
+          viewerLabel = `${user.peran_guru === "Guru Mapel" ? "Guru Mapel" : "Guru Kelas"} (${klsTxt}${viewerJenjang ? " • " + viewerJenjang : ""})`;
+        } else if (user.role === "kepsek" || user.role === "admin") {
+          viewerLabel = `${user.role === "kepsek" ? "Kepala Sekolah" : "Admin Sekolah"} — Semua Koleksi ${viewerJenjang || "Sekolah"}`;
+        } else if (user.role === "pengawas") {
+          viewerLabel = "Pengawas Kecamatan — Semua Koleksi E-Book";
+        } else {
+          viewerLabel = "Redaksi — Semua Koleksi E-Book";
+        }
+      }
+    } else if (p.p_ortu_nisn && p.p_ortu_pin) {
+      const sw = await env.DB.prepare("SELECT s.nama_siswa, s.kelas, sk.nama_sekolah, sk.jenjang FROM siswa s JOIN sekolah sk ON sk.id = s.sekolah_id WHERE s.nisn = ? AND s.pin_ortu = ? LIMIT 1")
+        .bind(String(p.p_ortu_nisn).trim(), String(p.p_ortu_pin).trim()).first();
+      if (sw) {
+        isLoggedIn = true;
+        viewerRole = "ortu";
+        viewerJenjang = sw.jenjang || "";
+        allowedGrades = extractGradesFromRombelStr(sw.kelas);
+        viewerLabel = `Orang Tua (${sw.nama_siswa} • Kelas ${sw.kelas})`;
+      }
+    }
+
+    if (!isLoggedIn) {
+      return { data: { logged_in: false, role: "tamu", label: viewerLabel, list: [] }, error: null };
+    }
+
+    let rows = [];
+    try {
+      const sqlAll = (isSuperAdmin && p.p_include_inactive)
+        ? "SELECT * FROM perpustakaan_ebook ORDER BY created_at DESC LIMIT 300"
+        : "SELECT * FROM perpustakaan_ebook WHERE aktif = 1 ORDER BY created_at DESC LIMIT 300";
+      rows = (await env.DB.prepare(sqlAll).all()).results || [];
+    } catch (tblErr) {
+      if (/no such table:\s*perpustakaan_ebook/i.test(String(tblErr?.message || tblErr))) {
+        return { data: { logged_in: true, role: viewerRole, jenjang: viewerJenjang, grades: allowedGrades, label: viewerLabel, list: [], needs_patch: true }, error: null };
+      }
+      throw tblErr;
+    }
+
+    const katFlt = String(p.p_kategori || "").trim();
+    const qFlt = String(p.p_q || "").trim().toLowerCase();
+
+    const filtered = rows
+      .map(r => normRowOut(r, "perpustakaan_ebook"))
+      .filter(b => matchEbookForViewer(b, { role: viewerRole, jenjang: viewerJenjang, allowedGrades, isSuperAdmin }))
+      .filter(b => !katFlt || b.kategori === katFlt)
+      .filter(b => !qFlt || `${b.judul} ${b.penulis} ${b.deskripsi} ${b.kategori} ${b.kelas_target}`.toLowerCase().includes(qFlt));
+
+    return {
+      data: {
+        logged_in: true,
+        role: viewerRole,
+        jenjang: viewerJenjang,
+        grades: allowedGrades,
+        label: viewerLabel,
+        list: filtered
+      },
+      error: null
+    };
+  }
+
+  if (name === "catat_baca_ebook") {
+    const id = String(p.p_id || "").trim();
+    if (!id) return { data: { sukses: false }, error: null };
+    try {
+      await env.DB.prepare("UPDATE perpustakaan_ebook SET views = COALESCE(views, 0) + 1 WHERE id = ?").bind(id).run();
+    } catch {}
+    return { data: { sukses: true }, error: null };
   }
 
   // --- AUTH REQUIRED RPCs BELOW ---
@@ -2134,6 +2293,52 @@ async function handleRpc(env, user, name, p) {
       },
       error: null
     };
+  }
+
+
+  // 15. v3.10: KELOLA E-BOOK PERPUSTAKAAN DIGITAL (KHUSUS SUPER ADMIN ONLY)
+  if (name === "simpan_ebook") {
+    if (user.role !== "superadmin") {
+      return { data: { sukses: false, pesan: "Hanya Super Admin yang berwenang mengatur link PDF E-Book Perpustakaan." }, error: null };
+    }
+    const judul = String(p.p_judul || "").trim();
+    const pdfUrl = String(p.p_pdf_url || "").trim();
+    if (!judul || !pdfUrl) return { data: { sukses: false, pesan: "Judul E-Book dan Link PDF wajib diisi." }, error: null };
+
+    const penulis = String(p.p_penulis || "").trim();
+    const deskripsi = String(p.p_deskripsi || "").trim();
+    const kategori = String(p.p_kategori || "Buku Pelajaran").trim();
+    const jenjang = ["SD", "SMP", "SEMUA"].includes(String(p.p_jenjang || "").toUpperCase()) ? String(p.p_jenjang).toUpperCase() : "SEMUA";
+    const kelasTargetRaw = String(p.p_kelas_target || "SEMUA").trim().toUpperCase();
+    const kelasTarget = kelasTargetRaw || "SEMUA";
+    const audiens = ["semua", "guru", "ortu"].includes(String(p.p_audiens || "").toLowerCase()) ? String(p.p_audiens).toLowerCase() : "semua";
+    const coverUrl = String(p.p_cover_url || "").trim();
+    const aktif = p.p_aktif === false || p.p_aktif === 0 ? 0 : 1;
+    const nowIso = nowWibDateTime().iso;
+
+    if (p.p_id) {
+      await env.DB.prepare(`
+        UPDATE perpustakaan_ebook
+        SET judul = ?, penulis = ?, deskripsi = ?, kategori = ?, jenjang = ?, kelas_target = ?, audiens = ?, pdf_url = ?, cover_url = ?, aktif = ?, updated_at = ?
+        WHERE id = ?
+      `).bind(judul, penulis, deskripsi, kategori, jenjang, kelasTarget, audiens, pdfUrl, coverUrl, aktif, nowIso, p.p_id).run();
+      return { data: { sukses: true, id: p.p_id, pesan: "Data E-Book berhasil diperbarui!" }, error: null };
+    }
+
+    const newId = crypto.randomUUID();
+    await env.DB.prepare(`
+      INSERT INTO perpustakaan_ebook (id, judul, penulis, deskripsi, kategori, jenjang, kelas_target, audiens, pdf_url, cover_url, aktif, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).bind(newId, judul, penulis, deskripsi, kategori, jenjang, kelasTarget, audiens, pdfUrl, coverUrl, aktif, nowIso, nowIso).run();
+    return { data: { sukses: true, id: newId, pesan: "E-Book PDF berhasil ditambahkan ke Perpustakaan Digital!" }, error: null };
+  }
+
+  if (name === "hapus_ebook") {
+    if (user.role !== "superadmin") {
+      return { data: { sukses: false, pesan: "Hanya Super Admin yang dapat menghapus E-Book." }, error: null };
+    }
+    await env.DB.prepare("DELETE FROM perpustakaan_ebook WHERE id = ?").bind(String(p.p_id || "")).run();
+    return { data: { sukses: true, pesan: "E-Book berhasil dihapus." }, error: null };
   }
 
   return { data: null, error: { message: "RPC tidak ditemukan: " + name } };

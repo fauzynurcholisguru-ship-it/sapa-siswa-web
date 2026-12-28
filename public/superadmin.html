@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Dashboard Super Admin Pusat</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.9.1" />
-  <script src="assets/cf-client.js?v=3.9.1"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.10" />
+  <script src="assets/cf-client.js?v=3.10"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.9.1"></script>
+  <script src="assets/app-core.js?v=3.10"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -36,6 +36,7 @@
       <button class="nav-item" onclick="switchTab('sa-sekolah', this)">Kelola Sekolah (NPSN &amp; Nama)</button>
       <button class="nav-item" onclick="switchTab('sa-admin', this)">Kelola Akun Admin Sekolah</button>
       <button class="nav-item" onclick="switchTab('sa-pengawas', this); loadPengawasSa();">Kelola Pengawas Kecamatan</button>
+      <button class="nav-item" onclick="switchTab('sa-perpustakaan', this); loadPerpustakaanSa();">Perpustakaan Digital (E-Book PDF)</button>
       <button class="nav-item" onclick="switchTab('sa-berita', this); loadBeritaSa();"><span>Portal Berita &amp; Akun Humas</span><span class="news-unread-inline js-berita-balloon hidden">0</span></button>
       <button class="nav-item" onclick="switchTab('sa-guru', this); loadGuruPerSekolahSa();">Kelola Guru Per Sekolah</button>
       <button class="nav-item" onclick="switchTab('sa-nfc', this); loadNfcSiswaSuperAdmin();">Daftar Kartu NFC Siswa</button>
@@ -195,6 +196,116 @@
       </section>
 
       <!-- 3C. PORTAL BERITA & AKUN PEMBUAT BERITA (HUMAS) -->
+      
+      <!-- 3B2. PERPUSTAKAAN DIGITAL E-BOOK PDF (KHUSUS SUPER ADMIN ONLY) -->
+      <section id="sa-perpustakaan" class="tab-panel hidden">
+        <div class="card" style="border-left:5px solid #facc15;">
+          <div class="card-header">
+            <div>
+              <div class="card-title" id="saEbFormTitle">Tambah Link E-Book PDF (Perpustakaan Digital)</div>
+              <div style="font-size:12px;color:#64748b;margin-top:2px;">Hanya Super Admin yang dapat mengatur link PDF. Unggah PDF manual ke Google Drive (set izin <em>Anyone with the link - Viewer</em>), lalu tempel linknya di sini.</div>
+            </div>
+            <a href="perpustakaan.html" target="_blank" class="btn btn-outline btn-sm">Lihat Rak Perpustakaan &rarr;</a>
+          </div>
+
+          <form id="formEbookSa">
+            <input type="hidden" id="saEbEditId" />
+            <div class="grid-3">
+              <div class="form-group" style="grid-column:span 2;">
+                <label>Judul E-Book *</label>
+                <input id="saEbJudul" class="input" placeholder="Contoh: Buku Siswa Matematika Kelas 3 Kurikulum Merdeka" required />
+              </div>
+              <div class="form-group">
+                <label>Penulis / Penerbit (Opsional)</label>
+                <input id="saEbPenulis" class="input" placeholder="Kemendikbudristek / Penulis" />
+              </div>
+              <div class="form-group">
+                <label>Kategori Buku *</label>
+                <select id="saEbKategori" class="input">
+                  <option value="Buku Pelajaran">Buku Pelajaran</option>
+                  <option value="Buku Panduan Guru">Buku Panduan Guru</option>
+                  <option value="Cerita Anak / Literasi">Cerita Anak / Literasi</option>
+                  <option value="Komik Edukasi">Komik Edukasi</option>
+                  <option value="Parenting & Umum">Parenting &amp; Umum</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Jenjang Target *</label>
+                <select id="saEbJenjang" class="input" onchange="renderSaEbKelasOptions()">
+                  <option value="SD">SD (Kelas 1–6)</option>
+                  <option value="SMP">SMP (Kelas 7–9)</option>
+                  <option value="SEMUA">Semua Jenjang (SD &amp; SMP)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Audiens / Siapa yang Bisa Melihat? *</label>
+                <select id="saEbAudiens" class="input">
+                  <option value="semua">Semua (Guru &amp; Orang Tua sesuai kelas)</option>
+                  <option value="ortu">Khusus Orang Tua / Siswa (sesuai kelas)</option>
+                  <option value="guru">Khusus Guru (Buku Panduan / Referensi Guru)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-group" style="background:#fefce8;border:1.5px solid #facc15;border-radius:12px;padding:12px 14px;">
+              <div class="flex-between" style="margin-bottom:6px;">
+                <label style="margin:0;color:#09090b;font-weight:800;">Target Kelas (Guru Kelas &amp; Orang Tua hanya melihat buku kelasnya) *</label>
+                <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;cursor:pointer;margin:0;">
+                  <input type="checkbox" id="chkSaEbSemuaKelas" onchange="toggleSaEbSemuaKelas()" style="width:auto;min-height:auto;" />
+                  Berlaku untuk Semua Kelas pada jenjang ini
+                </label>
+              </div>
+              <div id="saEbKelasChecks" class="chip-check-grid" style="margin-bottom:6px;padding:6px;"></div>
+              <input id="saEbKelasTarget" class="input" readonly style="background:#ffffff;font-weight:700;" placeholder="Pilih 1 atau beberapa kelas di atas..." />
+            </div>
+
+            <div class="grid-2">
+              <div class="form-group">
+                <label>Link PDF E-Book (Google Drive Share Link atau URL PDF langsung) *</label>
+                <input id="saEbPdfUrl" class="input" placeholder="https://drive.google.com/file/d/.../view?usp=sharing" required oninput="previewLinkEbookSa()" />
+                <div id="saEbLinkStatus" style="font-size:11.5px;color:#475569;margin-top:4px;"></div>
+              </div>
+              <div class="form-group">
+                <label>URL Gambar Sampul / Cover (Opsional — otomatis ambil thumbnail Drive jika kosong)</label>
+                <input id="saEbCoverUrl" class="input" placeholder="Kosongkan untuk auto-thumbnail Google Drive" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Deskripsi Singkat Buku (Opsional)</label>
+              <textarea id="saEbDeskripsi" class="input" rows="2" placeholder="Ringkasan singkat isi buku..."></textarea>
+            </div>
+
+            <div class="flex-between" style="flex-wrap:wrap;gap:10px;">
+              <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;cursor:pointer;">
+                <input type="checkbox" id="saEbAktif" checked style="width:auto;min-height:auto;" />
+                Status Aktif (Tampil di Perpustakaan Digital)
+              </label>
+              <div class="flex" style="gap:8px;">
+                <button type="button" class="btn btn-outline" onclick="resetFormEbookSa()">Reset Form</button>
+                <button type="submit" id="btnSaveEbookSa" class="btn btn-yellow">Simpan E-Book ke Perpustakaan</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">Daftar Koleksi E-Book Digital</div>
+            <div class="flex" style="gap:6px;flex-wrap:wrap;">
+              <input id="saEbCari" class="input" style="max-width:220px;min-height:36px;padding:4px 10px;" placeholder="Cari judul / kelas..." oninput="renderTabelEbookSa()" />
+              <button type="button" class="btn btn-outline btn-sm" onclick="loadPerpustakaanSa()">Refresh</button>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Judul &amp; Penulis</th><th>Kategori</th><th>Jenjang</th><th>Kelas</th><th>Audiens</th><th>Dibaca</th><th>Status</th><th>Aksi</th></tr></thead>
+              <tbody id="tbSaEbook"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
       <section id="sa-berita" class="tab-panel hidden">
         <div class="card" style="border-left:5px solid #18181b;">
           <div class="card-header">
@@ -2101,6 +2212,164 @@
 
     
     // ==================== PENGAWAS KECAMATAN & BERITA (SUPER ADMIN v3.5) ====================
+
+    // ==================== PERPUSTAKAAN DIGITAL E-BOOK PDF (SUPER ADMIN ONLY v3.10) ====================
+    let SA_EBOOK_LIST = [];
+
+    function renderSaEbKelasOptions(preselectArr = null) {
+      const jenj = document.getElementById("saEbJenjang")?.value || "SD";
+      const grades = jenj === "SD" ? ["1","2","3","4","5","6"] : (jenj === "SMP" ? ["7","8","9"] : ["1","2","3","4","5","6","7","8","9"]);
+      const curPicked = preselectArr !== null
+        ? preselectArr
+        : [...document.querySelectorAll(".chk-sa-eb-kls:checked")].map(c => c.value);
+      const isAll = document.getElementById("chkSaEbSemuaKelas")?.checked;
+      const wrap = document.getElementById("saEbKelasChecks");
+      if (!wrap) return;
+      wrap.innerHTML = grades.map(gr => `
+        <label class="chip-check-item" style="padding:4px 10px;font-size:12px;">
+          <input type="checkbox" class="chk-sa-eb-kls" value="${gr}" ${!isAll && curPicked.includes(gr) ? "checked" : ""} ${isAll ? "disabled" : ""} onchange="syncSaEbKelasInput()" />
+          <span>Kelas ${gr}</span>
+        </label>`).join("");
+      syncSaEbKelasInput();
+    }
+
+    function toggleSaEbSemuaKelas() {
+      const isAll = document.getElementById("chkSaEbSemuaKelas").checked;
+      document.querySelectorAll(".chk-sa-eb-kls").forEach(c => {
+        c.disabled = isAll;
+        if (isAll) c.checked = false;
+      });
+      syncSaEbKelasInput();
+    }
+
+    function syncSaEbKelasInput() {
+      const isAll = document.getElementById("chkSaEbSemuaKelas")?.checked;
+      const inp = document.getElementById("saEbKelasTarget");
+      if (!inp) return;
+      if (isAll) { inp.value = "SEMUA"; return; }
+      const picked = [...document.querySelectorAll(".chk-sa-eb-kls:checked")].map(c => c.value);
+      inp.value = picked.join(", ");
+    }
+
+    function previewLinkEbookSa() {
+      const raw = (document.getElementById("saEbPdfUrl")?.value || "").trim();
+      const st = document.getElementById("saEbLinkStatus");
+      if (!st) return;
+      if (!raw) { st.textContent = ""; return; }
+      const info = window.parseDrivePdfLinks(raw);
+      st.innerHTML = info.isDrive
+        ? `<span style="color:#15803d;font-weight:700;">&#10003; Link Google Drive terdeteksi (ID: ${info.fileId.slice(0,12)}...) — Auto-Preview &amp; Auto-Cover aktif! Pastikan izin file di Drive = <em>Anyone with the link (Viewer)</em>.</span>`
+        : `<span style="color:#0369a1;">Link PDF eksternal terdeteksi — akan dibuka melalui In-App PDF Viewer.</span>`;
+    }
+
+    function resetFormEbookSa() {
+      document.getElementById("saEbEditId").value = "";
+      document.getElementById("saEbFormTitle").textContent = "Tambah Link E-Book PDF (Perpustakaan Digital)";
+      ["saEbJudul","saEbPenulis","saEbPdfUrl","saEbCoverUrl","saEbDeskripsi"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+      document.getElementById("saEbKategori").value = "Buku Pelajaran";
+      document.getElementById("saEbJenjang").value = "SD";
+      document.getElementById("saEbAudiens").value = "semua";
+      document.getElementById("saEbAktif").checked = true;
+      document.getElementById("chkSaEbSemuaKelas").checked = false;
+      document.getElementById("saEbLinkStatus").textContent = "";
+      renderSaEbKelasOptions(["3"]);
+    }
+
+    async function loadPerpustakaanSa() {
+      if (!document.getElementById("saEbKelasChecks")?.innerHTML.trim()) {
+        renderSaEbKelasOptions(["3"]);
+      }
+      const { data, error } = await window.sb.rpc("get_perpustakaan_pintar", { p_include_inactive: true });
+      if (error) return alert("Gagal memuat perpustakaan: " + error.message);
+      SA_EBOOK_LIST = data?.list || [];
+      renderTabelEbookSa();
+    }
+
+    function renderTabelEbookSa() {
+      const q = (document.getElementById("saEbCari")?.value || "").trim().toLowerCase();
+      const list = SA_EBOOK_LIST.filter(b => !q || `${b.judul} ${b.penulis} ${b.kategori} ${b.jenjang} ${b.kelas_target}`.toLowerCase().includes(q));
+      const tb = document.getElementById("tbSaEbook");
+      if (!tb) return;
+      tb.innerHTML = list.map(b => {
+        window._EBOOK_STORE_MAP[b.id] = b;
+        const audTxt = b.audiens === "guru" ? '<span class="badge" style="background:#18181b;color:#facc15;">Khusus Guru</span>'
+          : (b.audiens === "ortu" ? '<span class="badge badge-green">Ortu / Siswa</span>' : '<span class="badge badge-blue">Guru &amp; Ortu</span>');
+        return `<tr>
+          <td><strong>${b.judul}</strong>${b.penulis ? `<div style="font-size:11px;color:#64748b;">${b.penulis}</div>` : ""}</td>
+          <td><span class="badge badge-yellow">${b.kategori}</span></td>
+          <td><span class="badge badge-blue">${b.jenjang}</span></td>
+          <td><strong>${b.kelas_target === "SEMUA" ? "Semua" : ("Kls " + b.kelas_target)}</strong></td>
+          <td>${audTxt}</td>
+          <td>${b.views || 0}</td>
+          <td><span class="badge ${b.aktif ? 'badge-green' : 'badge-red'}">${b.aktif ? 'Aktif' : 'Nonaktif'}</span></td>
+          <td style="white-space:nowrap;">
+            <button type="button" class="btn btn-outline btn-sm" onclick="window.bukaReaderEbookById('${b.id}')">Uji Baca</button>
+            <button type="button" class="btn btn-yellow btn-sm" onclick="editEbookSa('${b.id}')">Edit</button>
+            <button type="button" class="btn btn-danger btn-sm" onclick="hapusEbookSa('${b.id}')">Hapus</button>
+          </td>
+        </tr>`;
+      }).join("") || `<tr><td colspan="8" style="text-align:center;color:#64748b;">Belum ada E-Book PDF. Tambahkan link Google Drive PDF pada form di atas.</td></tr>`;
+    }
+
+    function editEbookSa(id) {
+      const b = SA_EBOOK_LIST.find(x => x.id === id); if (!b) return;
+      document.getElementById("saEbEditId").value = b.id;
+      document.getElementById("saEbFormTitle").textContent = "Edit E-Book: " + b.judul;
+      document.getElementById("saEbJudul").value = b.judul || "";
+      document.getElementById("saEbPenulis").value = b.penulis || "";
+      document.getElementById("saEbKategori").value = b.kategori || "Buku Pelajaran";
+      document.getElementById("saEbJenjang").value = b.jenjang || "SD";
+      document.getElementById("saEbAudiens").value = b.audiens || "semua";
+      document.getElementById("saEbPdfUrl").value = b.pdf_url || "";
+      document.getElementById("saEbCoverUrl").value = b.cover_url || "";
+      document.getElementById("saEbDeskripsi").value = b.deskripsi || "";
+      document.getElementById("saEbAktif").checked = !!b.aktif;
+      const isAll = !b.kelas_target || String(b.kelas_target).toUpperCase() === "SEMUA";
+      document.getElementById("chkSaEbSemuaKelas").checked = isAll;
+      const picked = isAll ? [] : String(b.kelas_target).split(/[,;]+/).map(x => x.trim()).filter(Boolean);
+      renderSaEbKelasOptions(picked);
+      previewLinkEbookSa();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    async function hapusEbookSa(id) {
+      if (!confirm("Hapus E-Book ini dari Perpustakaan Digital?")) return;
+      const { data, error } = await window.sb.rpc("hapus_ebook", { p_id: id });
+      if (error || !data?.sukses) return alert(error?.message || data?.pesan);
+      await loadPerpustakaanSa();
+    }
+
+    document.getElementById("formEbookSa")?.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const klsTarget = document.getElementById("saEbKelasTarget").value.trim();
+      if (!klsTarget) return alert("Pilih minimal 1 Kelas Target atau centang 'Berlaku untuk Semua Kelas'.");
+      const btn = document.getElementById("btnSaveEbookSa");
+      btn.disabled = true; btn.textContent = "Menyimpan...";
+      try {
+        const { data, error } = await window.sb.rpc("simpan_ebook", {
+          p_id: document.getElementById("saEbEditId").value || null,
+          p_judul: document.getElementById("saEbJudul").value.trim(),
+          p_penulis: document.getElementById("saEbPenulis").value.trim(),
+          p_kategori: document.getElementById("saEbKategori").value,
+          p_jenjang: document.getElementById("saEbJenjang").value,
+          p_kelas_target: klsTarget,
+          p_audiens: document.getElementById("saEbAudiens").value,
+          p_pdf_url: document.getElementById("saEbPdfUrl").value.trim(),
+          p_cover_url: document.getElementById("saEbCoverUrl").value.trim(),
+          p_deskripsi: document.getElementById("saEbDeskripsi").value.trim(),
+          p_aktif: document.getElementById("saEbAktif").checked
+        });
+        if (error || !data?.sukses) throw new Error(error?.message || data?.pesan || "Gagal menyimpan E-Book.");
+        alert(data.pesan);
+        resetFormEbookSa();
+        await loadPerpustakaanSa();
+      } catch (err) {
+        alert("Gagal menyimpan E-Book (pastikan patch SQL v3.10 sudah dijalankan di D1): " + err.message);
+      } finally {
+        btn.disabled = false; btn.textContent = "Simpan E-Book ke Perpustakaan";
+      }
+    });
+
     async function loadPengawasSa() {
       const kecs = [...new Set((SA.sekolahList || []).map(x => x.kecamatan).filter(Boolean))].sort();
       const dl = document.getElementById("listKecamatanSa");

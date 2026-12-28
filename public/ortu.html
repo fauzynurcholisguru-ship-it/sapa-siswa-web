@@ -4,10 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Portal Orang Tua</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.9.1" />
-  <script src="assets/cf-client.js?v=3.9.1"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.10" />
+  <script src="assets/cf-client.js?v=3.10"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.9.1"></script>
+  <script src="assets/app-core.js?v=3.10"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -135,6 +135,32 @@
         <a href="berita.html" target="_blank" class="btn btn-yellow btn-sm news-notif-anchor">Semua Berita &rarr;<span class="news-unread-balloon js-berita-balloon hidden">0</span></a>
       </div>
       <div id="ortuBeritaWrap" class="hot-news-strip"></div>
+    </div>
+        <div class="card" style="border-left:5px solid #facc15;">
+      <div class="card-header">
+        <div>
+          <div class="card-title">Perpustakaan Digital — E-Book Kelas <span id="ortuPerpusKelas">-</span></div>
+          <div style="font-size:12px;color:#64748b;margin-top:2px;">Ketuk sampul buku untuk membaca E-Book PDF langsung di HP bersama anak.</div>
+        </div>
+        <a href="perpustakaan.html" target="_blank" class="btn btn-yellow btn-sm">Layar Penuh &rarr;</a>
+      </div>
+      <div class="grid-3" style="align-items:end;margin-bottom:12px;">
+        <div class="form-group" style="margin:0;">
+          <label>Kategori Buku</label>
+          <select id="ortuPerpusKat" class="input" onchange="renderEbookOrtu()">
+            <option value="">Semua Kategori</option>
+            <option value="Buku Pelajaran">Buku Pelajaran</option>
+            <option value="Cerita Anak / Literasi">Cerita Anak / Literasi</option>
+            <option value="Komik Edukasi">Komik Edukasi</option>
+            <option value="Parenting & Umum">Parenting &amp; Umum</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin:0;grid-column:span 2;">
+          <label>Cari Judul Buku</label>
+          <input id="ortuPerpusCari" class="input" placeholder="Cari buku pelajaran / cerita..." oninput="renderEbookOrtu()" />
+        </div>
+      </div>
+      <div id="ortuEbookWrap" class="ebook-shelf-grid"></div>
     </div>
     <div class="card">
       <div class="card-header">
@@ -312,6 +338,7 @@
       if (kalBln && !kalBln.value) kalBln.value = window.todayISO().slice(0, 7);
       renderKalenderOrtu();
         renderBeritaOrtu(data.berita || []);
+        renderEbookOrtu(data.ebooks || []);
 
       const pres = Array.isArray(d.presensi) ? d.presensi : [];
       const todayIso = window.todayISO();
@@ -429,6 +456,22 @@
 
     
     let ORTU_BERITA = [];
+    
+    let ORTU_EBOOKS = [];
+    function renderEbookOrtu(list) {
+      if (Array.isArray(list)) ORTU_EBOOKS = list;
+      const wrap = document.getElementById("ortuEbookWrap");
+      if (!wrap) return;
+      const klsEl = document.getElementById("ortuPerpusKelas");
+      if (klsEl && ortuState?.data?.siswa?.kelas) klsEl.textContent = ortuState.data.siswa.kelas;
+      const kat = document.getElementById("ortuPerpusKat")?.value || "";
+      const q = (document.getElementById("ortuPerpusCari")?.value || "").trim().toLowerCase();
+      const filtered = ORTU_EBOOKS.filter(b => (!kat || b.kategori === kat) && (!q || `${b.judul} ${b.penulis} ${b.deskripsi}`.toLowerCase().includes(q)));
+      wrap.innerHTML = filtered.length
+        ? filtered.map(b => window.renderEbookCardHtml(b)).join("")
+        : `<p style="grid-column:1/-1;color:#64748b;font-size:13px;text-align:center;">Belum ada koleksi E-Book PDF untuk kelas anak Anda.</p>`;
+    }
+
     function renderBeritaOrtu(list) {
       ORTU_BERITA = Array.isArray(list) ? list : [];
       const wrap = document.getElementById("ortuBeritaWrap");
