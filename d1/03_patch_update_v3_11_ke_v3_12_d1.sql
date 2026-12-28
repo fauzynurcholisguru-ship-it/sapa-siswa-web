@@ -1,0 +1,1 @@
+ALTER TABLE berita ADD COLUMN tayang_sampai TEXT NOT NULL DEFAULT '';

@@ -2444,7 +2444,7 @@ Kembalikan HANYA JSON valid dengan struktur PERSIS:
     if (!arr.length && beritaObj.foto_url && String(beritaObj.foto_url).trim()) {
       arr = [String(beritaObj.foto_url).trim()];
     }
-    return arr.slice(0, 3);
+    return arr.slice(0, 3).map(u => window.normalizeDriveImageUrl ? window.normalizeDriveImageUrl(u) : u).filter(Boolean);
   };
 
   window.renderBeritaGalleryHtml = function (fotoUrls, judul = "", onClickFn = "") {
@@ -3395,5 +3395,48 @@ Kembalikan HANYA JSON valid dengan struktur PERSIS:
       window.enforceProtectedPageGuard();
     }
   });
+
+
+  // ============================================================================
+  // v3.12: AUTO-KONVERSI LINK FOTO GOOGLE DRIVE + HELPER LAMA TAYANG BERITA
+  // ============================================================================
+  window.normalizeDriveImageUrl = function (rawUrl) {
+    const s = String(rawUrl || "").trim();
+    if (!s) return "";
+    if (/drive\.google\.com\/thumbnail\?/i.test(s)) return s;
+    const m1 = s.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]{15,})/i);
+    const m2 = s.match(/drive\.google\.com\/(?:open|uc)\?[^#]*\bid=([a-zA-Z0-9_-]{15,})/i);
+    const m3 = s.match(/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]{15,})/i);
+    const fid = m1 ? m1[1] : (m2 ? m2[1] : (m3 ? m3[1] : (/^[a-zA-Z0-9_-]{24,}$/.test(s) ? s : "")));
+    if (fid) return `https://drive.google.com/thumbnail?id=${fid}&sz=w1200`;
+    return s;
+  };
+
+  window.resolveTayangSampaiDate = function (presetVal, customDateStr) {
+    const p = String(presetVal || "").trim();
+    if (!p || p === "selamanya") return "";
+    if (p === "custom") {
+      const c = String(customDateStr || "").trim();
+      return /^\d{4}-\d{2}-\d{2}$/.test(c) ? c : "";
+    }
+    const days = parseInt(p, 10);
+    if (!Number.isFinite(days) || days <= 0) return "";
+    const base = new Date();
+    base.setDate(base.getDate() + days);
+    const y = base.getFullYear();
+    const m = String(base.getMonth() + 1).padStart(2, "0");
+    const d = String(base.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  };
+
+  window.formatStatusTayangBerita = function (tayangSampai) {
+    const ts = String(tayangSampai || "").trim();
+    if (!ts) return '<span class="badge badge-green">Selamanya</span>';
+    const today = window.todayISO();
+    const expired = ts.slice(0, 10) < today;
+    return expired
+      ? `<span class="badge badge-red">Berakhir (${window.formatTanggalID(ts)})</span>`
+      : `<span class="badge badge-blue">s.d. ${window.formatTanggalID(ts)}</span>`;
+  };
 
 })();

@@ -8,10 +8,10 @@
   <title>Redaksi Berita Global — SAPA SISWA</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#09090b" />
-  <link rel="stylesheet" href="assets/style.css?v=3.11.3" />
-  <script src="assets/cf-client.js?v=3.11.3"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.12" />
+  <script src="assets/cf-client.js?v=3.12"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.11.3"></script>
+  <script src="assets/app-core.js?v=3.12"></script>
 </head>
 <body>
   <header class="topbar">
@@ -50,11 +50,6 @@
           <div class="card-header">
             <div class="card-title" id="hmFormTitle">Publikasikan Berita Global Baru</div>
             <span class="badge badge-green">Berita Global • Langsung Tayang</span>
-          </div>
-
-          <div class="oauth-lock-notice js-oauth-notice">
-            <span><strong>Google Drive Belum Terhubung:</strong> Anda tetap dapat menerbitkan berita memakai tautan URL gambar atau tanpa foto. Hubungkan Google Drive untuk mengunggah foto sampul langsung dari HP/Laptop.</span>
-            <button type="button" class="btn btn-yellow btn-sm" onclick="window.GDriveOAuth.connect()">Hubungkan Drive</button>
           </div>
 
           <div class="ai-news-box">
@@ -120,7 +115,10 @@
 
             <div style="margin-bottom:12px;">
               <div class="flex-between" style="margin-bottom:6px;gap:8px;flex-wrap:wrap;">
-                <label style="font-size:13px;font-weight:800;color:#09090b;margin:0;">Galeri Foto Berita (Atur 1, 2, atau 3 Foto Sekaligus)</label>
+                <div>
+                  <label style="font-size:13px;font-weight:800;color:#09090b;margin:0;">Galeri Foto Berita — Tempel Link URL Google Drive (1, 2, atau 3 Foto)</label>
+                  <div style="font-size:11.5px;color:#64748b;">Unggah foto ke folder publik Google Drive (<em>Anyone with the link &rarr; Viewer</em>), lalu tempel linknya. Ukuran gambar otomatis dioptimalkan Google tanpa perlu kompresi manual.</div>
+                </div>
                 <div class="flex" style="gap:6px;align-items:center;">
                   <span class="badge badge-yellow" id="hmFotoCountBadge">0 / 3 Foto</span>
                   <select id="hmFontSize" class="input" onchange="updateLivePreviewHumas()" style="width:auto;min-height:34px;padding:4px 8px;font-size:12.5px;">
@@ -135,33 +133,45 @@
                 <div class="foto-slot-card">
                   <strong style="font-size:12px;color:#09090b;">Foto 1 (Sampul Utama)</strong>
                   <img id="hmFotoThumb1" class="foto-slot-thumb hidden" alt="Foto 1" />
-                  <input id="hmFotoUrl1" class="input" placeholder="URL Foto 1..." oninput="syncFotoSlotsHumas()" style="min-height:36px;font-size:12.5px;" />
                   <div class="flex" style="gap:5px;">
-                    <input type="file" id="hmFotoFile1" class="input" accept="image/*" style="padding:5px;flex:1;min-height:34px;font-size:11.5px;" />
-                    <button type="button" id="btnUpFotoHumas1" class="btn btn-yellow btn-sm drive-oauth-only" onclick="uploadFotoSampulHumas(1)">Upload</button>
+                    <input id="hmFotoUrl1" class="input" placeholder="Tempel Link Google Drive Foto 1..." oninput="syncFotoSlotsHumas()" style="min-height:36px;font-size:12.5px;flex:1;" />
                     <button type="button" class="btn btn-outline btn-sm" onclick="clearFotoSlotHumas(1)" title="Hapus">&times;</button>
                   </div>
                 </div>
                 <div class="foto-slot-card">
                   <strong style="font-size:12px;color:#09090b;">Foto 2 (Opsional)</strong>
                   <img id="hmFotoThumb2" class="foto-slot-thumb hidden" alt="Foto 2" />
-                  <input id="hmFotoUrl2" class="input" placeholder="URL Foto 2..." oninput="syncFotoSlotsHumas()" style="min-height:36px;font-size:12.5px;" />
                   <div class="flex" style="gap:5px;">
-                    <input type="file" id="hmFotoFile2" class="input" accept="image/*" style="padding:5px;flex:1;min-height:34px;font-size:11.5px;" />
-                    <button type="button" id="btnUpFotoHumas2" class="btn btn-yellow btn-sm drive-oauth-only" onclick="uploadFotoSampulHumas(2)">Upload</button>
+                    <input id="hmFotoUrl2" class="input" placeholder="Tempel Link Google Drive Foto 2..." oninput="syncFotoSlotsHumas()" style="min-height:36px;font-size:12.5px;flex:1;" />
                     <button type="button" class="btn btn-outline btn-sm" onclick="clearFotoSlotHumas(2)" title="Hapus">&times;</button>
                   </div>
                 </div>
                 <div class="foto-slot-card">
                   <strong style="font-size:12px;color:#09090b;">Foto 3 (Opsional)</strong>
                   <img id="hmFotoThumb3" class="foto-slot-thumb hidden" alt="Foto 3" />
-                  <input id="hmFotoUrl3" class="input" placeholder="URL Foto 3..." oninput="syncFotoSlotsHumas()" style="min-height:36px;font-size:12.5px;" />
                   <div class="flex" style="gap:5px;">
-                    <input type="file" id="hmFotoFile3" class="input" accept="image/*" style="padding:5px;flex:1;min-height:34px;font-size:11.5px;" />
-                    <button type="button" id="btnUpFotoHumas3" class="btn btn-yellow btn-sm drive-oauth-only" onclick="uploadFotoSampulHumas(3)">Upload</button>
+                    <input id="hmFotoUrl3" class="input" placeholder="Tempel Link Google Drive Foto 3..." oninput="syncFotoSlotsHumas()" style="min-height:36px;font-size:12.5px;flex:1;" />
                     <button type="button" class="btn btn-outline btn-sm" onclick="clearFotoSlotHumas(3)" title="Hapus">&times;</button>
                   </div>
                 </div>
+              </div>
+            </div>
+
+            <div class="grid-2" style="margin-bottom:12px;align-items:end;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;">
+              <div class="form-group" style="margin:0;">
+                <label>Lama Tayang Berita</label>
+                <select id="hmDurasiTayang" class="input" onchange="onHmDurasiChange()">
+                  <option value="selamanya" selected>Selamanya (Tanpa Batas Waktu)</option>
+                  <option value="7">7 Hari dari Sekarang</option>
+                  <option value="14">14 Hari (2 Minggu)</option>
+                  <option value="30">30 Hari (1 Bulan)</option>
+                  <option value="90">90 Hari (3 Bulan)</option>
+                  <option value="custom">Pilih Tanggal Berakhir Sendiri...</option>
+                </select>
+              </div>
+              <div id="wrapHmTayangSampai" class="form-group hidden" style="margin:0;">
+                <label>Tayang Sampai Tanggal</label>
+                <input id="hmTayangSampai" type="date" class="input" />
               </div>
             </div>
 
@@ -210,7 +220,7 @@
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>Tanggal</th><th>Judul &amp; Prestasi</th><th>Kategori</th><th>Font</th><th>Hot</th><th>Dibaca</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>Tanggal</th><th>Judul &amp; Prestasi</th><th>Kategori</th><th>Masa Tayang</th><th>Beranda (Hot)</th><th>Dibaca</th><th>Aksi</th></tr></thead>
               <tbody id="tbBeritaHumas"></tbody>
             </table>
           </div>
@@ -281,12 +291,13 @@
     }
 
     function getFotoListHumas() {
-      return [1, 2, 3].map(n => (document.getElementById("hmFotoUrl" + n)?.value || "").trim()).filter(Boolean);
+      return [1, 2, 3].map(n => window.normalizeDriveImageUrl(document.getElementById("hmFotoUrl" + n)?.value || "")).filter(Boolean);
     }
     function syncFotoSlotsHumas() {
       let cnt = 0;
       [1, 2, 3].forEach(n => {
-        const u = (document.getElementById("hmFotoUrl" + n)?.value || "").trim();
+        const raw = (document.getElementById("hmFotoUrl" + n)?.value || "").trim();
+        const u = window.normalizeDriveImageUrl(raw);
         const img = document.getElementById("hmFotoThumb" + n);
         if (u) { cnt++; if (img) { img.src = u; img.classList.remove("hidden"); } }
         else if (img) { img.src = ""; img.classList.add("hidden"); }
@@ -297,8 +308,11 @@
     }
     function clearFotoSlotHumas(n) {
       const inp = document.getElementById("hmFotoUrl" + n); if (inp) inp.value = "";
-      const f = document.getElementById("hmFotoFile" + n); if (f) f.value = "";
       syncFotoSlotsHumas();
+    }
+    function onHmDurasiChange() {
+      const v = document.getElementById("hmDurasiTayang")?.value || "selamanya";
+      document.getElementById("wrapHmTayangSampai")?.classList.toggle("hidden", v !== "custom");
     }
 
     function togglePreviewPanelHumas() {
@@ -367,48 +381,7 @@
       }
     }
 
-    async function compressCoverImg(file) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-          const im = new Image();
-          im.onload = () => {
-            const maxW = 1080;
-            const scale = im.width > maxW ? (maxW / im.width) : 1;
-            const c = document.createElement("canvas");
-            c.width = Math.round(im.width * scale);
-            c.height = Math.round(im.height * scale);
-            c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
-            resolve(c.toDataURL("image/jpeg", 0.8));
-          };
-          im.onerror = () => reject(new Error("Gambar tidak valid."));
-          im.src = ev.target.result;
-        };
-        reader.onerror = () => reject(new Error("Gagal membaca file gambar."));
-        reader.readAsDataURL(file);
-      });
-    }
 
-    async function uploadFotoSampulHumas(slotNum = 1) {
-      const inp = document.getElementById("hmFotoFile" + slotNum);
-      const file = inp?.files?.[0];
-      if (!file) return alert(`Pilih file foto untuk Slot ${slotNum} terlebih dahulu.`);
-      const btn = document.getElementById("btnUpFotoHumas" + slotNum);
-      btn.disabled = true; btn.textContent = "Upload...";
-      try {
-        const b64 = await compressCoverImg(file);
-        const up = await window.uploadFotoBeritaKeDrive({ sekolah: null, base64DataUrl: b64, fileName: `berita_${slotNum}_${Date.now()}.jpg` });
-        document.getElementById("hmFotoUrl" + slotNum).value = up.url;
-        inp.value = "";
-        syncFotoSlotsHumas();
-        alert(`Foto ${slotNum} berhasil diunggah ke Google Drive Anda!`);
-      } catch (e) {
-        alert("Gagal upload foto: " + e.message);
-      } finally {
-        btn.textContent = "Upload";
-        if (window.GDriveOAuth) window.GDriveOAuth.syncUi();
-      }
-    }
 
     function resetFormHumas() {
       document.getElementById("hmEditId").value = "";
@@ -424,6 +397,9 @@
       document.getElementById("hmIsi").value = "";
       document.getElementById("hmFontSize").value = "16";
       document.getElementById("hmIsHot").checked = true;
+      if (document.getElementById("hmDurasiTayang")) document.getElementById("hmDurasiTayang").value = "selamanya";
+      if (document.getElementById("hmTayangSampai")) document.getElementById("hmTayangSampai").value = "";
+      onHmDurasiChange();
       document.getElementById("hmLivePreviewBox").classList.add("hidden");
       togglePrestasiFieldsHumas();
       syncFotoSlotsHumas();
@@ -446,6 +422,7 @@
           p_ringkasan: document.getElementById("hmRingkasan").value.trim(),
           p_isi: document.getElementById("hmIsi").value.trim(),
           p_font_size: Number(document.getElementById("hmFontSize").value) || 16,
+          p_tayang_sampai: window.resolveTayangSampaiDate(document.getElementById("hmDurasiTayang")?.value, document.getElementById("hmTayangSampai")?.value),
           p_is_hot: document.getElementById("hmIsHot").checked
         });
         if (error || !data?.sukses) throw new Error(error?.message || data?.pesan || "Gagal menyimpan berita.");
@@ -470,8 +447,12 @@
           ${b.nama_siswa_prestasi ? `<div style="font-size:11.5px;color:#854d0e;">&#9733; ${b.nama_siswa_prestasi} ${b.tingkat_prestasi ? "(" + b.tingkat_prestasi + ")" : ""}</div>` : ""}
         </td>
         <td><span class="badge ${b.kategori==='Prestasi Siswa'?'badge-yellow':'badge-blue'}">${b.kategori}</span></td>
-        <td>${b.font_size || 16}px</td>
-        <td>${b.is_hot ? '<span class="badge badge-yellow">HOT</span>' : '-'}</td>
+        <td>${window.formatStatusTayangBerita(b.tayang_sampai)}</td>
+        <td>
+          ${b.is_hot
+            ? `<button type="button" class="btn btn-outline btn-sm" onclick="toggleHotBeritaHumas('${b.id}', false)" title="Lepas dari sorotan Beranda">HOT &bull; Lepas</button>`
+            : `<button type="button" class="btn btn-yellow btn-sm" onclick="toggleHotBeritaHumas('${b.id}', true)" title="Tampilkan di Beranda">+ Beranda</button>`}
+        </td>
         <td>${b.views || 0}</td>
         <td>
           <div class="flex" style="gap:6px;flex-wrap:wrap;">
@@ -497,11 +478,24 @@
       document.getElementById("hmIsi").value = b.isi || "";
       document.getElementById("hmFontSize").value = String(b.font_size || 16);
       document.getElementById("hmIsHot").checked = !!b.is_hot;
+      if (b.tayang_sampai) {
+        document.getElementById("hmDurasiTayang").value = "custom";
+        document.getElementById("hmTayangSampai").value = String(b.tayang_sampai).slice(0, 10);
+      } else {
+        document.getElementById("hmDurasiTayang").value = "selamanya";
+        document.getElementById("hmTayangSampai").value = "";
+      }
+      onHmDurasiChange();
       togglePrestasiFieldsHumas();
       syncFotoSlotsHumas();
       switchTab("hm-tulis", document.querySelector(".sidebar .nav-item"));
     }
 
+    async function toggleHotBeritaHumas(id, nextHot) {
+      const { data, error } = await window.sb.rpc("toggle_hot_berita", { p_id: id, p_is_hot: nextHot });
+      if (error || !data?.sukses) return alert(error?.message || data?.pesan || "Gagal mengubah status Beranda.");
+      await loadDaftarBeritaHumas();
+    }
     async function hapusBeritaHumas(id) {
       if (!confirm("Hapus berita ini secara permanen?")) return;
       const { data, error } = await window.sb.rpc("hapus_berita", { p_id: id });

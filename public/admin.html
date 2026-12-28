@@ -6,11 +6,11 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Panel Admin Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.11.3" />
-  <script src="assets/cf-client.js?v=3.11.3"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.12" />
+  <script src="assets/cf-client.js?v=3.12"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.11.3"></script>
+  <script src="assets/app-core.js?v=3.12"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -549,50 +549,60 @@
               </div>
             </div>
             <div style="margin-bottom:12px;">
-              <div class="flex-between" style="margin-bottom:6px;">
-                <label style="font-size:13px;font-weight:700;color:#09090b;margin:0;">Foto Berita (Bisa isi 1, 2, atau 3 Foto Sekaligus)</label>
+              <div class="flex-between" style="margin-bottom:4px;">
+                <label style="font-size:13px;font-weight:700;color:#09090b;margin:0;">Foto Berita — Tempel Link URL Google Drive (1, 2, atau 3 Foto)</label>
                 <span class="badge badge-yellow" id="admFotoCountBadge">0 / 3 Foto</span>
               </div>
+              <small style="display:block;color:#64748b;font-size:11.5px;margin-bottom:6px;">Unggah foto ke folder publik Google Drive (<em>Anyone with the link &rarr; Viewer</em>), lalu tempel linknya di bawah. Gambar otomatis dioptimalkan tanpa kompresi manual.</small>
               <div class="foto-slot-grid">
                 <div class="foto-slot-card">
                   <strong style="font-size:12px;color:#09090b;">Foto 1 (Sampul Utama)</strong>
                   <img id="admFotoThumb1" class="foto-slot-thumb hidden" alt="Foto 1" />
-                  <input id="admBeritaFoto1" class="input" placeholder="URL Foto 1..." oninput="syncFotoSlotsAdm()" style="min-height:36px;font-size:12.5px;" />
                   <div class="flex" style="gap:5px;">
-                    <input type="file" id="admBeritaFile1" class="input" accept="image/*" style="padding:5px;flex:1;min-height:34px;font-size:11.5px;" />
-                    <button type="button" id="btnUpFotoAdm1" class="btn btn-yellow btn-sm drive-oauth-only" onclick="uploadFotoBeritaAdm(1)">Upload</button>
+                    <input id="admBeritaFoto1" class="input" placeholder="Tempel Link Google Drive Foto 1..." oninput="syncFotoSlotsAdm()" style="min-height:36px;font-size:12.5px;flex:1;" />
                     <button type="button" class="btn btn-outline btn-sm" onclick="clearFotoSlotAdm(1)" title="Hapus">&times;</button>
                   </div>
                 </div>
                 <div class="foto-slot-card">
                   <strong style="font-size:12px;color:#09090b;">Foto 2 (Opsional)</strong>
                   <img id="admFotoThumb2" class="foto-slot-thumb hidden" alt="Foto 2" />
-                  <input id="admBeritaFoto2" class="input" placeholder="URL Foto 2..." oninput="syncFotoSlotsAdm()" style="min-height:36px;font-size:12.5px;" />
                   <div class="flex" style="gap:5px;">
-                    <input type="file" id="admBeritaFile2" class="input" accept="image/*" style="padding:5px;flex:1;min-height:34px;font-size:11.5px;" />
-                    <button type="button" id="btnUpFotoAdm2" class="btn btn-yellow btn-sm drive-oauth-only" onclick="uploadFotoBeritaAdm(2)">Upload</button>
+                    <input id="admBeritaFoto2" class="input" placeholder="Tempel Link Google Drive Foto 2..." oninput="syncFotoSlotsAdm()" style="min-height:36px;font-size:12.5px;flex:1;" />
                     <button type="button" class="btn btn-outline btn-sm" onclick="clearFotoSlotAdm(2)" title="Hapus">&times;</button>
                   </div>
                 </div>
                 <div class="foto-slot-card">
                   <strong style="font-size:12px;color:#09090b;">Foto 3 (Opsional)</strong>
                   <img id="admFotoThumb3" class="foto-slot-thumb hidden" alt="Foto 3" />
-                  <input id="admBeritaFoto3" class="input" placeholder="URL Foto 3..." oninput="syncFotoSlotsAdm()" style="min-height:36px;font-size:12.5px;" />
                   <div class="flex" style="gap:5px;">
-                    <input type="file" id="admBeritaFile3" class="input" accept="image/*" style="padding:5px;flex:1;min-height:34px;font-size:11.5px;" />
-                    <button type="button" id="btnUpFotoAdm3" class="btn btn-yellow btn-sm drive-oauth-only" onclick="uploadFotoBeritaAdm(3)">Upload</button>
+                    <input id="admBeritaFoto3" class="input" placeholder="Tempel Link Google Drive Foto 3..." oninput="syncFotoSlotsAdm()" style="min-height:36px;font-size:12.5px;flex:1;" />
                     <button type="button" class="btn btn-outline btn-sm" onclick="clearFotoSlotAdm(3)" title="Hapus">&times;</button>
                   </div>
                 </div>
               </div>
             </div>
-            <div class="form-group"><label>Ukuran Font Standar Artikel</label>
-              <select id="admBeritaFont" class="input" style="max-width:260px;">
-                <option value="14">Kecil (14px)</option>
-                <option value="16" selected>Normal (16px — Rekomendasi)</option>
-                <option value="18">Sedang (18px)</option>
-                <option value="20">Besar (20px)</option>
-              </select>
+            <div class="grid-3" style="align-items:end;margin-bottom:12px;">
+              <div class="form-group" style="margin:0;"><label>Ukuran Font Standar Artikel</label>
+                <select id="admBeritaFont" class="input">
+                  <option value="14">Kecil (14px)</option>
+                  <option value="16" selected>Normal (16px — Rekomendasi)</option>
+                  <option value="18">Sedang (18px)</option>
+                  <option value="20">Besar (20px)</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin:0;"><label>Lama Tayang Berita</label>
+                <select id="admBeritaDurasi" class="input" onchange="onAdmDurasiChange()">
+                  <option value="selamanya" selected>Selamanya (Tanpa Batas)</option>
+                  <option value="7">7 Hari</option>
+                  <option value="14">14 Hari (2 Minggu)</option>
+                  <option value="30">30 Hari (1 Bulan)</option>
+                  <option value="90">90 Hari (3 Bulan)</option>
+                  <option value="custom">Tanggal Kustom...</option>
+                </select>
+              </div>
+              <div id="wrapAdmTayangSampai" class="form-group hidden" style="margin:0;"><label>Tayang Sampai Tanggal</label>
+                <input id="admBeritaTayangSampai" type="date" class="input" />
+              </div>
             </div>
             <div class="form-group"><label>Isi Berita Internal *</label><textarea id="admBeritaIsi" class="input" rows="5" placeholder="Tulis berita internal untuk guru &amp; orang tua sekolah ini..." required></textarea></div>
             <div class="flex" style="gap:8px;justify-content:flex-end;">
@@ -2077,7 +2087,7 @@
         <td>${window.formatTanggalID(b.created_at)}</td>
         <td><strong>${b.judul}</strong><div style="font-size:11.5px;color:#64748b;">${(b.ringkasan||"").slice(0,90)}</div></td>
         <td><span class="badge badge-blue">${b.kategori}</span></td>
-        <td>${b.penulis_nama || "-"}</td>
+        <td>${window.formatStatusTayangBerita(b.tayang_sampai)}<div style="font-size:11px;color:#64748b;margin-top:2px;">${b.penulis_nama || "-"}</div></td>
         <td>
           <div class="flex" style="gap:6px;">
             <button type="button" class="btn btn-yellow btn-sm" onclick="editBeritaAdm('${b.id}')">Edit</button>
@@ -2115,12 +2125,12 @@
     }
 
     function getFotoListAdm() {
-      return [1, 2, 3].map(n => (document.getElementById("admBeritaFoto" + n)?.value || "").trim()).filter(Boolean);
+      return [1, 2, 3].map(n => window.normalizeDriveImageUrl(document.getElementById("admBeritaFoto" + n)?.value || "")).filter(Boolean);
     }
     function syncFotoSlotsAdm() {
       let cnt = 0;
       [1, 2, 3].forEach(n => {
-        const u = (document.getElementById("admBeritaFoto" + n)?.value || "").trim();
+        const u = window.normalizeDriveImageUrl(document.getElementById("admBeritaFoto" + n)?.value || "");
         const img = document.getElementById("admFotoThumb" + n);
         if (u) { cnt++; if (img) { img.src = u; img.classList.remove("hidden"); } }
         else if (img) { img.src = ""; img.classList.add("hidden"); }
@@ -2131,8 +2141,7 @@
     function clearFotoSlotAdm(n) {
       const inp = document.getElementById("admBeritaFoto" + n);
       if (inp) inp.value = "";
-      const f = document.getElementById("admBeritaFile" + n);
-      if (f) f.value = "";
+      /* Link URL only */
       syncFotoSlotsAdm();
     }
     function resetFormBeritaAdm() {
@@ -2142,6 +2151,9 @@
       [1, 2, 3].forEach(n => clearFotoSlotAdm(n));
       document.getElementById("admBeritaIsi").value = "";
       if (document.getElementById("admBeritaFont")) document.getElementById("admBeritaFont").value = "16";
+      if (document.getElementById("admBeritaDurasi")) document.getElementById("admBeritaDurasi").value = "selamanya";
+      if (document.getElementById("admBeritaTayangSampai")) document.getElementById("admBeritaTayangSampai").value = "";
+      onAdmDurasiChange();
     }
     function editBeritaAdm(id) {
       const b = ADM_BERITA_LIST.find(x => x.id === id); if (!b) return;
@@ -2156,6 +2168,14 @@
       syncFotoSlotsAdm();
       document.getElementById("admBeritaIsi").value = b.isi || "";
       if (document.getElementById("admBeritaFont")) document.getElementById("admBeritaFont").value = String(b.font_size || 16);
+      if (b.tayang_sampai) {
+        document.getElementById("admBeritaDurasi").value = "custom";
+        document.getElementById("admBeritaTayangSampai").value = String(b.tayang_sampai).slice(0, 10);
+      } else {
+        document.getElementById("admBeritaDurasi").value = "selamanya";
+        document.getElementById("admBeritaTayangSampai").value = "";
+      }
+      onAdmDurasiChange();
     }
     async function hapusBeritaAdm(id) {
       if (!confirm("Hapus berita internal ini?")) return;
@@ -2163,35 +2183,9 @@
       if (error || !data?.sukses) return alert(error?.message || data?.pesan);
       await loadBeritaInternalAdm();
     }
-    async function uploadFotoBeritaAdm(slotNum = 1) {
-      const inp = document.getElementById("admBeritaFile" + slotNum);
-      const file = inp?.files?.[0]; if (!file) return alert(`Pilih file gambar untuk Foto ${slotNum} terlebih dahulu.`);
-      const btn = document.getElementById("btnUpFotoAdm" + slotNum);
-      btn.disabled = true; btn.textContent = "Upload...";
-      try {
-        const b64 = await new Promise((res, rej) => {
-          const r = new FileReader();
-          r.onload = (ev) => {
-            const im = new Image();
-            im.onload = () => {
-              const s = im.width > 1080 ? (1080 / im.width) : 1;
-              const c = document.createElement("canvas");
-              c.width = Math.round(im.width * s); c.height = Math.round(im.height * s);
-              c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
-              res(c.toDataURL("image/jpeg", 0.8));
-            };
-            im.onerror = () => rej(new Error("Gambar tidak valid."));
-            im.src = ev.target.result;
-          };
-          r.readAsDataURL(file);
-        });
-        const up = await window.uploadFotoBeritaKeDrive({ sekolah: ADM.sekolah, base64DataUrl: b64, fileName: `internal_${slotNum}_${Date.now()}.jpg` });
-        document.getElementById("admBeritaFoto" + slotNum).value = up.url;
-        inp.value = "";
-        syncFotoSlotsAdm();
-        alert(`Foto ${slotNum} berhasil diunggah ke Google Drive Anda!`);
-      } catch (e) { alert("Gagal upload foto: " + e.message); }
-      finally { btn.textContent = "Upload"; if (window.GDriveOAuth) window.GDriveOAuth.syncUi(); }
+    function onAdmDurasiChange() {
+      const v = document.getElementById("admBeritaDurasi")?.value || "selamanya";
+      document.getElementById("wrapAdmTayangSampai")?.classList.toggle("hidden", v !== "custom");
     }
     document.getElementById("formBeritaAdm")?.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -2207,6 +2201,7 @@
           p_foto_urls: fotos,
           p_isi: document.getElementById("admBeritaIsi").value.trim(),
           p_font_size: Number(document.getElementById("admBeritaFont")?.value) || 16,
+          p_tayang_sampai: window.resolveTayangSampaiDate(document.getElementById("admBeritaDurasi")?.value, document.getElementById("admBeritaTayangSampai")?.value),
           p_visibilitas: "internal",
           p_is_hot: false
         });

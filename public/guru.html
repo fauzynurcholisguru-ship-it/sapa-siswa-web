@@ -6,12 +6,12 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Dashboard Pendidik</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.11.3" />
-  <script src="assets/cf-client.js?v=3.11.3"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.12" />
+  <script src="assets/cf-client.js?v=3.12"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.11.3"></script>
+  <script src="assets/app-core.js?v=3.12"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -1283,23 +1283,32 @@
       );
     }
     function buildGroupedBankOptionsHtml(list) {
-      let html = `<option value="">-- Pilih Bab / Topik / TP / Sub Topik --</option>`;
+      let html = `<option value="">-- Pilih Sub Bab / Materi (1.1, 1.2, 2.1, ...) --</option>`;
       if (!list.length) return html;
       const groups = [];
       const groupMap = {};
       list.forEach((item, idx) => {
-        const babLabel = String(item.bab || "").trim() || "Materi Umum";
+        const babRaw = String(item.bab || "").trim();
+        const babLabel = babRaw || "Materi Umum";
         if (!groupMap[babLabel]) {
-          groupMap[babLabel] = { label: babLabel, items: [] };
+          const numMatch = babRaw.match(/\d+/);
+          const babNum = numMatch ? numMatch[0] : String(groups.length + 1);
+          const niceGroupLabel = /^\d+$/.test(babRaw) ? ("Bab " + babRaw) : babLabel;
+          groupMap[babLabel] = { label: niceGroupLabel, babNum, items: [] };
           groups.push(groupMap[babLabel]);
         }
         groupMap[babLabel].items.push({ item, idx });
       });
       groups.forEach(g => {
-        const opts = g.items.map(({ item, idx }) => {
-          const top = item.topik || item.materi || "Topik";
-          const sub = (item.sub_topik || item.atp || item.tp || "").slice(0, 46);
-          return `<option value="${idx}">${top}${sub ? " — " + sub : ""}</option>`;
+        const opts = g.items.map(({ item, idx }, subIdx) => {
+          const kode = `${g.babNum}.${subIdx + 1}`;
+          const rawSub = String(item.sub_topik || "").trim();
+          const rawTop = String(item.topik || item.materi || "").trim();
+          const rawTp = String(item.tp || item.atp || "").trim();
+          const titleText = (rawSub || rawTop || rawTp || "Materi").replace(/\s+/g, " ");
+          const shortText = titleText.length > 64 ? (titleText.slice(0, 61) + "...") : titleText;
+          const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+          return `<option value="${idx}">${kode} ${esc(shortText)}</option>`;
         }).join("");
         html += `<optgroup label="${g.label.replace(/"/g, "&quot;")}">${opts}</optgroup>`;
       });
