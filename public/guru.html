@@ -6,12 +6,12 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Dashboard Pendidik</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.13" />
-  <script src="assets/cf-client.js?v=3.13"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.13.1" />
+  <script src="assets/cf-client.js?v=3.13.1"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.13"></script>
+  <script src="assets/app-core.js?v=3.13.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -109,7 +109,7 @@
       <!-- 2. DATA SISWA (READ-ONLY, TANPA CALISTUNG) -->
       <section id="tab-siswa" class="tab-panel hidden">
         <div class="alert-box">
-          <strong>Informasi:</strong> Pengelolaan data siswa (tambah, hapus, kenaikan kelas, mutasi) dikelola oleh <strong>Admin Sekolah</strong>.
+          <strong>Informasi:</strong> Klik nama siswa atau tombol <strong>Detail</strong> untuk melihat biodata lengkap 24 kolom peserta didik. Perubahan data siswa (tambah, hapus, mutasi) dikelola oleh <strong>Admin Sekolah</strong>.
         </div>
         <div class="card">
           <div class="card-header">
@@ -118,7 +118,7 @@
           </div>
           <div class="table-wrap">
             <table>
-              <thead><tr><th>No</th><th>NISN</th><th>NIPD</th><th>Nama Siswa</th><th>JK</th><th>Nomor Kartu</th><th>Status</th></tr></thead>
+              <thead><tr><th>No</th><th>NISN</th><th>NIPD</th><th>Nama Siswa</th><th>JK</th><th>Nomor Kartu</th><th>Status</th><th>Detail</th></tr></thead>
               <tbody id="tbSiswa"></tbody>
             </table>
           </div>
@@ -1040,6 +1040,21 @@
     </div>
   </div>
 
+
+  <!-- MODAL DETAIL BIODATA 24 KOLOM SISWA (PORTAL GURU / WALI KELAS) -->
+  <div id="modalDetailSiswaGuru" class="modal-backdrop hidden" onclick="if(event.target===this) this.classList.add('hidden')">
+    <div class="modal-box" style="max-width:740px;max-height:90vh;overflow-y:auto;">
+      <div class="flex-between" style="margin-bottom:12px;gap:8px;flex-wrap:wrap;">
+        <div>
+          <h3 id="dsgJudul" style="margin:0;color:#09090b;">Biodata Lengkap Siswa</h3>
+          <div id="dsgSub" style="font-size:12px;color:#64748b;margin-top:2px;">-</div>
+        </div>
+        <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('modalDetailSiswaGuru').classList.add('hidden')">Tutup</button>
+      </div>
+      <div id="dsgBody"></div>
+    </div>
+  </div>
+
   <div id="print-area"></div>
 
   <script>
@@ -1093,7 +1108,6 @@
       renderDynamicAiFields(); onJurKategoriChange();
       updateUiModeKurikulum();
       await Promise.all([loadStrukturDanMingguGuru(), loadHariLiburGuru()]);
-      renderGuruSetMapelChecks();
       await loadMasterAtp();
       await loadMasterEskulGuru();
       await onKelasChange();
@@ -1233,11 +1247,7 @@
 
     async function syncMapelGuruMapel() {
       STATE.mapelGuruMapel = [];
-      const infoEl = document.getElementById("infoMapelGuruMapel");
-      if (STATE.profil?.peran_guru === "Guru Mapel") {
-        if (infoEl) infoEl.classList.add("hidden");
-        return;
-      }
+      if (STATE.profil?.peran_guru === "Guru Mapel") return;
       try {
         const { data } = await window.sb.rpc("get_mapel_guru_mapel_sekolah", { p_kelas: STATE.kelasAktif });
         STATE.mapelGuruMapel = Array.isArray(data) ? data : [];
@@ -1569,11 +1579,102 @@
       STATE.siswa = data || [];
       const aktif = STATE.siswa.filter(s => s.status === "AKTIF");
       document.getElementById("tbSiswa").innerHTML = STATE.siswa.length ? STATE.siswa.map((s, i) => `
-        <tr><td>${i+1}</td><td><strong>${s.nisn || "-"}</strong></td><td>${s.nipd || "-"}</td><td><strong>${s.nama_siswa}</strong></td><td>${s.jk}</td>
-        <td><span class="badge badge-blue">${s.uid_rfid || "-"}</span></td>
-        <td><span class="badge ${s.status==='AKTIF'?'badge-green':'badge-red'}">${s.status}</span></td></tr>`).join("") : `<tr><td colspan="7" style="text-align:center;">Belum ada siswa di kelas ${STATE.kelasAktif}.</td></tr>`;
+        <tr style="cursor:pointer;" onclick="bukaDetailSiswaGuru('${s.id}')">
+          <td>${i+1}</td>
+          <td><strong>${s.nisn || "-"}</strong></td>
+          <td>${s.nipd || "-"}</td>
+          <td><strong style="color:#09090b;text-decoration:underline;text-decoration-color:#facc15;text-underline-offset:3px;">${s.nama_siswa}</strong></td>
+          <td>${s.jk || "-"}</td>
+          <td><span class="badge badge-blue">${s.uid_rfid || "-"}</span></td>
+          <td><span class="badge ${s.status==='AKTIF'?'badge-green':'badge-red'}">${s.status}</span></td>
+          <td><button type="button" class="btn btn-yellow btn-sm" onclick="event.stopPropagation(); bukaDetailSiswaGuru('${s.id}')">Detail</button></td>
+        </tr>`).join("") : `<tr><td colspan="8" style="text-align:center;">Belum ada siswa di kelas ${STATE.kelasAktif}.</td></tr>`;
       document.getElementById("bkSiswa").innerHTML = aktif.map(s => `<option value="${s.id}">${s.nama_siswa} (${s.nisn || s.nipd || '-'})</option>`).join("");
     }
+
+    function isWaliKelasAktifGuru() {
+      const p = STATE.profil || {};
+      const klsNow = String(STATE.kelasAktif || "").trim().toUpperCase();
+      const waliRombel = String(p.wali_kelas_rombel || "").trim().toUpperCase();
+      if (waliRombel && klsNow && waliRombel === klsNow) return true;
+      if (p.peran_guru === "Guru Kelas") {
+        const ampu = String(p.kelas_pengampu || "").toUpperCase().split(/[,;]+/).map(x => x.trim()).filter(Boolean);
+        return !ampu.length || ampu.includes(klsNow);
+      }
+      return false;
+    }
+
+    function bukaDetailSiswaGuru(siswaId) {
+      const s = (STATE.siswa || []).find(x => x.id === siswaId);
+      if (!s) return;
+      const esc = (v) => String(v ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+      const val = (v, suffix = "") => (v !== null && v !== undefined && String(v).trim() !== "") ? (esc(v) + suffix) : "-";
+      const tglLahir = s.tanggal_lahir ? window.formatTanggalID(s.tanggal_lahir) : "-";
+      const ttl = [s.tempat_lahir, tglLahir !== "-" ? tglLahir : ""].filter(Boolean).join(", ") || "-";
+      const isWali = isWaliKelasAktifGuru();
+      const rtRw = (s.rt || s.rw) ? `RT ${val(s.rt)} / RW ${val(s.rw)}` : "-";
+
+      document.getElementById("dsgJudul").textContent = s.nama_siswa || "Biodata Siswa";
+      document.getElementById("dsgSub").textContent = `Kelas ${s.kelas || STATE.kelasAktif} • NISN: ${s.nisn || "-"} • Fase ${s.fase || window.getFaseByKelas(s.kelas || STATE.kelasAktif)}`;
+
+      const item = (lbl, vHtml) => `
+        <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;">
+          <div style="font-size:11px;font-weight:700;color:#64748b;margin-bottom:2px;">${lbl}</div>
+          <div style="font-size:13px;font-weight:700;color:#09090b;word-break:break-word;">${vHtml}</div>
+        </div>`;
+
+      const pinHtml = isWali
+        ? `<div class="flex" style="gap:6px;align-items:center;flex-wrap:wrap;">
+             <span class="badge badge-yellow" style="font-size:13px;letter-spacing:.6px;">${val(s.pin_ortu || "123456")}</span>
+             <button type="button" class="btn btn-outline btn-sm" style="padding:2px 8px;min-height:26px;font-size:11px;" onclick="navigator.clipboard.writeText('${esc(s.pin_ortu || '123456')}').then(()=>alert('PIN Portal Orang Tua disalin!'))">Salin</button>
+           </div>`
+        : `<span style="font-size:12px;color:#64748b;font-weight:600;">Tersembunyi (Khusus Wali Kelas)</span>`;
+
+      document.getElementById("dsgBody").innerHTML = `
+        <div style="font-size:12px;font-weight:800;color:#854d0e;background:#fefce8;border-left:4px solid #facc15;padding:5px 10px;border-radius:6px;margin-bottom:8px;">1. IDENTITAS UTAMA PESERTA DIDIK</div>
+        <div class="grid-3" style="gap:8px;margin-bottom:14px;">
+          ${item("NISN", val(s.nisn))}
+          ${item("NIPD", val(s.nipd))}
+          ${item("NIK", val(s.nik))}
+          ${item("Nama Lengkap", val(s.nama_siswa))}
+          ${item("Jenis Kelamin", s.jk === "P" ? "Perempuan (P)" : (s.jk === "L" ? "Laki-laki (L)" : "-"))}
+          ${item("Kelas / Fase", `${val(s.kelas)} / Fase ${val(s.fase || window.getFaseByKelas(s.kelas))}`)}
+          ${item("Tempat, Tanggal Lahir", esc(ttl))}
+          ${item("Agama", val(s.agama))}
+          ${item("Status", `<span class="badge ${s.status==='AKTIF'?'badge-green':'badge-red'}">${val(s.status)}</span>`)}
+        </div>
+
+        <div style="font-size:12px;font-weight:800;color:#854d0e;background:#fefce8;border-left:4px solid #facc15;padding:5px 10px;border-radius:6px;margin-bottom:8px;">2. ALAMAT, TEMPAT TINGGAL &amp; TRANSPORTASI</div>
+        <div class="grid-3" style="gap:8px;margin-bottom:14px;">
+          <div style="grid-column:span 2;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;">
+            <div style="font-size:11px;font-weight:700;color:#64748b;margin-bottom:2px;">Alamat Lengkap</div>
+            <div style="font-size:13px;font-weight:700;color:#09090b;">${val(s.alamat)}</div>
+          </div>
+          ${item("RT / RW", esc(rtRw))}
+          ${item("Dusun", val(s.dusun))}
+          ${item("Kelurahan / Desa", val(s.kelurahan))}
+          ${item("Kecamatan", val(s.kecamatan))}
+          ${item("Kode Pos", val(s.kode_pos))}
+          ${item("Jenis Tinggal", val(s.jenis_tinggal))}
+          ${item("Transportasi", val(s.transportasi))}
+        </div>
+
+        <div style="font-size:12px;font-weight:800;color:#854d0e;background:#fefce8;border-left:4px solid #facc15;padding:5px 10px;border-radius:6px;margin-bottom:8px;">3. DATA FISIK, KARTU RFID &amp; AKSES ORANG TUA</div>
+        <div class="grid-3" style="gap:8px;">
+          ${item("Tinggi Badan", val(s.tinggi_badan, " cm"))}
+          ${item("Berat Badan", val(s.berat_badan, " kg"))}
+          ${item("Nomor Kartu (UID RFID)", `<span class="badge badge-blue">${val(s.uid_rfid)}</span>`)}
+          <div style="grid-column:1/-1;background:#fefce8;border:1px solid #fde047;border-radius:10px;padding:9px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div>
+              <div style="font-size:11.5px;font-weight:800;color:#854d0e;">PIN Portal Orang Tua</div>
+              <div style="font-size:11px;color:#64748b;">Digunakan bersama NISN untuk login wali murid di SAPA SISWA.</div>
+            </div>
+            <div>${pinHtml}</div>
+          </div>
+        </div>`;
+      document.getElementById("modalDetailSiswaGuru").classList.remove("hidden");
+    }
+
     function cetakDaftarSiswa() {
       const rows = STATE.siswa.map((s, i) => `<tr><td>${i+1}</td><td>${s.nisn || "-"}</td><td>${s.nipd || "-"}</td><td>${s.nama_siswa}</td><td>${s.jk}</td><td>${s.uid_rfid || "-"}</td><td>${s.status}</td></tr>`).join("");
       window.cetakDokumenResmi({ sekolah: STATE.sekolah, profil: STATE.profil, judul: `DAFTAR PESERTA DIDIK KELAS ${STATE.kelasAktif}`, subJudul: `Tahun Ajaran ${STATE.sekolah.tahun_ajaran || "-"}`, kontenHTML: `<table><thead><tr><th>No</th><th>NISN</th><th>NIPD</th><th>Nama Siswa</th><th>JK</th><th>No. Kartu</th><th>Status</th></tr></thead><tbody>${rows}</tbody></table>` });
@@ -3301,21 +3402,6 @@ WAJIB kembalikan HANYA objek JSON valid dengan skema PERSIS berikut:
       }).join("") || `<tr><td colspan="6" style="text-align:center;color:#64748b;">Struktur JP untuk Kelas ${grade} belum diatur oleh Super Admin.</td></tr>`;
     }
 
-    function renderGuruSetMapelChecks() {
-      const wrap = document.getElementById("guruSetMapelChecks");
-      if (!wrap) return;
-      const currentKeys = window.parseMultiMapel(STATE.profil?.mapel_pengampu || "").map(normMapelKey);
-      const mapels = [...new Set([
-        "Pendidikan Agama Islam", "PJOK", "Bahasa Inggris", "Koding dan KA",
-        ...window.getJenjangMeta(STATE.sekolah).defaultMapel,
-        ...(STATE.strukturMapel || []).map(x => x.mata_pelajaran).filter(Boolean)
-      ])];
-      wrap.innerHTML = mapels.map(m => `
-        <label class="chip-check-item">
-          <input type="checkbox" class="chk-guru-set-mapel" value="${m.replace(/"/g,'&quot;')}" ${currentKeys.includes(normMapelKey(m)) ? "checked" : ""} onchange="syncGuruSetMapel()" />
-          <span>${m}</span>
-        </label>`).join("");
-    }
     function syncGuruSetMapel() {
       const picked = [...document.querySelectorAll(".chk-guru-set-mapel:checked")].map(c => c.value);
       document.getElementById("setMapelAmpu").value = picked.join(", ");

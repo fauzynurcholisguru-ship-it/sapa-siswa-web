@@ -1065,7 +1065,7 @@ async function handleRpc(env, user, name, p) {
       env.DB.prepare("SELECT m.jenis, m.nama_kegiatan, ne.semester, ne.nilai, ne.predikat, ne.keterangan FROM nilai_eskul_kokurikuler ne JOIN master_eskul_kokurikuler m ON m.id = ne.kegiatan_id WHERE ne.siswa_id = ? AND ne.kelas = ?").bind(siswa.id, siswa.kelas).all(),
       env.DB.prepare("SELECT tanggal, kategori, bidang_bk, catatan FROM catatan_siswa WHERE siswa_id = ? AND tampil_ke_ortu = 1 ORDER BY tanggal DESC LIMIT 25").bind(siswa.id).all(),
       env.DB.prepare("SELECT * FROM pengumuman WHERE aktif = 1 AND target_roles LIKE '%\"ortu\"%' AND (sekolah_id IS NULL OR sekolah_id = ?) ORDER BY created_at DESC LIMIT 10").bind(siswa.sekolah_id).all(),
-      env.DB.prepare("SELECT * FROM kalender_pendidikan WHERE (sekolah_id IS NULL OR sekolah_id = ?) ORDER BY tanggal_mulai ASC LIMIT 35").bind(siswa.sekolah_id).all()
+      env.DB.prepare("SELECT * FROM kalender_pendidikan WHERE (sekolah_id IS NULL OR sekolah_id = ?) ORDER BY tanggal_mulai ASC LIMIT 100").bind(siswa.sekolah_id).all()
     ]);
 
     // Peta konfigurasi & status rilis per mapel (nilai yang belum dirilis guru disembunyikan total dari orang tua)

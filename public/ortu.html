@@ -9,10 +9,10 @@
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#09090b" />
   <link rel="apple-touch-icon" href="assets/icon-192.png" />
-  <link rel="stylesheet" href="assets/style.css?v=3.13" />
-  <script src="assets/cf-client.js?v=3.13"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.13.1" />
+  <script src="assets/cf-client.js?v=3.13.1"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.13"></script>
+  <script src="assets/app-core.js?v=3.13.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -659,8 +659,8 @@
 
     function renderKalenderOrtu() {
       const ym = document.getElementById("ortuKalBulan")?.value || window.todayISO().slice(0, 7);
-      if (typeof window.renderKalenderAgendaHTML === "function") {
-        window.renderKalenderAgendaHTML("ortuKalenderWrap", window.ORTU_KALENDER || [], ym, false);
+      if (typeof window.renderKalenderPendidikan === "function") {
+        window.renderKalenderPendidikan("ortuKalenderWrap", window.ORTU_KALENDER || [], ym, {});
       }
     }
 

@@ -6,12 +6,12 @@
   <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Dashboard Super Admin Pusat</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.13" />
-  <script src="assets/cf-client.js?v=3.13"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.13.1" />
+  <script src="assets/cf-client.js?v=3.13.1"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.13"></script>
+  <script src="assets/app-core.js?v=3.13.1"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -2474,11 +2474,6 @@
 
     let SA_BERITA_LIST = [];
     async function loadBeritaSa() {
-      const sel = document.getElementById("hmSaSekolah");
-      if (sel) {
-        sel.innerHTML = `<option value="">Global / Kecamatan (Semua Sekolah)</option>` +
-          (SA.sekolahList || []).map(sk => `<option value="${sk.id}">${sk.nama_sekolah}</option>`).join("");
-      }
       const [{ data: humasRows }, { data: beritaRows }] = await Promise.all([
         window.sb.from("profil_pengguna").select("*, sekolah(nama_sekolah)").eq("role", "humas").order("created_at", { ascending: false }),
         window.sb.rpc("get_berita_kelola", {})
