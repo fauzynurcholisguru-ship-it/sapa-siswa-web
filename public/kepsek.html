@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Dashboard Kepala Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.11.1" />
-  <script src="assets/cf-client.js?v=3.11.1"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.11.2" />
+  <script src="assets/cf-client.js?v=3.11.2"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.11.1"></script>
+  <script src="assets/app-core.js?v=3.11.2"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -39,10 +39,10 @@
       <button class="nav-item" data-tab="ks-supervisi" onclick="switchTab('ks-supervisi', this)">Supervisi Jurnal Guru</button>
       <button class="nav-item" data-tab="ks-akademik" onclick="switchTab('ks-akademik', this)">Capaian Nilai Per Kelas</button>
       <button class="nav-item" data-tab="ks-kurikulum" onclick="switchTab('ks-kurikulum', this)">Peta Kurikulum &amp; Briefing AI</button>
+      <button class="nav-item" data-tab="ks-ptk" onclick="switchTab('ks-ptk', this)">Daftar Pendidik &amp; QR Supervisi</button>
       <button class="nav-item" data-tab="ks-pengumuman" onclick="switchTab('ks-pengumuman', this)">Pengumuman Sekolah</button>
       <button class="nav-item" data-tab="ks-kalender" onclick="switchTab('ks-kalender', this)">Kalender Pendidikan</button>
-      <button class="nav-item" data-tab="ks-ptk" onclick="switchTab('ks-ptk', this)">Daftar Pendidik &amp; QR Supervisi</button>
-      <button class="nav-item nav-item-berita" data-tab="ks-berita" onclick="switchTab('ks-berita', this)"><span>Berita Global &amp; Internal</span><span class="news-unread-inline js-berita-balloon hidden">0</span></button>
+      <button class="nav-item nav-item-berita" data-tab="ks-berita" onclick="switchTab('ks-berita', this)">Berita Global &amp; Internal<span class="news-unread-inline js-berita-balloon hidden">0</span></button>
       <button class="nav-item" data-tab="ks-perpustakaan" onclick="switchTab('ks-perpustakaan', this)">Perpustakaan Digital (E-Book)</button>
       <button class="nav-item" data-tab="ks-pengaturan" onclick="switchTab('ks-pengaturan', this)">Pengaturan Akun</button>
           <div style="margin-top:14px;padding-top:10px;border-top:1px dashed #cbd5e1;display:flex;flex-direction:column;gap:4px;">

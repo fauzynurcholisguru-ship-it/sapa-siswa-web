@@ -4,11 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Panel Admin Sekolah</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.11.1" />
-  <script src="assets/cf-client.js?v=3.11.1"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.11.2" />
+  <script src="assets/cf-client.js?v=3.11.2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.11.1"></script>
+  <script src="assets/app-core.js?v=3.11.2"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -37,12 +37,12 @@
       <button class="nav-item active" data-tab="adm-identitas" onclick="switchTab('adm-identitas', this)">Identitas &amp; Logo Sekolah</button>
       <button class="nav-item" data-tab="adm-siswa" onclick="switchTab('adm-siswa', this)">Data Siswa &amp; Roll Mutasi</button>
       <button class="nav-item" data-tab="adm-guru" onclick="switchTab('adm-guru', this)">Kelola Akun Guru &amp; Kepsek</button>
-      <button class="nav-item" data-tab="adm-eskul" onclick="switchTab('adm-eskul', this)">Eskul &amp; Kokurikuler</button>
       <button class="nav-item" data-tab="adm-libur" onclick="switchTab('adm-libur', this)">Hari Libur &amp; Matikan Absen</button>
       <button class="nav-item" data-tab="adm-kalender" onclick="switchTab('adm-kalender', this)">Kalender Pendidikan</button>
       <button class="nav-item" data-tab="adm-pengumuman" onclick="switchTab('adm-pengumuman', this)">Pengumuman Sekolah</button>
-      <button class="nav-item nav-item-berita" data-tab="adm-baca-berita" onclick="switchTab('adm-baca-berita', this)"><span>Baca Berita (Global &amp; Internal)</span><span class="news-unread-inline js-berita-balloon hidden">0</span></button>
+      <button class="nav-item" data-tab="adm-eskul" onclick="switchTab('adm-eskul', this)">Eskul &amp; Kokurikuler</button>
       <button class="nav-item" data-tab="adm-berita" onclick="switchTab('adm-berita', this)">Kelola Berita Internal</button>
+      <button class="nav-item nav-item-berita" data-tab="adm-baca-berita" onclick="switchTab('adm-baca-berita', this)">Berita Global &amp; Internal<span class="news-unread-inline js-berita-balloon hidden">0</span></button>
       <button class="nav-item" data-tab="adm-perpustakaan" onclick="switchTab('adm-perpustakaan', this)">Perpustakaan Digital (E-Book)</button>
       <button class="nav-item" data-tab="adm-arsip" onclick="switchTab('adm-arsip', this)">Arsip &amp; Backup Tahunan</button>
       <button class="nav-item" data-tab="adm-pengaturan" onclick="switchTab('adm-pengaturan', this)">Pengaturan Akun</button>

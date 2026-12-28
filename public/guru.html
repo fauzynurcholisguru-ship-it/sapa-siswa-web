@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Dashboard Pendidik</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.11.1" />
-  <script src="assets/cf-client.js?v=3.11.1"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.11.2" />
+  <script src="assets/cf-client.js?v=3.11.2"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.11.1"></script>
+  <script src="assets/app-core.js?v=3.11.2"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -36,19 +36,19 @@
   <div class="app-layout no-print">
     <aside class="sidebar">
       <button class="nav-item active" data-tab="tab-dashboard" onclick="switchTab('tab-dashboard', this)">Dashboard &amp; Deteksi Dini</button>
-      <button class="nav-item" data-tab="tab-siswa" onclick="switchTab('tab-siswa', this)">Data Siswa</button>
       <button class="nav-item" data-tab="tab-presensi" onclick="switchTab('tab-presensi', this)">Presensi Harian &amp; Rekap</button>
       <button class="nav-item" data-tab="tab-jurnal" onclick="switchTab('tab-jurnal', this)">Jurnal Mengajar</button>
-      <button class="nav-item" data-tab="tab-atp" onclick="switchTab('tab-atp', this)">Master Materi (Topik &amp; Sub Topik)</button>
-      <button class="nav-item" data-tab="tab-bk" onclick="switchTab('tab-bk', this)">Catatan Siswa &amp; BK</button>
       <button class="nav-item" data-tab="tab-nilai" onclick="switchTab('tab-nilai', this)">Nilai Raport (UH 1-10)</button>
-      <button class="nav-item" data-tab="tab-eskul" onclick="switchTab('tab-eskul', this)">Eskul &amp; Kokurikuler</button>
+      <button class="nav-item" data-tab="tab-siswa" onclick="switchTab('tab-siswa', this)">Data Siswa</button>
+      <button class="nav-item" data-tab="tab-atp" onclick="switchTab('tab-atp', this)">Master Materi (Topik &amp; Sub Topik)</button>
       <button class="nav-item" data-tab="tab-ai" onclick="switchTab('tab-ai', this)">Administrasi Guru (AI)</button>
       <button id="navBtnCbt" class="nav-item" data-tab="tab-cbt" onclick="switchTab('tab-cbt', this)">CBT, Pengawas &amp; Bank Soal</button>
-      <button class="nav-item" data-tab="tab-arsip-drive" onclick="switchTab('tab-arsip-drive', this)">Arsip &amp; QR Meja Supervisi</button>
-      <button class="nav-item nav-item-berita" data-tab="tab-berita" onclick="switchTab('tab-berita', this)"><span>Berita Global &amp; Internal</span><span class="news-unread-inline js-berita-balloon hidden">0</span></button>
-      <button class="nav-item" data-tab="tab-perpustakaan" onclick="switchTab('tab-perpustakaan', this)">Perpustakaan Digital (E-Book)</button>
+      <button class="nav-item" data-tab="tab-bk" onclick="switchTab('tab-bk', this)">Catatan Siswa &amp; BK</button>
+      <button class="nav-item" data-tab="tab-eskul" onclick="switchTab('tab-eskul', this)">Eskul &amp; Kokurikuler</button>
       <button class="nav-item" data-tab="tab-kalender" onclick="switchTab('tab-kalender', this)">Kalender Pendidikan</button>
+      <button class="nav-item nav-item-berita" data-tab="tab-berita" onclick="switchTab('tab-berita', this)">Berita Global &amp; Internal<span class="news-unread-inline js-berita-balloon hidden">0</span></button>
+      <button class="nav-item" data-tab="tab-perpustakaan" onclick="switchTab('tab-perpustakaan', this)">Perpustakaan Digital (E-Book)</button>
+      <button class="nav-item" data-tab="tab-arsip-drive" onclick="switchTab('tab-arsip-drive', this)">Arsip &amp; QR Meja Supervisi</button>
       <button class="nav-item" data-tab="tab-pengaturan" onclick="switchTab('tab-pengaturan', this)">Pengaturan &amp; API Key</button>
           <div style="margin-top:14px;padding-top:10px;border-top:1px dashed #cbd5e1;display:flex;flex-direction:column;gap:4px;">
         

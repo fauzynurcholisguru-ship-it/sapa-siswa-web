@@ -2212,7 +2212,11 @@
     document.querySelectorAll(".sidebar .nav-item, .cbt-subtab-btn").forEach(btn => {
       if (btn.querySelector(".menu-ico")) return;
       const ico = _getIconSvg(_pickMenuIconByText(btn.textContent));
-      btn.innerHTML = ico + `<span>${btn.innerHTML}</span>`;
+      const trailingBadges = [...btn.querySelectorAll(".news-unread-inline, .js-berita-balloon")];
+      trailingBadges.forEach(b => b.remove());
+      const labelHtml = btn.innerHTML.trim();
+      btn.innerHTML = ico + `<span class="nav-label">${labelHtml}</span>`;
+      trailingBadges.forEach(b => btn.appendChild(b));
     });
     if (window.GDriveOAuth) window.GDriveOAuth.syncUi();
   };
