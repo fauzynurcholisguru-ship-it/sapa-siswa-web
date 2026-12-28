@@ -1056,7 +1056,7 @@ async function handleRpc(env, user, name, p) {
           try {
             const allEb = (await env.DB.prepare("SELECT * FROM perpustakaan_ebook WHERE aktif = 1 ORDER BY created_at DESC LIMIT 200").all()).results || [];
             const swGrades = extractGradesFromRombelStr(siswa.kelas);
-            const swJenj = String(sekolah?.jenjang || "").toUpperCase();
+            const swJenj = String(sek?.jenjang || "").toUpperCase();
             return allEb
               .map(x => normRowOut(x, "perpustakaan_ebook"))
               .filter(b => matchEbookForViewer(b, { role: "ortu", jenjang: swJenj, allowedGrades: swGrades, isSuperAdmin: false }));

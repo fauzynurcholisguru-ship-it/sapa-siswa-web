@@ -427,15 +427,15 @@
 
   window.requireAuthRole = async function (allowedRoles) {
     const { data: { session } } = await window.sb.auth.getSession();
-    if (!session) { window.location.href = "index.html"; return null; }
+    if (!session) { window.location.replace("index.html"); return null; }
     const { data: profil, error } = await window.sb.from("profil_pengguna").select("*, sekolah(*)").eq("id", session.user.id).single();
     if (error || !profil) {
       alert("Profil akun Anda belum terdaftar di SAPA SISWA. Hubungi Admin.");
-      await window.sb.auth.signOut(); window.location.href = "index.html"; return null;
+      await window.sb.auth.signOut(); window.location.replace("index.html"); return null;
     }
     if (profil.status !== "Aktif") {
       alert("Akun Anda sedang berstatus NONAKTIF.");
-      await window.sb.auth.signOut(); window.location.href = "index.html"; return null;
+      await window.sb.auth.signOut(); window.location.replace("index.html"); return null;
     }
     if (allowedRoles && !allowedRoles.includes(profil.role)) {
       window.location.href = window.getDefaultRouteByRole(profil.role); return null;
@@ -3303,5 +3303,97 @@ Kembalikan HANYA JSON valid dengan struktur PERSIS:
         : `<div class="card" style="grid-column:1/-1;text-align:center;color:#64748b;">Belum ada koleksi E-Book PDF yang sesuai filter.</div>`;
     }
   };
+
+
+  // ============================================================================
+  // v3.11.3: PENJAGA SESI ANTI-BACK / ANTI-BFCACHE SETELAH LOGOUT
+  // ============================================================================
+  const _PROTECTED_JWT_PAGES = new Set(["admin.html", "guru.html", "kepsek.html", "superadmin.html", "pengawas.html", "humas.html"]);
+
+  function _currentPageFile() {
+    const p = String(window.location.pathname || "").split("/").pop() || "index.html";
+    return p.toLowerCase();
+  }
+
+  window.hasActiveLocalSession = function (pageFile) {
+    const fn = String(pageFile || _currentPageFile()).toLowerCase();
+    if (fn === "ortu.html") {
+      try {
+        return Boolean(localStorage.getItem("ortu_session") || sessionStorage.getItem("ortu_session"));
+      } catch { return false; }
+    }
+    if (_PROTECTED_JWT_PAGES.has(fn)) {
+      try {
+        return Boolean(localStorage.getItem("sapa_siswa_jwt_v3"));
+      } catch { return false; }
+    }
+    return true;
+  };
+
+  window.enforceProtectedPageGuard = function () {
+    const fn = _currentPageFile();
+    const isProtected = fn === "ortu.html" || _PROTECTED_JWT_PAGES.has(fn);
+    if (!isProtected) return true;
+    if (!window.hasActiveLocalSession(fn)) {
+      try {
+        if (document.documentElement) document.documentElement.style.visibility = "hidden";
+        if (document.body) {
+          document.body.style.display = "none";
+          document.body.innerHTML = "";
+        }
+      } catch {}
+      window.location.replace("index.html?logged_out=1");
+      return false;
+    }
+    return true;
+  };
+
+  window.safeLogout = async function (rolePrefix) {
+    try {
+      if (window.TabPersist && rolePrefix) window.TabPersist.clearAllForPrefix(rolePrefix);
+    } catch {}
+    try {
+      if (rolePrefix === "ortu_") {
+        localStorage.removeItem("ortu_session");
+        sessionStorage.removeItem("ortu_session");
+      } else {
+        if (window.sb && window.sb.auth && typeof window.sb.auth.signOut === "function") {
+          await window.sb.auth.signOut();
+        }
+        localStorage.removeItem("sapa_siswa_jwt_v3");
+        localStorage.removeItem("sapa_siswa_user_v3");
+      }
+      sessionStorage.setItem("sapa_just_logged_out", "1");
+    } catch {}
+    try {
+      if (document.documentElement) document.documentElement.style.visibility = "hidden";
+      if (document.body) document.body.style.display = "none";
+    } catch {}
+    window.location.replace("index.html?logged_out=1");
+  };
+
+  // Jalankan segera saat script dimuat & setiap kali halaman dipulihkan dari Back-Forward Cache (bfcache)
+  window.enforceProtectedPageGuard();
+  window.addEventListener("pageshow", function (ev) {
+    let isBackForward = !!(ev && ev.persisted);
+    try {
+      const navs = performance.getEntriesByType && performance.getEntriesByType("navigation");
+      if (navs && navs[0] && navs[0].type === "back_forward") isBackForward = true;
+    } catch {}
+    if (isBackForward || !window.hasActiveLocalSession()) {
+      window.enforceProtectedPageGuard();
+    }
+  });
+  window.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") window.enforceProtectedPageGuard();
+  });
+  window.addEventListener("focus", function () {
+    window.enforceProtectedPageGuard();
+  });
+  window.addEventListener("storage", function (ev) {
+    if (ev && (ev.key === "sapa_siswa_jwt_v3" || ev.key === "ortu_session") && !ev.newValue) {
+      window.enforceProtectedPageGuard();
+    }
+  });
 
 })();

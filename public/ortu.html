@@ -2,12 +2,14 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Portal Orang Tua</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.11.2" />
-  <script src="assets/cf-client.js?v=3.11.2"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.11.3" />
+  <script src="assets/cf-client.js?v=3.11.3"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.11.2"></script>
+  <script src="assets/app-core.js?v=3.11.3"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -279,7 +281,7 @@
     async function initOrtu() {
       const raw = localStorage.getItem("ortu_session") || sessionStorage.getItem("ortu_session");
       if (raw && !localStorage.getItem("ortu_session")) localStorage.setItem("ortu_session", raw);
-      if (!raw) { window.location.href = "index.html"; return; }
+      if (!raw) { window.location.replace("index.html"); return; }
       ortuState = JSON.parse(raw);
       document.getElementById("izTgl").value = window.todayISO();
       document.getElementById("lblTodayOrtu").textContent = window.formatTanggalID(window.todayISO());
@@ -649,7 +651,7 @@
       }
     });
 
-    function logoutOrtu() { if (window.TabPersist) window.TabPersist.clearAllForPrefix("ortu_"); localStorage.removeItem("ortu_session"); sessionStorage.removeItem("ortu_session"); window.location.href = "index.html"; }
+    function logoutOrtu() { window.safeLogout("ortu_"); }
     initOrtu();
   </script>
 </body>

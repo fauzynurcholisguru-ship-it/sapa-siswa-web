@@ -2,14 +2,16 @@
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>SAPA SISWA — Dashboard Pendidik</title>
-  <link rel="stylesheet" href="assets/style.css?v=3.11.2" />
-  <script src="assets/cf-client.js?v=3.11.2"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.11.3" />
+  <script src="assets/cf-client.js?v=3.11.3"></script>
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/mammoth@1.8.0/mammoth.browser.min.js"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.11.2"></script>
+  <script src="assets/app-core.js?v=3.11.3"></script>
 </head>
 <body>
   <header class="topbar no-print">
@@ -4128,7 +4130,7 @@ WAJIB kembalikan HANYA JSON valid:
       await toggleRilisNilaiCbt(CBT_HASIL_PAKET.id, !!CBT_HASIL_PAKET.nilai_dirilis);
     }
 
-    async function logout() { if (window.TabPersist) window.TabPersist.clearAllForPrefix("guru_"); await window.sb.auth.signOut(); window.location.href = "index.html"; }
+    async function logout() { await window.safeLogout("guru_"); }
     init();
   </script>
 </body>

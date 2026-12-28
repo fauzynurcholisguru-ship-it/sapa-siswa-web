@@ -7,10 +7,10 @@
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#ffffff" />
   <link rel="apple-touch-icon" href="assets/icon-192.png" />
-  <link rel="stylesheet" href="assets/style.css?v=3.11.2" />
-  <script src="assets/cf-client.js?v=3.11.2"></script>
+  <link rel="stylesheet" href="assets/style.css?v=3.11.3" />
+  <script src="assets/cf-client.js?v=3.11.3"></script>
   <script src="config.js"></script>
-  <script src="assets/app-core.js?v=3.11.2"></script>
+  <script src="assets/app-core.js?v=3.11.3"></script>
 </head>
 <body class="portal-page">
   <header class="portal-header-white">
@@ -248,8 +248,9 @@
         const { data, error } = resOrtu;
         if (error) throw error;
         if (!data || !data.sukses) throw new Error(data?.pesan || "NISN atau PIN tidak sesuai.");
+        try { sessionStorage.removeItem("sapa_just_logged_out"); } catch {}
         localStorage.setItem("ortu_session", JSON.stringify({ nisn, pin, data }));
-        window.location.href = "ortu.html";
+        window.location.replace("ortu.html");
       } catch (err) { errBox.textContent = err.message; errBox.classList.remove("hidden"); }
       finally { btn.disabled = false; btn.textContent = "Masuk sebagai Orang Tua"; }
     });
@@ -264,7 +265,8 @@
         const { data: profil, error: profErr } = await window.sb.from("profil_pengguna").select("role, peran_guru, status").eq("id", authData.user.id).single();
         if (profErr || !profil) throw new Error("Profil pengguna belum terdaftar.");
         if (profil.status !== "Aktif") { await window.sb.auth.signOut(); throw new Error("Akun berstatus NONAKTIF."); }
-        window.location.href = window.getDefaultRouteByRole(profil.role);
+        try { sessionStorage.removeItem("sapa_just_logged_out"); } catch {}
+        window.location.replace(window.getDefaultRouteByRole(profil.role));
       } catch (err) { errBox.textContent = err.message; errBox.classList.remove("hidden"); }
       finally { btn.disabled = false; btn.textContent = "Masuk sebagai Admin / Guru"; }
     });
@@ -342,6 +344,25 @@
         document.getElementById("secHotNews")?.classList.remove("hidden");
       } catch {}
     }
+
+    // Kunci tombol Back setelah logout agar tidak bisa mundur ke halaman dashboard
+    (function guardPostLogoutBack() {
+      const sp = new URLSearchParams(window.location.search);
+      const justOut = sp.get("logged_out") === "1" || sessionStorage.getItem("sapa_just_logged_out") === "1";
+      if (!justOut) return;
+      if (sp.has("logged_out")) {
+        sp.delete("logged_out");
+        const cleanSearch = sp.toString() ? ("?" + sp.toString()) : "";
+        try { history.replaceState({ sapaLoggedOut: true }, "", window.location.pathname + cleanSearch + window.location.hash); } catch {}
+      }
+      try { history.pushState({ sapaLoggedOut: true }, "", window.location.href); } catch {}
+      window.addEventListener("popstate", function () {
+        if (sessionStorage.getItem("sapa_just_logged_out") === "1" && !localStorage.getItem("sapa_siswa_jwt_v3") && !localStorage.getItem("ortu_session")) {
+          try { history.pushState({ sapaLoggedOut: true }, "", window.location.href); } catch {}
+        }
+      });
+    })();
+
     muatBeritaHotBeranda();
 
     // Pulihkan tampilan terakhir di Beranda (Login Ortu / Login Guru / Berita Global Inline)
