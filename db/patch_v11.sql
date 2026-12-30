@@ -1,0 +1,16 @@
+ALTER TABLE ibu ADD COLUMN no_kk TEXT;
+ALTER TABLE ibu ADD COLUMN tempat_meninggal TEXT;
+ALTER TABLE kehamilan ADD COLUMN paritas INTEGER DEFAULT 0;
+ALTER TABLE kehamilan ADD COLUMN abortus INTEGER DEFAULT 0;
+ALTER TABLE kehamilan ADD COLUMN status_tt TEXT;
+ALTER TABLE anc ADD COLUMN presentasi_janin TEXT;
+ALTER TABLE anc ADD COLUMN status_tt TEXT;
+ALTER TABLE anc ADD COLUMN tes_kehamilan TEXT;
+ALTER TABLE anc ADD COLUMN hasil_triple_e TEXT;
+ALTER TABLE anc ADD COLUMN gds_mgdl REAL;
+ALTER TABLE anc ADD COLUMN usg_dokter TEXT;
+ALTER TABLE anc ADD COLUMN skrining_jiwa TEXT;
+ALTER TABLE persalinan ADD COLUMN umur_kehamilan_lahir_mg INTEGER;
+ALTER TABLE persalinan ADD COLUMN tempat_shk TEXT;
+ALTER TABLE persalinan ADD COLUMN tgl_kunjungan_kn_lengkap TEXT;
+ALTER TABLE anak ADD COLUMN tempat_meninggal TEXT;
