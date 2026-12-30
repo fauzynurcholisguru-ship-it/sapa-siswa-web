@@ -1,33 +1,15 @@
 {
-  "id": "/",
-  "name": "SAHABAT BUNDA — Kesehatan Ibu & Anak",
-  "short_name": "Sahabat Bunda",
-  "description": "Aplikasi PWA pemantauan Kesehatan Ibu dan Anak (KIA) untuk Bidan, Kader Posyandu, dan Ibu Hamil.",
-  "start_url": "/",
-  "scope": "/",
+  "name": "SAPA SISWA — Sistem Administrasi, Presensi & Asesmen Siswa",
+  "short_name": "SAPA SISWA",
+  "description": "Sistem Administrasi, Presensi & Asesmen Siswa Terpadu untuk SD/MI & SMP/MTs.",
+  "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
-  "orientation": "portrait-primary",
-  "background_color": "#FFFFFF",
-  "theme_color": "#0F2540",
-  "lang": "id",
+  "orientation": "portrait",
+  "background_color": "#09090b",
+  "theme_color": "#ffffff",
   "icons": [
-    {
-      "src": "/icons/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/icons/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any"
-    },
-    {
-      "src": "/icons/icon-maskable-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "maskable"
-    }
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ]
 }
